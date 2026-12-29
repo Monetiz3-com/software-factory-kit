@@ -1,0 +1,8 @@
+*.json merge=teamdocs
+DASHBOARD.html merge=ours
+docs/*.json merge=teamdocs
+status/*.json merge=teamdocs
+tasks/*.json merge=teamdocs
+acceptance/*.json merge=teamdocs
+config.json merge=teamdocs
+*.jsonl merge=union

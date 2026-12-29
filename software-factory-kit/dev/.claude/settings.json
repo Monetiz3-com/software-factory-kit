@@ -1,0 +1,90 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(git push origin main*)",
+      "Bash(git push origin master*)",
+      "Bash(git push --force *)",
+      "Bash(git push -f *)",
+      "Bash(gh repo edit *)",
+      "Bash(gh repo delete *)",
+      "Edit(.claude/hooks/**)",
+      "Edit(.claude/settings.json)",
+      "Edit(/.claude/hooks/**)",
+      "Edit(/.claude/settings.json)"
+    ],
+    "allow": [
+      "Bash(python3 ../state/team.py *)",
+      "Bash(python3 team.py *)",
+      "Bash(../state/sync.sh *)",
+      "Bash(./sync.sh *)",
+      "Bash(.claude/hooks/session-start.sh *)",
+      "Bash(../state/checks.sh *)",
+      "Bash(../../state/checks.sh *)",
+      "Bash(python3 ../../state/team.py *)",
+      "Bash(python3 ../state/import_plan.py *)",
+      "Bash(.claude/hooks/check-skills.sh)",
+      "Bash(gh api user --jq .login)"
+    ],
+    "additionalDirectories": [
+      "../state"
+    ]
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/session-start.sh",
+            "timeout": 150
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/turn-start.sh",
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Read|Grep|Glob",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/guard.sh",
+            "timeout": 90
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/stop-check.sh",
+            "timeout": 3600
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/pre-compact.sh",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

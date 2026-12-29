@@ -1,0 +1,51 @@
+# Software Factory Kit
+
+**Turn several Claude Code chats into one software team: agents that plan, build, review and test your product together, while you keep the final say.**
+
+One shared plan and record, eight fixed steps for each task, one dashboard, and work that survives when a chat stops.
+
+![The dashboard of an invented online shop](images/dashboard-top.png)
+
+## What you gain
+
+- You talk to one chat, the coordinator. It asks you, with a recommendation.
+- The goal, the plan and the main branch need your word.
+- No role verifies what it built.
+- You see the state of the project on one page.
+- A new chat can take over from one that stopped.
+
+The kit does not promise a good product, less time or less cost.
+
+## How it works, in short
+
+```mermaid
+flowchart LR
+  O([You]) <--> C[Coordinator]
+  C --> P[Product manager:<br/>plan and lists]
+  P --> B[Builder:<br/>builds and reports]
+  B --> R[Reviewer:<br/>PASS or NOT PASS]
+  R -- NOT PASS --> B
+  R -- PASS --> M[Merge]
+  M --> D[Documents]
+  D --> N[Next task]
+  C & P & B & R & M & D -.-> S[(Shared record)]
+  S -.-> H[Dashboard]
+  H -.-> O
+```
+
+## Where to go
+
+| You want to | Page |
+|---|---|
+| Install and start | [Getting started](Getting-started.md) |
+| Know who does what | [Roles](Roles.md) |
+| Follow a task | [Life of a task](Life-of-a-task.md) |
+| Know what you have to decide | [Owner's decisions](Owner's-decisions.md) |
+| Read the page of the project | [Dashboard](Dashboard.md) |
+| Look up a command | [Commands](Commands.md) |
+| Understand how agents talk | [Messages between agents](Messages-between-agents.md) |
+| Know what is safe and what is not tested | [Safety and limits](Safety-and-limits.md) |
+| Solve a problem | [Troubleshooting](Troubleshooting.md), [FAQ](FAQ.md) |
+| Look up a word | [Glossary](Glossary.md) |
+
+**Not tested:** Windows, and version 3.1.1 with a team of real chats. Two teams ran 3.1. See [Safety and limits](Safety-and-limits.md), also for what ran on a Mac.

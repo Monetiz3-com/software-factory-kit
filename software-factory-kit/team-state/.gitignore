@@ -1,0 +1,9 @@
+# A name that begins with a dot is of this computer only: the role, the marks of a turn, of a program, of a copy. None is a record.
+.*
+!.gitignore
+!.gitattributes
+__pycache__/
+BOARD.md
+board.json
+# The guide of the kit, put here by the installer for the people at this computer.
+kit-guide/

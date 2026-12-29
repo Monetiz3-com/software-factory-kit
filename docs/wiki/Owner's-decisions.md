@@ -1,0 +1,52 @@
+# Owner's decisions
+
+You talk to one chat: the coordinator. Say things in your own words. The coordinator records them with your words, and every role reads the record.
+
+## What only you decide
+
+| Decision | When | How you say it |
+|---|---|---|
+| The goal | At the start, and when it changes | "Yes, that is the goal" or your correction |
+| The plan | Before the first task | "Yes, build it in this order" |
+| What goes to the main branch | Each time, or once for every finished task | "Put the order page live" |
+| Money, real data, public release | When it comes up | Your answer to the question |
+| Access to an outside service | When a task needs it | The name of the service and where the key is stored. Never the key itself |
+| Limit, stop, go on | At any time | "Only tasks 3 and 4", "Stop", "Go on" |
+| Leaving the fixed path | Rarely | Your words, which the dashboard then shows |
+
+## Questions to you
+
+Each question comes with a recommendation and a default. It also says what waits for it:
+
+- nothing: work goes on with the default;
+- its task;
+- the roles that wait;
+- all work.
+
+The largest obstacle comes first. If a question that holds nothing is older than a day, the coordinator may close it with the default. That is then recorded as the default, not as your word.
+
+## Permissions
+
+When the team needs your yes for one action, such as renting a test server, the question names the action, what it is for and when it ends. You answer yes or no, and you can take a yes back later. Work that stands on it names it. The tool does not see what a command really did.
+
+## Rest and usage limits
+
+You can stop the whole team, or let some roles rest, also until a set time: "Builders rest until Monday 8:00 UTC".
+
+If there is a command that prints how much of your usage limit is used, the coordinator can name it (`usage_probe`). From 80 percent nothing new starts and finished work is landed. From 95 percent every role saves and rests. No real product limit was read in a test.
+
+## A task over the limit
+
+The team finishes started tasks before it starts new ones. If you want one started anyway, say so: the coordinator records your decision and starts it with it.
+
+## The list "Waiting for you"
+
+It stands near the top of the dashboard. It names what to do, in which chat, and how many tasks wait behind it. Besides questions you find there: a chat to start, a permission to press, a chat that runs on another model than planned.
+
+## What you do not have to do
+
+You do not pass messages between chats, and you do not explain the project to a new chat. If an agent asks you something in its own chat, send it back: questions go to the coordinator. The only exception is a permission that Claude Code itself asks for.
+
+## Good to know
+
+The tool cannot know who typed a sentence. A record of your word is as reliable as the coordinator that wrote it. For the main branch, use the protection of your code host as well. Without a code host you type the merge into the main branch yourself; the tool prints it.

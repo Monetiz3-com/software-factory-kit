@@ -1,0 +1,87 @@
+# Safety and limits
+
+Read this page before you rely on the kit.
+
+## What the kit stops
+
+| It stops | How |
+|---|---|
+| A task that starts without an agreed goal and plan | The tool refuses the start |
+| A skipped step | The tool refuses the move and names what is missing |
+| A builder that verifies its own task | The tool refuses the record |
+| A merge record without a PASS | The tool refuses the record |
+| A card changed by hand | The save refuses it, and the doctor finds it |
+| A push to the main branch, a forced push, a push to a merged branch, a reviewer's push of code | The guard hook refuses the command in a role's chat |
+| Plain commands that rent, start or stop servers or spend money | The guard hook, with a list you can change (setting `never`) |
+| A key or password in a record | The tool refuses text with a known form of a key |
+| Reading a private folder with a plain command | The guard hook, for folders named in the setting `private` |
+
+## What it cannot stop
+
+- **Direct changes on the server.** A person or program with write access to the branch `team-state` can rewrite records.
+- **A record that is not true.** The tool sees that a check was recorded. It cannot see that it was done with care.
+- **Words recorded as yours.** The coordinator writes them. The tool cannot ask you.
+- **Hidden commands.** A script, another tool or a web page can do what the guard refuses as a plain command.
+- **Secrets in chat, code and logs.** The tool checks only its own records.
+- **Work outside the cards.** A change that no card names passes no step. Protect your branches so that each change needs an approval.
+
+The kit is a way of working, not a sandbox. What must stay private belongs on another computer or under another account.
+
+## What you should set up yourself
+
+1. Protect the main branch, the development branch and `team-state` on your code host.
+2. Use two accounts: one writes, one approves.
+3. Set a spending limit with your provider when you use the runner. The kit's own limit relies on the cost that Claude Code reports.
+4. Give an agent only the access that its task needs.
+
+## Tested
+
+The rules of the tool, the hooks, the installer and upgrades were run by scripts on Linux (Python 3.13, git 2.43, bash 5), with real git and invented projects. In these tests a script played the agents. The page was looked at in Chromium, on wide and phone screens, light and dark.
+
+On a Mac (macOS 26, Apple silicon) an independent run on 28 December 2026 used the tool, the hooks and the installer as they were in version 3.1. The install ended well in 203 seconds with 0 faults. `selftest.sh`: 671 cases, 0 failed; `e2e.sh` passed; `test_prove.py`: 37 cases, 0 failed; `test_top.py`: 34 cases, 0 failed. `attack.sh`: 10 of 1,828 cases failed, and `test-hooks.sh`: 1 of 428. All 11 were mistakes in the two test scripts, none in the tool: nine looked for the hooks where only the kit has them, one did not expect the spaces a Mac prints before a count, one could not read a path with a space. The two scripts are corrected and were run again on Linux, in an installed project with a space in its path and with counts printed as a Mac prints them; they were not run again on a Mac.
+
+## What the first real projects showed
+
+Two real projects upgraded to version 3.1 and worked with it: one from version 2.0, one from version 3.0 with about 2,000 tasks. Their teams reported what was slow, wrong or refused. Version 3.1.1 repairs it.
+
+| They saw | In 3.1.1 |
+|---|---|
+| After the upgrade, finished tasks stood as owed to the main branch and answered questions as owed a reply | One command for each kind settles them, with a reason (`team.py earlier`) |
+| Hundreds of old lessons counted as rules in force, so no new one could be written | Many are retired in one command |
+| A chat with new records was not woken, and time was lost | A call counts only for the records it named |
+| Each missing record was named only when the next command was refused | `team.py lacks` names all of them at once, with the role that owes each |
+| In the large project a save took 15 to 23 seconds and the start of a chat 26 to 28 | A command opens only the files that changed. How long it takes there now was not measured |
+| Parts of a feature passed their review although no command led to them | A card says how a user reaches what it builds (`--reach`). While a part cannot be reached, the goal is not met |
+| A test that prints "No space left on device" was taken for a full disk | The free space is measured |
+| Notes and faults about things that were in order | They are gone, or say that nothing is to be done |
+
+What went well there: the full check stayed green, and work that reached the main branch was recorded by itself.
+
+## Not tested
+
+- **Version 3.1.1 in a real project.** Its repairs were tested on invented data, and on a Mac nothing of them was run.
+
+- **Windows.** Nothing was run there.
+- **A new project from start to end with real chats.** Two teams of real chats worked with 3.1 in projects that existed before. So whether agents follow the written rules, where no tool checks them, is known only in part.
+- **Permission questions and private folders in a real chat.** It was not seen that Claude Code calls the guard for its read and search tools.
+- **Speed of a team.** That joined checks, the limit on started tasks, smaller batches or journeys make a team faster was not measured.
+- **Several days without a person**, and more than two lanes of builders.
+- **The runner and the waiting at the end of a turn** with real chats and real costs. No product's own usage limit was read.
+- **Full checks of several roles at once** with real test suites.
+- **A real code host with two accounts**, reading an approval from it, a protected branch and its squash or rebase buttons, and real issues.
+- **The upgrade of a real project to 3.1.1.** Upgrades from 2.0, 3.0 and 3.1 were run with invented projects. Real ones went from 2.0 and from 3.0 to 3.1. The upgrade from 1.1 was not run on this build. The upgrade from 1.0 has no test of its own.
+- **Taking back an upgrade** from 1.1. It was run from 2.0, 3.0 and 3.1.
+- **Whether the hooks also act on helpers** that a chat starts.
+- **Cloud sessions with several repositories.** The hooks may not run there.
+- **The dashboard** in other browsers, and in print.
+- **Publishing the dashboard to a real web server.**
+
+## Known limits
+
+- Two projects cannot share one `state` folder. Give each project its own parent folder.
+- The kit does not measure money. It counts tasks, reviews and turns.
+- Several chats use more tokens than one.
+- Commands and saves get slower in a very large project. Version 3.1.1 keeps what a computer has read. On an invented project with 2,000 tasks and 9,000 messages (Linux) a usual command opens about 20 record files instead of 20,000, and a save about 2,000 instead of 46,000. A save took about 2 seconds there. On a Mac, or with the real projects, it was not measured yet.
+- A proof says that one test saw one fault on one commit. It does not say that the test is good.
+- When a file is renamed and rewritten at once, the tool may ask whether a finished task is still there although it is. Answer the question once.
+- A journey run is a record of the merge role. The tool does not see the run itself.
