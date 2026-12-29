@@ -31588,13 +31588,13 @@ Every suite was run on the sources of 3.1.1 on 29 December 2026, on Linux only (
 | What | Result |
 |---|---|
 | `selftest.sh` | `671 cases, 0 failed.` |
-| `test-hooks.sh` | `430 cases, 0 failed.` One case was added after that run and passed |
+| `test-hooks.sh` | `431 cases, 0 failed.` |
 | `e2e.sh`, all four forms | passed |
-| `test_tools.sh` | `207 cases, 0 failed` |
+| `test_tools.sh` | `208 cases, 0 failed` |
 | `test-probes.py`, `test-bound.sh` | `170 cases, 0 failed.`, `13 cases, 0 failed.` |
 | `check_arch.py`, `check_safe.py`, `check-skills.sh --kit` | `22 rules, 0 broken.`, `22 scripts, 0 faults.`, `9 skill files, 0 faults.` |
-| `test-install.sh`: the upgrades from 2.0 and 3.1, and back | no case failed |
-| `attack.sh` and the other trials of `test-install.sh` | the last whole run was not finished when this was written |
+| `attack.sh` | `2014 cases, 0 failed.` |
+| `test-install.sh`, with the upgrades from 2.0 and 3.1, and back | `253 cases, 0 failed.` |
 
 Each repair of 3.1.1 was first written as a test and seen to fail on 3.1 as it was released: 89 of the 141 new cases of `attack.sh` (parts 40 to 44) fail there. The others hold what must not change.
 
@@ -31606,6 +31606,8 @@ Each repair of 3.1.1 was first written as a test and seen to fail on 3.1 as it w
 | Everything a card still lacks, named at once and by role; a start that sets its own step; one point proven by several tests; the reader of a design | `attack.sh` part 42 |
 | Speed: a computer keeps what it has read; a dry run copies no history | `attack.sh` part 43; `speed.sh` |
 | The never list, paths of a file, notes instead of faults, one set of instructions, less text | `attack.sh` part 44; `test-hooks.sh`; `check-skills.sh`; `check-sync.py` |
+| A part that no user can reach, old messages in one command, a start on reported code, refusals that name the way on | `attack.sh` part 45 |
+| A full disk is measured | `test_prove.py`, `test_tools.sh` |
 
 **Speed, on an invented project with 2,000 cards and 9,000 messages:** a usual command opens 12 to 31 record files (20,567 before), a save about 2,050 (46,000 before), a dry run 21 (93,645 before). On this computer a save went from 2.55 to 2.16 seconds and a dry run from 1.92 to 0.25. A Mac opens files more slowly, so the gain should be larger there. That was not measured.
 
