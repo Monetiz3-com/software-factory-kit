@@ -1,6 +1,6 @@
 # Software Factory Kit
 
-**Turn several Claude Code chats into one software team: agents that plan, build, review and test your product together, while you keep the final say.**
+**A software team made of AI agents. You say what you want. They plan it, build it, check each other's work and show you proof. You decide what ships.**
 
 One shared plan and record, eight fixed steps for each task, one dashboard, and work that survives when a chat stops.
 
@@ -37,8 +37,9 @@ flowchart LR
 
 | You want to | Page |
 |---|---|
+| Know what is new about it | [Why it is different](Why-it-is-different.md) |
 | Install and start | [Getting started](Getting-started.md) |
-| Know who does what | [Roles](Roles.md) |
+| Know what each agent can do | [The agents](Roles.md) |
 | Follow a task | [Life of a task](Life-of-a-task.md) |
 | Know what you have to decide | [Owner's decisions](Owner's-decisions.md) |
 | Read the page of the project | [Dashboard](Dashboard.md) |
@@ -48,4 +49,4 @@ flowchart LR
 | Solve a problem | [Troubleshooting](Troubleshooting.md), [FAQ](FAQ.md) |
 | Look up a word | [Glossary](Glossary.md) |
 
-**Not tested:** Windows, and version 3.1.1 with a team of real chats. Two teams ran 3.1. See [Safety and limits](Safety-and-limits.md), also for what ran on a Mac.
+**Not tested:** Windows, and version 3.2 with a team of real chats. Two teams ran 3.1. See [Safety and limits](Safety-and-limits.md), also for what ran on a Mac.

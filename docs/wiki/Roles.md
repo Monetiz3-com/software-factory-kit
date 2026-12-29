@@ -1,4 +1,17 @@
-# Roles
+# The agents
+
+An agent here is a Claude Code chat with a job. It reads and changes code, runs programs and tests, searches for causes, uses git and corrects itself. The kit adds what one chat does not have: a place in a team, a border, and a colleague who checks the result.
+
+| Every agent has | So that |
+|---|---|
+| One role, stored in its folder | It cannot act in the name of another |
+| Its own copy of the code | Several work at the same time without disturbing each other |
+| A short brief at each start: its task, its messages, the next step | It never begins from nothing |
+| A list of what it must prove | "Done" means the same for all |
+| A guard before each command | Forbidden commands do not run |
+| An heir | A new chat continues when this one stops |
+
+## Who does what
 
 Each chat has one role, and each role has one folder. The tool refuses a record that is written in the name of another role.
 
@@ -18,6 +31,18 @@ The model names are short names of Claude Code. The coordinator records the mode
 ## You, the owner
 
 You are not a chat, but you have a part. You talk to the coordinator only. You agree the goal and the plan, answer questions, give access to outside services and approve what goes to the main branch. See [Owner's decisions](Owner's-decisions.md).
+
+## How they work together
+
+1. **They write, they do not chat.** A message has a type: a question, an answer, a hand-over, a decision, a blocker. The receiver knows what is asked of it, and the sender sees when it was read.
+2. **Work goes from hand to hand.** The tool sends a report to the reviewer, a defect to the builder and passed work to the merge.
+3. **They wake each other.** Each save names the chat that has something to do now.
+4. **Disagreement is wanted.** The reviewer says NOT PASS with numbered defects. After repeated failures the tool asks for a new approach, not for another patch.
+5. **What they cannot settle goes to the coordinator,** and only what is yours goes to you.
+
+## How powerful, and how far
+
+You choose the model of each role: a stronger one where judgement counts, a lighter one for routine work. You choose how much goes by itself: the scheduler can make the routine moves, a runner can start turns while you are away, up to a number of turns or a sum of money. And you choose what is always yours. An agent that meets such a border stops and asks.
 
 ## Which team to start with
 

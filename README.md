@@ -1,21 +1,65 @@
 # Software Factory Kit
 
-**Turn several Claude Code chats into one software team: agents that plan, build, review and test your product together, while you keep the final say.**
+**A software team made of AI agents. You say what you want. They plan it, build it, check each other's work and show you proof. You decide what ships.**
 
-Every chat has one role: coordinator, product manager, builder, reviewer and more. They work from one shared plan and one shared record, and each task passes eight fixed steps. You talk to one chat, the coordinator, and you see the state of the project on one page. When a chat stops, a new one reads the records and continues.
+Most people use an AI coding assistant as one very fast pair of hands in one chat. Software Factory Kit turns several Claude Code chats into a team: a coordinator, a product manager, builders, a reviewer, and agents for documents, quality and operations. Each chat is one agent with one job, its own workspace and its own limits. They share one plan, hand work to each other and keep a written record. You talk to one of them, and you see everything on one page.
 
 ![The dashboard of an invented project, a small shop: how many tasks are done, the progress over time, four numbers and what waits for the owner](docs/images/dashboard-top.png)
 
-*The dashboard of an invented project. The tool builds it from the team's records.*
+*The dashboard of an invented project. The kit builds it from the team's own records.*
+
+## Why it is different
+
+| The usual way | With the kit |
+|---|---|
+| **One chat does everything.** It plans, builds and says "done". | **A team with separate duties.** The agent that builds is never the one that approves. |
+| **"Done" is a sentence in a chat.** | **"Done" is proof.** Each step needs a record that a tool checks: a commit, a test run, a verdict. |
+| **Tests pass, and nobody knows if they test anything.** | **The tests are tested.** The kit breaks the code on purpose, in a copy, and records whether a test noticed. |
+| **When the chat ends, its knowledge is gone.** | **The team remembers.** Plans, decisions and lessons are kept outside the chats. A new chat takes over a role with one command. |
+| **You are the messenger** between chats, reviews and tools. | **The work moves by itself.** A finished report goes to the reviewer, a defect goes back to the builder, the next ready task starts. |
+| **Rules are wishes in a prompt.** | **Rules are built in.** A tool refuses a skipped step, and a guard stops forbidden commands before they run. |
+| **You read everything, or you trust blindly.** | **You see one page** and answer the questions that are really yours, each with a recommendation. |
+
+The idea behind it is simple: **do not trust an agent's word, and you do not have to. Ask for proof, and let the next agent and a tool check it.** Read the whole story on [Why it is different](docs/wiki/Why-it-is-different.md).
+
+## Meet the agents
+
+Every agent is a full Claude Code chat. It reads your code, writes and changes files, runs commands and tests, looks for the cause of a fault, and uses git. The kit gives that ability a job, a border and colleagues.
+
+| Agent | What it can do for you | What it may never do |
+|---|---|---|
+| **Coordinator** | Turns your goal into a running project, gives out work, solves hold-ups, reports to you in plain words | Build or approve work |
+| **Product manager** | Breaks a goal into tasks and writes how each can be tested, before anybody builds | Write the code |
+| **Builders** | Design, write and test the software, try to break their own work, repair defects. Several work side by side on parts that do not collide | Approve or merge their own work |
+| **Reviewer** | Runs the work in a clean copy, attacks it, plants faults, and says PASS or NOT PASS | Repair what it reviews |
+| **Merger** | Joins finished work, checks it as a whole, and only then moves it on | Write code or approve |
+| **Quality** | Tries the whole product the way a user would | Repair the code |
+| **Release and docs** | Keeps readme, guide and change list true to what was built | Change what the software does |
+| **Infrastructure** | Looks after what the software runs on | Spend your money without your recorded yes |
+
+Start with five; add the others when there is work for them. More on [The agents](docs/wiki/Roles.md).
+
+## A truly agentic way to build
+
+- **They act; they do not only answer.** An agent takes a task, does it with real tools, sees the result and corrects itself.
+- **They work together.** Chats exchange short, typed messages: a question, a hand-over, a verdict. Each one is saved, so nothing depends on who was awake.
+- **They check each other.** Plan, build, review, merge and documents are done by different agents.
+- **They keep going.** The next step is always known. A chat that stops is noticed, and another one continues from the records.
+- **They learn as a team.** A mistake becomes a lesson, and where possible a check that runs every time.
+- **They know where to stop.** The goal, the plan, money and your main branch are yours.
+
+## What stays with you
+
+You agree the goal and the plan. You answer the few questions that only you can answer. By default nothing reaches your main branch without your word. Say "stop" and the team stops. Every decision, verdict and merge has a name, a time and a reason, so you can always ask why.
 
 ## Quick start
 
 You need `git`, `bash`, `python3`, Claude Code, and a git repository with a first commit and a server (`origin`). The server can be a code host or a folder on your computer.
 
-Download the file `software-factory-kit-3.1.1.sh` from this repository and put it **beside** your project folder. Then, inside your project folder:
+Download the file `software-factory-kit-3.2.sh` from this repository and put it **beside** your project folder. Then, inside your project folder:
 
 ```bash
-KIT=../software-factory-kit-3.1.1.sh
+KIT=../software-factory-kit-3.2.sh
 bash "$KIT" . dev
 ```
 
@@ -40,39 +84,30 @@ You are coordinator. Read CLAUDE.md and begin.
 
 The coordinator reads your project, asks what is missing, says the goal back to you and waits for your yes. Then make the folders of the other roles in the same way: `product-manager`, `builder-1`, `reviewer-1`, `release-docs`. [Getting started](docs/wiki/Getting-started.md) has every step, also for a project without a server.
 
-## What you gain
+## Using it is a conversation
 
-| For your business | How the kit does it |
+After the start you talk to the coordinator as you would to a project lead:
+
+| You say | What happens |
 |---|---|
-| **You decide, the team works.** | The goal and the plan need your recorded yes before any task starts. By default, work goes to the main branch only with your word. |
-| **No agent approves its own work.** | A task needs a PASS from a reviewer role before its merge is recorded. The tool refuses a check by the role that built the task. |
-| **One place to look.** | A dashboard shows progress, open questions and what waits for you. |
-| **One place to talk.** | Agents bring questions to the coordinator. The coordinator asks you, with a recommendation. |
-| **Work does not depend on one chat.** | Plans, reports, decisions and lessons are saved outside the chats. A new chat takes over a role from them. |
-| **You can see why.** | Decisions, verdicts and merges are records with a name, a time, and a reason or a commit. |
-| **Documents are part of the work.** | A task is not Done until each required document is recorded as updated or as needing no change, and checked by a role that did not write it. |
-| **You can stop at any time.** | Say stop to the coordinator. No task starts and the tool moves no card until you say go on. |
+| "I want customers to be able to order gift wrapping." | It becomes a task with a clear test for "finished", and joins the plan |
+| "Where are we?" | You get the state in a few lines, and the dashboard has the rest |
+| "This one is urgent." | It goes to the front |
+| "What do you need from me?" | You get the open questions, each with a recommendation |
+| "Stop for today." / "Go on." | The team rests, and continues where it was |
 
-The kit gives your agents a way of working. It does not promise a good product, less time or less cost. Several chats use more tokens than one.
+All situations with their commands: [Usage](docs/USAGE.md).
 
-## What it does
+## New in 3.2
 
-- **Intake and plan.** Your goal, your description and an existing task list become requirements, components and tasks. The tool shows gaps, circles and tasks that only a person can do.
-- **A fixed path for each task.** From Created to Select next work. A task cannot skip a step. The only way around is your recorded word, and the dashboard shows it.
-- **Routine moves by itself.** The tool sends a report to the reviewer, opens the merge after a PASS and starts the next ready task of each builder.
-- **Independent review.** The reviewer works in a clean copy, checks each acceptance point on one commit and gives PASS or NOT PASS. There is no "pass with comments".
-- **Tests that are tried.** For a task of normal depth, where you named your test command, the tool breaks the code on purpose and records that a test noticed it.
-- **Checked before it is joined.** Passed work can be joined and checked first. The development branch then moves to exactly what was checked.
-- **Test of the whole product.** An optional quality role tests across tasks and records what ran and what did not.
-- **Second account.** With a code host, a task closes only after an approval by a second account is recorded.
-- **Guard rails.** Hooks refuse a push to the main branch, a forced push, and plain commands that rent or stop servers or spend money.
-- **One queue for heavy work.** Test runs of all chats on one computer wait their turn.
-- **Memory.** Search, task history, lessons, and one command that gives a new chat all it needs.
-- **Upgrade in place.** The same command upgrades an older version and keeps the records.
+- **Heavy tests can run on a CI machine.** One question at setup: on your computer, in the cloud, or in the cloud with your computer as the fallback. A monthly limit for the cost, and every run is tied to one exact version of the code.
+- **See whether the team is fast.** One line on the dashboard shows the tasks done, the time of each step and where work waits.
+- **Less waiting.** Short tests no longer queue behind long ones, and saving is quicker when many agents work at once.
+- **A wrong approval can be taken back** before the merge, and small findings go to the task they belong to.
 
-## How it is built
+## Under the hood
 
-The kit is a set of text files, hooks and one command-line tool, `team.py`. It needs no server and no database of its own. The records live on a branch of your repository, `team-state`, apart from your code.
+The kit is a set of text files, small hook scripts and one command-line tool, `team.py`. It needs no server and no database. The records live on a branch of your own repository, apart from your code.
 
 ```mermaid
 flowchart TB
@@ -105,7 +140,7 @@ flowchart TB
 
 Every part in detail: [Architecture](docs/ARCHITECTURE.md).
 
-## How work flows
+## The life of a task
 
 ```mermaid
 flowchart TB
@@ -135,10 +170,11 @@ One task of the invented shop, "Place an order":
 
 What proves each step, and what happens when a chat stops, a check fails or you are needed: [Build flow](docs/BUILD-FLOW.md).
 
-## Limits
+## What it does not promise
 
 - **Windows:** nothing was run there. What ran on a Mac is on [Safety and limits](docs/wiki/Safety-and-limits.md).
-- **Two real projects ran version 3.1, none has run 3.1.1 yet.** Version 3.1.1 repairs what they reported: tasks and questions of an older version that stood as open, chats that were not woken, and slow commands in a project of about 2,000 tasks. The repairs were tested by scripts, with real git and with stand-ins for the agents. What the projects showed is on [Safety and limits](docs/wiki/Safety-and-limits.md).
+- **Two real projects ran version 3.1, none has run 3.2 yet.** Versions 3.1.1 and 3.2 repair what they reported. The repairs were tested by scripts, with real git and with stand-ins for the agents and for the CI machine. What the projects showed is on [Safety and limits](docs/wiki/Safety-and-limits.md).
+- The kit gives your agents a way of working. It does not promise a good product, less time or less cost. Several chats use more tokens than one.
 - That a team gets more done, or gets done sooner, was not measured.
 - The kit protects against skipped steps and mistakes. It does not stop a person or program that writes to the shared branch directly and goes around the hooks.
 - The tool checks records. It cannot see whether a chat really did what it wrote, or whether words recorded as yours are yours.
@@ -151,8 +187,10 @@ The full list: [Safety and limits](docs/wiki/Safety-and-limits.md).
 
 | Read | To |
 |---|---|
+| [Why it is different](docs/wiki/Why-it-is-different.md) | Understand the ideas in five minutes |
 | [Getting started](docs/wiki/Getting-started.md) | Install and start the team |
-| [Usage](docs/USAGE.md) | Find the command for your situation |
+| [Usage](docs/USAGE.md) | Know what to say, and find a command |
+| [The agents](docs/wiki/Roles.md) | See what each agent can do |
 | [Product description](docs/PRD.md) | See every feature and how you can tell that it works |
 | [Architecture](docs/ARCHITECTURE.md), [Build flow](docs/BUILD-FLOW.md) | Understand how it works inside |
 | [Commands](docs/wiki/Commands.md) | Look up a command |

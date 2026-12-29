@@ -85,9 +85,9 @@ close() { inbox_ack coordinator; as coordinator card coordinator "$1" --step "6 
           for F in docs/PRD.md docs/ARCHITECTURE.md; do as product-manager doc product-manager "$1" --file "$F" --state no-change --reason "nothing changed"; done; save product-manager
           no coordinator card coordinator "$1" --status Done --step "8 Select next work" --held-by coordinator --next none   # documents recorded, not yet checked by a role that did not write them
           RV=$(cd "$TMP/product-manager" && python3 -c 'import json,sys;print(json.load(open("tasks/"+sys.argv[1]+".json"))["reviewer"])' "$1")
-          no "$RV" docs-check "$RV" "$1" --evidence "every sentence that says it works is backed by the verdict"   # C15a: the documents were updated at a commit no merge record holds
+          as "$RV" docs-check "$RV" "$1" --evidence "every sentence that says it works is backed by the verdict"; save "$RV"   # the check comes before the merge of the documents
+          no coordinator card coordinator "$1" --status Done --step "8 Select next work" --held-by coordinator --next none
           as coordinator landed coordinator "$1" --branch dev --pr "${1#0}" --commit d0c5d0d --for documents; save coordinator
-          as "$RV" docs-check "$RV" "$1" --evidence "every sentence that says it works is backed by the verdict"; save "$RV"
           as coordinator card coordinator "$1" --status Done --step "8 Select next work" --held-by coordinator --next none; save coordinator; }
 
 if want main; then

@@ -125,6 +125,9 @@ def branch_push(where, remote, src, dst):
     for its merge, and a reviewer pushes documents and tests only."""
     if dst in shared and kind != "reviewer" or dst == "team-state":
         return ""
+    ours = facts.get("checks_on") or [] if facts else []
+    if ours and dst.startswith(ours[0]):   # a commit on its way to the CI machine: no work is pushed there, by any role
+        return "" if ours[1] else ("=the owner has not allowed the push of branches that begin with %s. The coordinator asks once: python3 ../state/team.py ci coordinator --may-push --owner-said <the words of the owner>" % ours[0])
     waiting = passed_task(dst)
     if waiting and kind != "reviewer":
         return ("=task %s passed its review on the branch %s and is not merged yet, so nothing more is pushed to it now. If a change is needed, "

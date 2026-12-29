@@ -190,7 +190,7 @@ def test_file(new):
     p = new()
     p.refused("nothing was planted", "tests/test_calc.py, which is a test", fault=[p.patch("t", "True, False", "True, True", "tests/test_calc.py")])
     both = p.write(p.top / "both", Path(p.patch("f", "n < 10", "n > 10")).read_text() + Path(p.patch("t", "True, False", "True, True", "tests/test_calc.py")).read_text())
-    p.refused("nothing was planted", "which is a test", fault=[str(both)])
+    p.refused("nothing was planted", "which is a test", "git diff -- . ':(exclude)tests/test_calc.py'", fault=[str(both)])
 
 
 @case
@@ -624,13 +624,71 @@ def other_bytes(new):
     equal(base64.b64decode(p.records()[0]["patch_base64"]), (p.top / "f").read_bytes())
 
 
+def counted(p, commit, role="reviewer-1"):
+    """How many proofs of this role count on this commit, asked as a hand-over asks it."""
+    code = ("import sys, json; sys.path.insert(0, sys.argv[1]); from team_stand import proofs\n"
+            "print(len(proofs(json.load(open(sys.argv[1] + '/tasks/01.json')), sys.argv[2], sys.argv[3])[0]))")
+    return int(subprocess.run([sys.executable, "-B", "-c", code, str(p.state), role, commit], cwd=str(p.code), stdout=subprocess.PIPE, check=True, universal_newlines=True).stdout)
+
+
+@case
+def counts_on_later_work(new):
+    """A proof counts on a later commit while the files of its fault and of its test are the same, and no longer."""
+    p = new()
+    p.prove(fault=[p.patch("f", "n < 10", "n > 10")])
+    p.write(p.code / "README.md", "words")
+    words = p.commit("a word more")
+    equal([counted(p, p.new), counted(p, words), counted(p, p.old)], [1, 1, 0])
+    p.write(p.code / "tests/test_calc.py", TEST + "\n# another line\n")
+    equal(counted(p, p.commit("the test changed")), 0)
+
+
+@case
+def fault_of_the_list(new):
+    """A fault that a point of the acceptance list names counts as named, by the role that wrote the list, never for that role itself."""
+    p = new()
+    os.unlink(str(p.state / "listchecks/01--reviewer-1--faults-x.json"))
+    f = p.patch("f", "n < 10", "n > 10")
+    p.refused("named by another role", role="builder-1", fault=[f], chosen_by="product-manager")
+    p.write(p.state / "acceptance/01.json", json.dumps({"task": "01", "by": "product-manager", "criteria": [{"id": "A1", "text": "small is under ten", "fault": "ten counts as small"}]}))
+    code, out = p.prove(role="builder-1", fault=[f], chosen_by="product-manager")
+    equal([code, [r["chosen_by"] for r in p.records()]], [0, ["product-manager"]])
+
+
+@case
+def stopped_by_the_installation(new):
+    """A fault that the product's own installation refuses is caught, and the record says by what; without the setting it is no result."""
+    p = new(install_words="^INSTALL REFUSED")
+    f = p.patch("f", "n < 10", "n > 10")
+    run = ["sh", "-c", 'grep -q "n < 10" src/calc.py || { echo "INSTALL REFUSED: a rule of the installation is broken"; exit 3; }; exec "$@"', "x", *UNIT]
+    code, out = p.prove(fault=[f], command=run)
+    equal([code, [r["result"] for r in p.records()]], [0, ["caught"]])
+    assert "INSTALL REFUSED" in p.records()[0]["failed"][0], p.records()[0]["failed"]
+    p.settings()
+    shutil.rmtree(str(p.state / "proofs"))
+    p.refused("NOT A PROOF", fault=[f], command=run)
+
+
+@case
+def newer_than_the_report(new):
+    """The folder stands on newer work than the report: the tool asks which commit is meant, and guesses neither."""
+    p = new()
+    sh("git", "-C", p.code, "checkout", "-q", "-b", "work")
+    p.write(p.code / "README.md", "words")
+    head = p.commit("newer")
+    f = p.patch("f", "n < 10", "n > 10")
+    p.refused("Say which one", head[:12], fault=[f])
+    p.prove(fault=[f], commit=head)
+    equal([r["commit"] for r in p.records()], [head])
+
+
 @case
 def the_code_itself(new):
     text = MODULE.read_text()
     assert len(text.splitlines()) < 400, len(text.splitlines())
     tree = ast.parse(text)
     used = {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module.startswith(("team", "import_"))}
-    assert used <= {"team_core", "team_settings", "team_programs", "team_copies", "team_only", "team_checks", "team_roles", "team_evid", "team_project", "team_ran", "team_room", "team_stand", "team_short"}, used
+    assert used <= {"team_core", "team_settings", "team_programs", "team_copies", "team_only", "team_checks", "team_roles", "team_evid", "team_joined", "team_project", "team_ran", "team_room", "team_stand", "team_short"}, used
     silent = [n.lineno for n in ast.walk(tree) if isinstance(n, ast.ExceptHandler) and not any(isinstance(x, (ast.Raise, ast.Call)) for b in n.body for x in ast.walk(b))]
     equal(silent, [])
     kinds = {n.args[0].values[0].value.split("/")[0] for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "id", "") in ("dump", "put", "append") and isinstance(n.args[0], ast.JoinedStr)}

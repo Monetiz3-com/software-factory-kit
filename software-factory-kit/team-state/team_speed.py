@@ -41,7 +41,8 @@ def wait_line(cards=None, messages=None):
     over = waits[0][0] > setting("wait_limit_minutes")
     return (f"WAITS FOR THE COORDINATOR: {len(waits)} records, the oldest for {aged(waits[0][0])} minutes ({waits[0][1]})."
             + (f" That is over the limit of {setting('wait_limit_minutes')} minutes: the next run of the scheduler by any role makes the routine hops itself; "
-               "what needs a decision stays with the coordinator." if over else ""))
+               "what needs a decision stays with the coordinator." if over and setting("schedule") == "auto" else
+               f" That is over the limit of {setting('wait_limit_minutes')} minutes. The scheduler is off, so nothing moves by itself: team.py route {HUB} <task>." if over else ""))
 
 
 def longest_wait(messages):

@@ -296,6 +296,10 @@ def unnamed(card, points, by, exists):
 def clash(one, two):
     """True when two cards may not be in work at the same time. A file is held against a second change of the same lines; two cards
     that only add lines to it (field `adds`) do not disturb each other. The one answer for the start, the scheduler and every view."""
+    from team_settings import settings
+    free = set(settings().get("counters") or {})   # changed by a rule, by every task: nobody waits for them
+    if free:
+        one, two = ({**c, "holds": [p for p in c.get("holds") or [] if p not in free], "adds": [p for p in c.get("adds") or [] if p not in free]} for c in (one, two))
     return overlap(one.get("holds") or [], paths_of(two)) or overlap(one.get("adds") or [], two.get("holds") or [])
 
 

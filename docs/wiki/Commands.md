@@ -167,6 +167,18 @@ You do not need these. They are here so that the list is complete.
 | `team.py publish` | Runs your copy command for the dashboard |
 | `team.py baseline` | Records at an upgrade where each card stands |
 
+## Where the heavy tests run, and how fast the team is
+
+| Command | What it does |
+|---|---|
+| `team.py ci coordinator` | Shows where the heavy tests run, the minutes and the cost of the month, and the last runs |
+| `team.py ci coordinator --where ci --repository <owner/name> --workflow <file> --label <label> --month-most 20 --per-minute 0.01` | Sends them to a CI machine. `ci-then-local`: to your computer when the machine does not answer |
+| `team.py ci coordinator --where local` | Back to your computer. Every record stays |
+| `team.py ci coordinator --may-push --owner-said "..."` | Records your yes to push branches that begin with `check/`, and nothing else |
+| `team.py ci coordinator --clean` | Deletes the check branches of the kit whose run is recorded |
+| `team.py pace` | Tasks done, the middle time of each step, and where most cards stand |
+| `team.py retract reviewer-1 07 --reason "..."` | Takes back a PASS that is not merged yet |
+
 ## Other programs of the kit
 
 | Command | What it does |
@@ -174,14 +186,15 @@ You do not need these. They are here so that the list is complete.
 | `../state/sync.sh coordinator "goal agreed"` | Checks, saves and shares the records |
 | `../state/sync.sh coordinator --remake` | After a record was changed by hand or cannot be read: takes the shared copy and makes your unshared records again |
 | `../state/checks.sh full` | Runs your project's checks. `quick`: the short set. `join`: the short commands for joined work. `queue`: who runs and who waits |
-| `../state/checks.sh run -- <command>` | Runs a heavy command in the queue. `--light`, `--limit <seconds>` |
+| `../state/checks.sh full --here` | On this computer, also when the heavy tests are set to run on a CI machine |
+| `../state/checks.sh run -- <command>` | Runs a heavy command in the queue. `--light`, `--kind database`, `--limit <seconds>` |
 | `../state/run.sh ../team 40 20` | Starts turns without a person: at most 40 turns and 20 US dollars |
 | `python3 ../state/import_plan.py coordinator plan.csv --dry-run` | Shows what an import would do. Without `--dry-run`: imports |
 | `.claude/hooks/session-start.sh builder-1` | A new chat stores its role. `--replace` gives a folder another role on purpose |
 
 ## The installer
 
-`KIT=../software-factory-kit-3.1.1.sh`, in your project folder. `dev` is your development branch.
+`KIT=../software-factory-kit-3.2.sh`, in your project folder. `dev` is your development branch.
 
 | Command | What it does |
 |---|---|

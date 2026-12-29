@@ -174,6 +174,11 @@ def cmd_doctor(a):
     from team_probes import faults
     for fault in faults():
         out("FAULT", f"the questions of the traits (setting probes): {fault}")
+    from team_slots import suggestion
+    if suggestion():
+        out("NOTE", suggestion())
+    from team_ci import doctor_lines as ci_lines
+    ci_lines(out, cfg, code)
     from team_joined import doctor_lines
     doctor_lines(out)
     from team_main import doctor_lines as main_lines

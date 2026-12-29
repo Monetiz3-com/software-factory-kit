@@ -1,5 +1,34 @@
 # Changelog
 
+## 3.2
+
+**Heavy tests where you want them**
+
+- On your computer, on a CI machine, or there with your computer as the fallback. One question at setup, one command later, a limit for the month's cost.
+- Every run belongs to one exact version of the code. A run that was cancelled, got no machine or ran out of time counts neither for nor against a task.
+
+**Safer results**
+
+- No task is finished without the check of its documents, whatever version it began under.
+- A wrong approval can be taken back before the merge.
+- A failed test counts as a failure, however busy the computer is.
+- Short tests that look at the whole project can run with every quick check.
+
+**Less waiting**
+
+- Short tests and database tests have places of their own in the queue, and the kit suggests how many fit your computer.
+- Saving is quicker when many agents work at once.
+- A small change of an acceptance list takes one step, and a small finding goes to the task it belongs to.
+- The brief of an agent begins with its task and its messages.
+
+**New to see:** how fast the team is, and where work waits (`team.py pace`, and one line on the dashboard).
+
+**Repaired:** `--undo` typed after the folder name was passed over in silence. An option counts wherever it stands, and an unknown one stops setup.
+
+**Documents:** a new README, [Why it is different](docs/wiki/Why-it-is-different.md), a page about [the agents](docs/wiki/Roles.md), and a [Usage](docs/USAGE.md) page that begins with plain words.
+
+To upgrade, run the new installer the same way. Every record and setting stays. `--undo` goes back.
+
 ## 3.1.1 (first public version)
 
 Repairs what the first two real projects reported about 3.1:

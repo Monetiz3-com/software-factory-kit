@@ -14,7 +14,7 @@ from team_settings import auto, config, limit_split, limit_tasks, setting, wake_
 from team_short import shorten
 from team_plan import clip, summary
 from team_check import BIG_PLAN
-from team_evid import docs_missing
+from team_papers import docs_missing
 from team_gap import agreement_lacks, plan_problems
 from team_local import cycle_marks, save_cycle_marks, save_still, still_named
 from team_agent import FAIL_LIMIT, REPEAT_LIMIT, age, agent_state, repeated_failures, seen_now, silent, unanswered
@@ -276,12 +276,13 @@ def cmd_cycle(a):
         for line in outlook(cards):
             print(line)
         from team_speed import wait_line
-        from team_checks import queue_lines, used_line
+        from team_pace import pace_line
+        from team_slots import queue_lines, suggestion, used_line
         from team_place import place_note
         from team_joined import lines as joined_lines, now_missing
         from team_joined import branch_names
         from team_train import pays_line
-        for line in queue_lines() + [line for line in (used_line(), pays_line(cards), place_note()) if line] + joined_lines(now_missing(), branch_names()[0])[:8]:
+        for line in queue_lines() + [line for line in (pace_line(cards), suggestion(), used_line(), pays_line(cards), place_note()) if line] + joined_lines(now_missing(), branch_names()[0])[:8]:
             print(line)
         for line in reach_lines(cards):
             print(line)

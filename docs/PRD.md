@@ -74,7 +74,7 @@ It fits work that splits into tasks with a result a reviewer can run. For one sm
 | F18 | New chat for a role | `takeover` prints the card, the points, the messages, the notes and the lessons of the role |
 | F19 | Search and history | Every record can be found by word, role, task, kind and date. `history` prints a task from start to end |
 | F20 | Guard rails | The hook refuses a push to the main branch, a forced push, a push to a merged branch, a reviewer's push of anything but documents and tests, and the commands on the never list |
-| F21 | Queue for checks | Heavy runs of all chats on one computer start one after the other, unless you allow more |
+| F21 | Queue for checks | Heavy runs of all chats on one computer start one after the other, unless you allow more. Database runs and short runs have places of their own |
 | F22 | Architecture check | Use of a component that is not allowed, and source files that are too long, are named. PASS needs a clean check |
 | F23 | Lessons | A lesson becomes a rule only with a scope and with a check, or with the reason why no machine can check it. The number of rules is limited |
 | F24 | Doctor | One line for each thing an install needs. Each fault says who does what |
@@ -88,6 +88,9 @@ It fits work that splits into tasks with a result a reviewer can run. For one sm
 | F32 | Everything that is missing, at once | `lacks` names all that a task still needs, with the role that owes each. A refused report names all of it too |
 | F33 | What an older version left open | Finished tasks, old questions and old lessons are settled with one command for each kind, with a reason |
 | F34 | A part that no user can reach | The task that has to connect it gets no PASS without a named entry, and until it is Done the goal is not met |
+| F35 | Heavy tests on a CI machine | With the setting `ci`, `checks.sh full` sends exactly the commit to a branch of its own and the tests do not run on the computer. A run that was cancelled, ran out of time, got no machine or tested another commit counts neither for nor against a task. Without the owner's yes nothing is pushed. At the month's limit nothing starts |
+| F36 | A wrong PASS is taken back | Before the merge one command opens the review again, and the builder may report again |
+| F37 | Speed is shown | One line on the page and one command name the tasks done, the middle time of each step and where most cards stand |
 
 ## 7. Measures of success
 
@@ -109,7 +112,7 @@ No target values are given, because no measured values exist for this version.
 ## 8. Limits
 
 - Tested on Linux by scripts. Windows: nothing was run. What ran on a Mac: see [Safety and limits](wiki/Safety-and-limits.md).
-- No team of real chats has run version 3.1.1. Two teams ran version 3.1 in projects that existed before; what they reported is repaired in 3.1.1.
+- No team of real chats has run version 3.2. Two teams ran version 3.1 in projects that existed before; what they reported is repaired in 3.1.1 and 3.2.
 - Whether agents follow the written rules, where no tool checks them, was not measured.
 - Whether the queue limit, joined work or the other rules make a team faster was not measured.
 - The tool checks records, not the truth of what they say.

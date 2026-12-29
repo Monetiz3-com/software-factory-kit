@@ -17,11 +17,23 @@ def by_tool(card):
     return ((card.get("rules") or 0) >= PROVEN or card.get("status") == "Specified") and card.get("kind") != "documents" and applies(card, "faults") and bool(checks.get("quick") or checks.get("full"))
 
 
+def unchanged(proof, commit, root):
+    """Does a proof of an earlier commit hold on this one? When the later commit holds the earlier one, and neither the files that the fault is in nor those that the command of its test names have changed."""
+    from team_land import git
+    if not root or git(root, "merge-base", "--is-ancestor", proof["commit"], commit) is None:
+        return False
+    named = {n for w in proof.get("command") or [] for n in (w.split("::")[0], w.replace(".", "/") + ".py")}   # tests/test_one.py::case, or tests.test_one
+    tests = {n for n in named if git(root, "cat-file", "-t", f"{commit}:{n}") == "blob"}
+    return bool(tests and proof.get("files")) and git(root, "diff", "--quiet", proof["commit"], commit, "--", *proof["files"], *sorted(tests)) is not None
+
+
 def proofs(card, role, commit):
-    """The last result of each fault this role planted on this commit: (caught, still surviving, caught but planted by the builder before)."""
+    """The last result of each fault this role planted on this commit, or on an earlier one that did not differ in what the proof is about: (caught, still surviving, caught but planted by the builder before)."""
+    from team_land import repository
+    root = repository(None)
     every, last = proofs_of(card["task"]), {}
     for p in every:
-        if p["role"] == role and same(p["commit"], commit):
+        if p["role"] == role and (same(p["commit"], commit) or unchanged(p, commit, root)):
             last[p["digest"]] = p
     theirs = {p["digest"] for p in every if p["role"] == builder_of(card)} if role != builder_of(card) else set()
     caught = [p for p in last.values() if p["result"] == "caught"]
@@ -33,6 +45,10 @@ def chosen_faults(task):
     out = {}
     for r in list_records(task, "faults"):
         out.setdefault(r.get("by"), []).extend(r.get("faults") or [])
+    listed = list_of(task)
+    for c in listed["criteria"]:   # a fault that a point of the acceptance list names, by the role that wrote the list
+        if c.get("fault") and listed.get("by"):
+            out.setdefault(listed["by"], []).append(f"{c['fault']} (point {c['id']})")
     return out
 
 

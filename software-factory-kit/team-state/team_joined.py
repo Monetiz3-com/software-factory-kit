@@ -4,7 +4,7 @@ taken back on that branch, which the files say and not the words of a commit; no
 since, which is a question and no lack; off it by a decision or by a later task; or decided off it and still there."""
 import re
 
-from team_core import HUB, ROOT, load, on, records
+from team_core import HUB, ROOT, Refused, load, on, records
 from team_depth import PROVEN
 from team_effect import allowed, command, without
 from team_content import BACK, REPLACED, THERE, UNKNOWN, UNSURE, at_hand, fates, owners
@@ -63,6 +63,13 @@ def branch_tip(root):
     return git(root, "rev-parse", "--verify", "-q", f"refs/remotes/origin/{dev}^{{commit}}") or f"refs/heads/{dev}"
 
 
+def one_commit(task, code, commit):
+    """Refuse to guess: the folder `code` stands on newer work of this task than its report, so a fault could be planted in either."""
+    stands, full = git(code, "rev-parse", "--verify", "-q", "HEAD^{commit}"), git(code, "rev-parse", "--verify", "-q", commit + "^{commit}")
+    if stands and full and stands != full and git(code, "merge-base", "--is-ancestor", full, stands) is not None and git(code, "merge-base", "--is-ancestor", stands, branch_tip(code)) is None:
+        raise Refused(f"{code} stands on commit {stands[:12]}, and task {task} was reported at {full[:12]}, an older one. Say which one the fault is planted in: --commit {stands[:12]} or --commit {full[:12]}")
+
+
 def newer_commit(card, commit):
     """Why a verdict on this commit speaks of old work: the branch that holds it goes on after it. "" when it is the end of a branch, when the
     development branch holds it already, and where nothing can be asked (shared_lack says so)."""
@@ -82,7 +89,7 @@ def newer_commit(card, commit):
     head, name = min(ends, key=lambda e: (after(e[0]), e[1]))
     return (f"a newer commit exists: the branch {name} is at {head[:12]}, {after(head)} after {full[:12]}. Judge the change instead: read git diff {full[:12]} {head[:12]} and verify each point on {head[:12]}, once its builder "
             f"named it. Ask for that: team.py send {card['held_by']} --to {HUB} --type question --task {card['task']} --subject \"the branch went on after the report\" --need \"{builder_of(card)} names {head[:12]}: "
-            f"team.py send {builder_of(card)} --to {HUB} --type info --task {card['task']} --subject 'the branch goes on' --ref commit={head[:12]}\"")
+            f"team.py send {builder_of(card)} --to {HUB} --type info --task {card['task']} --subject 'the branch goes on' --ref replaces={full[:12]} --ref commit={head[:12]}\"")
 
 
 def accepted(dev):

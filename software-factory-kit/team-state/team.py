@@ -13,7 +13,8 @@ import traceback
 from team_core import HUB, KEPT, RESULTS, STATUSES, STEPS, TYPES, UNDO, LAST, Refused
 from team_undo import Printed
 from team_bulk import cmd_cards, cmd_requirement
-from team_cards import cmd_card, cmd_criterion, cmd_list, cmd_start, cmd_verify
+from team_cards import cmd_card, cmd_criterion, cmd_start, cmd_verify
+from team_lists import cmd_list
 from team_doctor import cmd_doctor
 from team_arch import cmd_arch, cmd_component, cmd_flow, cmd_vision
 from team_flow import dry_run
@@ -23,6 +24,7 @@ from team_proof import cmd_baseline
 from team_earlier import cmd_earlier
 from team_design import cmd_design, cmd_design_read
 import team_probes  # noqa: F401  (it registers its group of settings)
+import team_ci  # noqa: F401  (it knows the runs on the CI machine)
 import team_joined  # noqa: F401  (it knows what a decision keeps off the development branch)
 from team_prove import cmd_prove
 from team_roles import KIND_NAMES, arguments, cmd_model, cmd_preflight, cmd_role, cmd_role_kind, stored_role
@@ -60,7 +62,7 @@ def cmd_check(a):
 
 HUB_ONLY = {"cmd_lesson": "A lesson (a rule, a refused proposal, a retired rule)", "cmd_decide": "A decision", "cmd_clear": "That an agent was answered",
             "cmd_role": "A role of the team"}   # commands that write the coordinator's own files
-ON_COMPUTER = ("cmd_turn", "cmd_run_bg", "cmd_programs", "cmd_copy", "cmd_copies", "cmd_publish")   # what they do is no record, so there is nothing to try in a copy of the state
+ON_COMPUTER = ("cmd_turn", "cmd_fetch", "cmd_run_bg", "cmd_programs", "cmd_copy", "cmd_copies", "cmd_publish")   # what they do is no record, so there is nothing to try in a copy of the state
 READ_ONLY = ("cmd_show", "cmd_lacks", "cmd_brief", "cmd_inbox", "cmd_due", "cmd_still", "cmd_doctor", "cmd_agent_state", "cmd_role_kind", "cmd_preflight")
 
 
@@ -99,7 +101,7 @@ def parser():
     add("doctor", cmd_doctor, ("role", {"nargs": "?"}), "--code", role=False)
     add("preflight", cmd_preflight, ("--done", {"action": "store_true", "help": "every command was run once while a person sat there"}),
         ("--refused", {"action": "append", "default": [], "help": "a command the product did not allow"}))
-    add("role", cmd_role, ("role", {"nargs": "?", "metavar": "writer", "help": "the role that writes the record; from 3.2 it must be given"}), ("--name", {"required": True}), ("--model", {"required": True}), "--lane",
+    add("role", cmd_role, ("role", {"nargs": "?", "metavar": "writer", "help": "the role that writes the record; from 3.3 it must be given"}), ("--name", {"required": True}), ("--model", {"required": True}), "--lane",
         ("--effort", {"choices": ["low", "medium", "high", "xhigh"]}),
         ("--kind", {"choices": KIND_NAMES}), role=False)
     add("role-kind", cmd_role_kind, ("role", {"nargs": "?"}), "--name", role=False)
@@ -159,6 +161,8 @@ def parser():
         ("--ran", {"required": True}), "--not-run", "--defects")
     add("setting", cmd_setting, ("role", {"nargs": "?"}), "--key", "--value", ("--get", {"help": "print one setting; any role"}), role=False)
     add("metrics", cmd_metrics, role=False)
+    from team_pace import cmd_pace
+    add("pace", cmd_pace, role=False)
     add("takeover", cmd_takeover)
     add("note", cmd_note, ("--task", {"required": True}), ("--text", {"required": True}),
         ("--ref", {"action": "append", "default": []}))
@@ -174,13 +178,13 @@ def parser():
     add("inbox", cmd_inbox)
     add("ack", cmd_ack, ("id", {"nargs": "?"}), ("--before", {"metavar": "YYYY-MM-DD", "help": "every open message of before that day at once; a question without an answer and the assign of a task you hold stay"}))
     add("show", cmd_show)
-    add("brief", cmd_brief)
+    add("brief", cmd_brief, ("--rules", {"action": "store_true", "help": "every rule in force for the work of this role, and nothing else"}))
     add("check", cmd_check, ("--joined", {"action": "store_true"}))
     add("lacks", cmd_lacks, "task")
     add("baseline", cmd_baseline)
     add("earlier", cmd_earlier, ("--merged", {"help": "tasks finished before the upgrade that the main branch holds: <task>,<task> or all"}), ("--answered", {"help": "questions from before the upgrade that need no answer any more: <id>,<id> or all"}), "--reason")
-    add("clear", cmd_clear, ("role", {"nargs": "?", "metavar": "writer", "help": "the role that writes the record; from 3.2 it must be given"}), "agent", role=False)
-    add("lesson", cmd_lesson, ("role", {"nargs": "?", "metavar": "writer", "help": "the role that writes the record; from 3.2 it must be given"}), ("--task", {"help": "the task it came from"}), "--text", ("--owner", {"action": "store_true"}), "--source", "--check",
+    add("clear", cmd_clear, ("role", {"nargs": "?", "metavar": "writer", "help": "the role that writes the record; from 3.3 it must be given"}), "agent", role=False)
+    add("lesson", cmd_lesson, ("role", {"nargs": "?", "metavar": "writer", "help": "the role that writes the record; from 3.3 it must be given"}), ("--task", {"help": "the task it came from"}), "--text", ("--owner", {"action": "store_true"}), "--source", "--check",
         ("--scope", {"help": "component:<name> | kind:<code|documents> | depth:<light|standard|deep> | all"}), "--cost", ("--refuse", {"action": "store_true"}),
         ("--as", {"dest": "form", "choices": ["probe", "gate", "setting", "test", "text"], "help": "what the lesson becomes, the strongest form first"}), ("--trait", {"help": "with --as probe: the trait whose cards answer the question"}),
         ("--replaces", {"help": "with --as probe: the question of a full trait that this one replaces"}), ("--thing", {"help": "with --as gate or setting: the duty of the depth table, or the key"}),
@@ -188,6 +192,9 @@ def parser():
         ("--instead-of", {"dest": "instead", "help": "the rule this takes the place of, for example L3"}),
         ("--retire", {"help": "the rules to retire: L3, or L3,L9, or L3-L40, or all"}), ("--keep", {"help": "with --retire: the rules of that row that stay"}), "--reason", role=False)
     from team_docs import cmd_docs_check
+    from team_retract import cmd_retract
+    from team_fresh import cmd_fetch
+    from team_ci import WAYS, cmd_ci
     from team_settings import cmd_settings
     from team_local import cmd_publish, cmd_replay, cmd_turn_text, cmd_unsaved
     from team_programs import cmd_programs, cmd_run_bg
@@ -204,6 +211,12 @@ def parser():
     add("prove", cmd_prove, "task", ("--point", {"help": "the acceptance point its test belongs to"}), ("--fault", {"action": "append", "default": [], "metavar": "PATCH", "help": "a patch (git diff) that makes the product wrong in one place; once for each fault"}),
         ("--red-on", {"metavar": "COMMIT", "help": "in place of a fault: an older commit that has the defect"}), "--commit", ("--chosen-by", {"help": "the role or tool that chose the faults: the builder does not choose its own"}),
         ("--root", {"help": "the code folder"}), ("--kept", {"help": argparse.SUPPRESS}), ("words", {"nargs": "*", "metavar": "-- <test command>"}))
+    add("ci", cmd_ci, ("--where", {"choices": WAYS, "help": "where the heavy checks run: on this computer, on the CI machine, or there and here when it does not answer"}), ("--repository", {"help": "owner/name on the code host"}),
+        ("--workflow", {"help": "the file of the workflow, for example heavy.yml"}), ("--label", {"help": "the label the machine has"}), ("--month-most", {"type": float, "help": "the most money a month; 0: no ceiling"}),
+        ("--per-minute", {"type": float, "help": "what one minute of the machine costs"}), ("--jobs", {"type": int, "help": "how many jobs run side by side there; given to the workflow as its input jobs"}), ("--may-push", {"action": "store_true"}),
+        "--owner-said", ("--branches", {"action": "store_true", "help": "list the check branches"}), ("--clean", {"action": "store_true", "help": "delete those the kit made and whose run is recorded"}), "--root")
+    add("fetch", cmd_fetch, ("--orders", {"type": float, "metavar": "SECONDS", "help": argparse.SUPPRESS}))
+    add("retract", cmd_retract, "task", ("--reason", {"help": "why it is taken back"}), ("--proof", {"metavar": "ID", "help": "a proof of your own that was made on the wrong commit"}))
     add("candidate", cmd_candidate, ("task", {"nargs": "?", "help": "the tasks it holds, for example 07,08; without it every task with a PASS"}), ("--without-proofs", {"help": "with --move: why the proofs of its deep tasks are not repeated on it; kept in the merge records"}), ("--move", {"action": "store_true", "help": "the development branch goes forward to the checked candidate, and each task gets its merge record"}),
         ("--prove", {"action": "store_true", "dest": "again", "help": "plant the caught faults of its deep tasks again on the candidate"}), ("--on", {"metavar": "COMMIT", "help": "with --prove: a merge that is recorded already, with its tasks"}),
         ("--root", {"help": "the code folder"}), "--owner-said")
@@ -211,7 +224,7 @@ def parser():
     add("turn", cmd_turn, ("--start", {"action": "store_true"}), ("--end", {"action": "store_true"}), ("--holds", {"type": int, "default": 0}), "--reason")
     add("list-check", cmd_list, "task", ("--result", {"choices": ["pass", "fail"]}), "--evidence")
     add("list-final", cmd_list, "task", ("--traits", {"help": "the traits of the card, from the table it prints: \"once,limit\", or \"none: <why>\""}))
-    add("list-read", cmd_list, "task", ("--fault", {"action": "append", "help": "what the builder breaks on purpose to see that a test finds it, in words; once for each. Whoever writes it is not the builder of the card; also after the start"}), ("--traits-add", {"help": "traits the product manager did not see: the reviewer is the second pair of eyes"}))
+    add("list-read", cmd_list, "task", ("--change", {"action": "store_true", "help": "a small change of a list that was read already: this one step stands for its check, the final word and the reading"}), "--evidence", ("--fault", {"action": "append", "help": "what the builder breaks on purpose to see that a test finds it, in words; once for each. Whoever writes it is not the builder of the card; also after the start"}), ("--traits-add", {"help": "traits the product manager did not see: the reviewer is the second pair of eyes"}))
     add("docs-check", cmd_docs_check, "task", "--evidence")
     add("checked", cmd_checked, ("role", {"nargs": "?"}), ("task", {"nargs": "?"}), "--commit", ("--result", {"choices": ["pass", "fail", "void"], "help": "void: NOT A RESULT, a time-out on an overloaded computer"}), ("--may", {"choices": ["full"], "help": "asked by checks.sh: is this check this role's to run? Nothing is written"}), "--command",
         ("--minutes", {"type": int}), "--root", ("--body", {"help": "of a failed run: its last lines; its builder gets them"}), ("--load", {"type": float}), ("--processors", {"type": int}), ("--waited", {"type": int}), ("--run", {"help": "the facts of the run, as the RUN line of checks.sh prints them"}), ("--show", {"help": "the task whose check runs are shown"}), role=False)
@@ -222,7 +235,7 @@ def parser():
     add("copies", cmd_copies, ("--remove", {"help": "a task: its copies, each one that holds nothing of its own"}), ("--remove-ended", {"action": "store_true"}))
     add("run-bg", cmd_run_bg, ("words", {"nargs": argparse.REMAINDER}), "--cwd", "--minutes")
     add("programs", cmd_programs, ("--stop-mine", {"action": "store_true"}), ("--minutes", {"help": "the jobs that run need so many minutes more"}))
-    add("decide", cmd_decide, ("role", {"nargs": "?", "metavar": "writer", "help": "the role that writes the record; from 3.2 it must be given"}), ("--task", {"help": "the task it settles; without it the decision is a rule for the whole project"}), ("--asked-by", {"required": True}),
+    add("decide", cmd_decide, ("role", {"nargs": "?", "metavar": "writer", "help": "the role that writes the record; from 3.3 it must be given"}), ("--task", {"help": "the task it settles; without it the decision is a rule for the whole project"}), ("--asked-by", {"required": True}),
         ("--question", {"required": True}), ("--decision", {"required": True}), ("--reason", {"required": True}),
         ("--effect", {"help": "what a program may do on it: stays-off=<branch> or without-run=<test or place>; without it the decision is read by people only"}), ("--answer", {"choices": ["yes", "no"], "help": "the answer the effect stands on"}),
         ("--by", {"default": HUB, "choices": [HUB, "owner", "product-manager"]}), role=False)
@@ -258,7 +271,7 @@ if __name__ == "__main__":
                  f"team.py send {mine} --to {HUB} --type info --subject \"<what should be recorded, and why>\"")
     if args.fn.__name__ in HUB_ONLY and args.role is None:   # one form for every command that writes: the role first. The old form is read for one version
         args.role = HUB
-        print(f"NOTE: from 3.2 this command is team.py {args.command} <role> ...: the role that writes the record comes first (team.py {args.command} {HUB} ...).", file=sys.stderr)
+        print(f"NOTE: from 3.3 this command is team.py {args.command} <role> ...: the role that writes the record comes first (team.py {args.command} {HUB} ...).", file=sys.stderr)
     elif args.fn.__name__ in HUB_ONLY and args.role != HUB:
         sys.exit(f"REFUSED {HUB_ONLY[args.fn.__name__]} is recorded by the coordinator alone: team.py {args.command} {HUB} ...")
     if mine and getattr(args, "role", None) and args.role != mine and args.fn.__name__ not in READ_ONLY:
@@ -280,7 +293,8 @@ if __name__ == "__main__":
         sys.stdout.flush()
         sys.exit(code)
     except Refused as why:
-        sys.exit(f"REFUSED {why}")
+        from team_fresh import once_more
+        sys.exit(f"REFUSED {why}{once_more(args, sys.argv[1:])}")
     except OSError as why:   # a folder or file of the state that cannot be read or written
         sys.exit(f"REFUSED {why.filename or 'a file of the state'} cannot be read or written: {why.strerror or why}. Nothing was recorded")
     except Exception as why:   # a value nobody here knows: one line that names the record, never the inside of the tool

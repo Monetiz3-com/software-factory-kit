@@ -4,13 +4,68 @@ This guide explains how the team works (Part 1) and then lists every file of the
 
 Version: 3.1, 25 December 2026.
 
-**Install or upgrade with one command.** From the root of your repository: `bash ../software-factory-kit-3.1.1.sh` (the one-file installer, kept beside the repository, not inside it), or `./setup.sh` from the unpacked kit. It installs into a new project, or upgrades an earlier version and keeps every record. It lists the blanks you still have to fill, pushes nothing and never touches your main branch. Without those files, create the files of Parts 2 and 3 by hand, then run `selftest.sh`, `test_tools.sh`, `e2e.sh` in the state folder and `.claude/hooks/test-hooks.sh ../state` in the code folder.
+**Install or upgrade with one command.** From the root of your repository: `bash ../software-factory-kit-3.2.sh` (the one-file installer, kept beside the repository, not inside it), or `./setup.sh` from the unpacked kit. It installs into a new project, or upgrades an earlier version and keeps every record. It lists the blanks you still have to fill, pushes nothing and never touches your main branch. Without those files, create the files of Parts 2 and 3 by hand, then run `selftest.sh`, `test_tools.sh`, `e2e.sh` in the state folder and `.claude/hooks/test-hooks.sh ../state` in the code folder.
 
 ---
 
 # Part 1: how the team works
 
-## 0. What is new in 3.1.1
+## 0. What is new in 3.2
+
+Version 3.2 comes from a team of ten chats with 2,000 tasks on one computer. The eight steps of a task are the same as before.
+
+- **The heavy tests can run on a CI machine.** One question at setup, one command later: on this computer, on a machine in the cloud, or there and here when it does not answer. The part "Where the heavy tests run" below says when to choose which, what it costs and how to go back.
+- **No card skips the check of its documents.** Every card needs it before Done, also one that began under an older version, and it comes before the documents are merged. With the scheduler off the tool moves no card by itself.
+- **A wrong PASS can be taken back** before the merge: `team.py retract <role> NN --reason "<why>"`. A proof that was tried on the wrong commit is taken back with `--proof <id>`.
+- **A test that fails is a fail, however busy the computer is.** Only a time-out on a busy computer is no result. Every way to run a check prints the same line of facts.
+- **Guards run in every quick check** (`checks.guards`), and kinds of files are tied to the tests that they can break (`checks.ties`).
+- **A run that waited for its place looks for a newer order first,** and does not start when one came.
+- **The queue counts what a run uses.** Database runs have places of their own (`checks.database_parallel`), a command that was short the last time does not wait behind a long one, and one that was called light and was long counts as heavy. A run that waits reads a raised number by itself. The tool names a number that fits the computer, and says when runs wait although there is room.
+- **A save waits less.** With ten chats that save at the same moment in a project of 2,000 tasks the last one was through after 21 seconds, now after 12, on a computer with 4 processors. A save alone takes 2 seconds.
+- **A small change of a list that was read takes one step:** its reviewer sees the difference and answers for it (`team.py list-read <reviewer> NN --change --evidence "<what you checked>"`). Before the start only, and for one or two points.
+- **A finding goes to the card it belongs to:** `--follow-up "<card>: <text>"` puts it on the list of that card when it has not started. Several others of one verdict become one card.
+- **Files that every task changes by a rule** (a shared list with a number) are named once: `counters.<path>` holds the pattern of the lines that may change. No task waits for another one because of them.
+- **A proof counts on later work** while the files of its fault and of its test are the same. A fault that a point of the list names counts as named.
+- **A save tells a builder to wake the coordinator, not another builder.** The coordinator's save then names that chat.
+- **The brief begins with your task and your messages.** The rules stand last, and `team.py brief <role> --rules` prints them all.
+- **The order for the documents says what is true:** the merge commit, the check runs with their results, and the verdict.
+- **How fast is the team?** `team.py pace` and one line on the page: tasks done, the middle time of each step, the time spent waiting for a place, and the step where most cards stand.
+- **Records of the others are fetched before a refusal that may rest on them,** and `team.py fetch <role>` only fetches.
+
+### Where the heavy tests run
+
+| | Choose it when | What it costs |
+|---|---|---|
+| `local`: on this computer | One or two chats, or tests of a few minutes. It is the usual way and needs nothing else | Nothing; the chats share the processors |
+| `ci`: on a CI machine | Many chats on one computer, long tests, and a machine that is there when you work | The price of its minutes, and each run is copied to the code host |
+| `ci-then-local` | The same, and the work must go on when the machine is off | The same; then the run takes a place on this computer |
+
+**To begin** you need a workflow in the default branch of the code host that can be started by hand (`workflow_dispatch`). It checks out the branch it is started on and runs the commands of your full check. It takes one input, `jobs`, when you set how many jobs run side by side:
+
+```yaml
+on:
+  workflow_dispatch:
+    inputs:
+      jobs: {required: false, default: "2"}
+jobs:
+  full:
+    runs-on: big
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - run: ./run-all-tests.sh
+```
+
+Then: `team.py ci coordinator --where ci --repository <owner/name> --workflow heavy.yml --label big --month-most 20 --per-minute 0.01`. The first run asks the owner for one right: to push branches that begin with `check/`. The owner's yes is recorded with `team.py ci coordinator --may-push --owner-said "<the words>"`. Without it `checks.sh` prints the one line that a person types.
+
+- **The first result is compared.** A new machine decides nothing until one commit is green on it and on this computer: `../state/checks.sh full --here` gives the second one. A test that is red only there is mostly the set-up (a missing program, no database, the main branch not fetched) or a time limit that its processors do not reach. Write what the tests need into `checks.needs`.
+- **A run that says nothing is void:** cancelled, out of time, no machine, or another commit. It counts neither for nor against a task.
+- **The money.** The month's sum stands on the page and in `team.py ci <role>`. At the most that you named, nothing starts, and the coordinator asks you.
+- **Your own machine must not serve a public repository.** There a pull request of a stranger could run its code on it. Use the code host's machines for a public one.
+- **The branches** that the kit made go with `team.py ci coordinator --clean`, once their run is recorded.
+- **Back** is one command, and every record stays: `team.py ci coordinator --where local`. One single run here: `../state/checks.sh full --here`.
+
+## What was new in 3.1.1
 
 Version 3.1.1 repairs what the first two real projects met. No rule was dropped: what was refused before is refused now, and it is said earlier, once and to the right role.
 
@@ -38,7 +93,7 @@ Version 3.1 comes from the first projects that ran 3.0. Most of it moves a rule 
 **What somebody who knows 3.0 notices first.**
 
 - `team.py start <role> NN` begins a card, for every role. It is refused while the card is still at "1 Assign": first the coordinator or the scheduler gives it to the builder.
-- The old pickup, `team.py card <builder> NN --step "3 Report"`, still works in this version and prints a note with the new form. From 3.2 it is refused.
+- The old pickup, `team.py card <builder> NN --step "3 Report"`, still works in this version and prints a note with the new form.
 - What waits for a person stands on one list, `WAITS FOR A PERSON`, at the top of the coordinator's brief, of the cycle and of the page. It takes the place of the owner's table and of three kinds of owed lines.
 - The coordinator makes the standard moves with one command, `team.py route coordinator --all`, or leaves them to the scheduler.
 - A brief that did not change is one line, and a save says whom it wakes.
@@ -404,7 +459,7 @@ The default team is one lane: coordinator, product manager, builder-1, reviewer-
 | 4 | Settle | Product manager, coordinator | The report is there, the card names a reviewer and every numbered question of the report has a decision (--settled); the tool makes this move only when no question message of the builder on the task is unanswered |
 | 5 | Independently verify | Reviewer | A verdict PASS of the card's reviewer, with caught proofs of its own as the depth asks (team.py prove) and an answer to each question of the card (--probe); where the project names a full check, one recorded pass of it on the tree of that commit, by any role, once (team.py checked; with checks.full_at = train a pass of the quick check, and the full one on the joined commit) |
 | 6 | Close | Merger (the coordinator when the project has none) | A PASS on one commit, the record of the merge of that task (team.py landed), every task of --passes-after Done, and tests the reviewer wrote itself read by the builder; where the base moved and the project names a full check, one recorded pass of it on the merged tree |
-| 7 | Refresh dashboard | Document owners, then the reviewer | Every required document is recorded, each commit a document was updated at is merged (the code's merge, or team.py landed ... --for documents), and the documents are checked by a role that did not write them (team.py docs-check); the tool rebuilds the dashboard and runs the scheduler |
+| 7 | Refresh dashboard | Document owners, then the reviewer | Every required document is recorded, the documents are checked by a role that did not write them (team.py docs-check), and then each commit a document was updated at is merged (the code's merge, or team.py landed ... --for documents); the tool rebuilds the dashboard and runs the scheduler |
 | 8 | Select next work | Nobody: the task is Done | The tool names what the task unblocks, closes what waited for it, starts the next cards |
 
 The table is the tool's own (`team.py moves`): it says what record ends a step. What good work at a step means beside it:
@@ -754,7 +809,7 @@ Never write a state file by hand. Use `team.py`; it refuses what breaks the rule
 4. Work that has no task card of yours (the plan, a test plan, a test run, documents of a task you do not hold) is not handed over. Report it: `python3 ../state/team.py send <role> --to coordinator --type info --subject "<what is ready>" --ref doc=<path>`, or `--ref pr=<number> --ref commit=<head sha>`.
 5. If you changed a document for a task: you recorded it (`team.py doc`).
 6. All records of the turn are written first, then saved once: `../state/sync.sh <role> "<task> <step>"` printed "State saved." If it printed REFUSED, fix what it names. Never work around it. When two agents changed one record, the save makes your records again by itself and prints `REPLAYED n, REFUSED m`. For each refused one: repeat the command in a form that is allowed now, or drop it: `python3 ../state/team.py unsaved <role> --drop <n> --reason "<why>"`. Never reset the state folder.
-7. Then you woke whom the save names. After `State saved.` it prints `WAKE <role>` for each role that owes something it can do now and whose chat is in no turn, whoever wrote what it owes, or `WAKE none`. In the desktop app send each named role's session the one line that `SHARED` printed, `new record from <role> <save>`, with the session message tool and nothing else; when you cannot reach that session, send the line to the coordinator's. In a terminal send nothing: the runner (`../state/run.sh`) or the setting `wait_seconds` starts the next turn. Send a wake line only to a role that the save named; a save that prints `WAKE none` ends the turn in silence. The tool cannot see whether a line was sent: a role that did not begin a turn is named again after ten minutes, or at once when something new asks for it. A `WAKE` line at the end of your turn counts like that of a save. A turn does not end while a message for you is not read: read it, `team.py ack` it, save. Content goes in records, never in chat.
+7. Then you woke whom the save names. After `State saved.` it prints `WAKE <role>` for each role that owes something it can do now and whose chat is in no turn, whoever wrote what it owes, or `WAKE none`. For a chat of your own kind (a builder for a builder) it names the coordinator, whose save then names that chat. In the desktop app send each named role's session the one line that `SHARED` printed, `new record from <role> <save>`, with the session message tool and nothing else; when you cannot reach that session, send the line to the coordinator's. In a terminal send nothing: the runner (`../state/run.sh`) or the setting `wait_seconds` starts the next turn. Send a wake line only to a role that the save named; a save that prints `WAKE none` ends the turn in silence. The tool cannot see whether a line was sent: a role that did not begin a turn is named again after ten minutes, or at once when something new asks for it. A `WAKE` line at the end of your turn counts like that of a save. A turn does not end while a message for you is not read: read it, `team.py ack` it, save. Content goes in records, never in chat.
 
 After a hand-over the card is no longer yours: do not record a status for that task again.
 
@@ -838,7 +893,7 @@ None yet. The coordinator adds here the rules only this project has. A role's ow
 ## `.claude/kit-version`
 
 ```
-3.1.1
+3.2
 ```
 
 ## `.claude/settings.json`
@@ -1243,7 +1298,7 @@ for path in [f for f in files if f not in sources]:
             if text is None:
                 why = "there is no such command"
             elif "[writer]" in text and rest and (rest[0].startswith("--") or rest[0] == "..." or cmd == "clear" and len([r for r in rest if not r.startswith("--")]) < 2):
-                why = f"the role that writes comes first: team.py {cmd} coordinator ... (the form without it is read until 3.2)"
+                why = f"the role that writes comes first: team.py {cmd} coordinator ... (the form without it is read until 3.3)"
             elif "[role]" not in text and re.search(r" role( task)?$", text.rstrip()):   # a command whose role may be left out says [role]
                 why = "" if not rest or not rest[0].startswith("--") else "the role is missing after the command"
             else:
@@ -1642,6 +1697,9 @@ def branch_push(where, remote, src, dst):
     for its merge, and a reviewer pushes documents and tests only."""
     if dst in shared and kind != "reviewer" or dst == "team-state":
         return ""
+    ours = facts.get("checks_on") or [] if facts else []
+    if ours and dst.startswith(ours[0]):   # a commit on its way to the CI machine: no work is pushed there, by any role
+        return "" if ours[1] else ("=the owner has not allowed the push of branches that begin with %s. The coordinator asks once: python3 ../state/team.py ci coordinator --may-push --owner-said <the words of the owner>" % ours[0])
     waiting = passed_task(dst)
     if waiting and kind != "reviewer":
         return ("=task %s passed its review on the branch %s and is not merged yet, so nothing more is pushed to it now. If a change is needed, "
@@ -1969,10 +2027,12 @@ rm -f "$STATE/.brief-mark" "$STATE/.brief-shown"   # a new or shortened chat has
 python3 "$STATE/team.py" brief "$ROLE" 2>/dev/null | shorter 400
 DAY_FILE="$(git -C "$STATE" rev-parse --git-dir 2>/dev/null)/kit-doctor-day"; DAY="$(date +%Y-%m-%d)"   # the preflight, once a day
 case "$DAY_FILE" in /*) ;; *) DAY_FILE="$STATE/$DAY_FILE" ;; esac
+TEAM_DAY="${KIT_GATE_DIR:-/tmp/kit-gate-$UID}/doctor-$DAY-$(git -C "$STATE" config --get remote.origin.url 2>/dev/null | cksum | tr -c '0-9\n' '-')"   # one look a day for the whole team on this computer: the chat that comes first makes it
+if [ "$(cat "$DAY_FILE" 2>/dev/null)" != "$DAY" ] && [ -d "${TEAM_DAY%/*}" ] && ! mkdir "$TEAM_DAY" 2>/dev/null && [ -d "$TEAM_DAY" ]; then echo "$DAY" > "$DAY_FILE" 2>/dev/null; fi
 if [ "$(cat "$DAY_FILE" 2>/dev/null)" != "$DAY" ]; then
   FOUND="$(limited "$LIMIT_DOCTOR" python3 "$STATE/team.py" doctor "$ROLE" --code "$PWD" 2>/dev/null)"; RC=$?
   printf '%s\n' "$FOUND" | grep '^FAULT' | shorter 300 | head -8
-  case "$RC" in 0|3) echo "$DAY" > "$DAY_FILE" 2>/dev/null ;; *) echo "The daily look of the doctor did not come to its end, so the next start looks again: python3 $STATE/team.py doctor $ROLE" ;; esac
+  case "$RC" in 0|3) echo "$DAY" > "$DAY_FILE" 2>/dev/null ;; *) rmdir "$TEAM_DAY" 2>/dev/null; echo "The daily look of the doctor did not come to its end, so the next start looks again: python3 $STATE/team.py doctor $ROLE" ;; esac
 fi
 HERE="$(cat "$(dirname "$0")/../kit-version" 2>/dev/null || echo unknown)"
 if [ -f "$STATE/VERSION" ] && [ "$(cat "$STATE/VERSION")" != "$HERE" ]; then
@@ -2656,7 +2716,7 @@ git -C "$P/state" remote set-url origin "$P/nowhere.git"; doc builder-1; git -C 
 echo 9.9 > "$P/code/.claude/kit-version"; doc builder-1; echo 3.1 > "$P/code/.claude/kit-version"; fault "another version in the code folder than in the state" "state tool is version 3.1 and the hooks and skills .* are 9.9"
 python3 -c 'import json, sys; s = json.load(open(sys.argv[1])); s["hooks"]["Stop"].append({"hooks": [dict(s["hooks"]["Stop"][0]["hooks"][0], timeout=14700)]}); json.dump(s, open(sys.argv[1], "w"))' "$P/code/.claude/settings.json"
 doc builder-1; cp "$SET" "$P/code/.claude/settings.json"; fault "a hook that is registered twice" "the hook stop-check.sh is registered 2 times"
-echo "For <PROJECT>." >> "$P/code/CLAUDE.md"; rm -f "$P/code/.git/worktrees/state/kit-doctor-day"; ph "$PH/session-start.sh" < /dev/null > "$TMP/p-day1.txt" 2>&1; ph "$PH/session-start.sh" < /dev/null > "$TMP/p-day2.txt" 2>&1
+echo "For <PROJECT>." >> "$P/code/CLAUDE.md"; rm -f "$P/code/.git/worktrees/state/kit-doctor-day"; rmdir "$KIT_GATE_DIR"/doctor-* 2>/dev/null; ph "$PH/session-start.sh" < /dev/null > "$TMP/p-day1.txt" 2>&1; ph "$PH/session-start.sh" < /dev/null > "$TMP/p-day2.txt" 2>&1
 doc builder-1; echo "# Demo: the team rules" > "$P/code/CLAUDE.md"; fault "a placeholder that is left" "1 placeholders of the kit are not filled, first CLAUDE.md:2: <PROJECT>"
 ok "session-start runs the preflight once a day and prints its faults: the first start of the day names the placeholder, the second is quiet" 'grep -q "^FAULT 1 placeholders" "$TMP/p-day1.txt" && grep -q "Team state for builder-1" "$TMP/p-day2.txt" && ! grep -q "^FAULT" "$TMP/p-day2.txt"'
 pc 'c["docs"]["requirements"] = "specs/product.md"'; doc builder-1; pc 'c["docs"]["requirements"] = "docs/PRD.md"'; fault "a docs setting changed since the last install" "docs or rules changed since the last install (requirements: docs/PRD.md -> specs/product.md).*runs setup again"
@@ -2913,8 +2973,8 @@ ok "M11: the kit registers the guard for the shell and for the product's read an
 # R8: a role does not fall asleep beside a record it has not read, and no wake line is lost.
 git init -q --bare "$TMP/r8.git"; git init -q -b team-state "$TMP/r8coordinator"; cp "$TOOL"/team*.py "$TOOL"/sync.sh "$TOOL"/gate.sh "$ROOMY" "$TOOL"/.gitattributes "$TOOL"/.gitignore "$TMP/r8coordinator/"
 ( cd "$TMP/r8coordinator" && git config user.email t@t && git config user.name t && git remote add origin "$TMP/r8.git" && echo coordinator > .role && T="python3 team.py"
-  $T status coordinator --doing x --next y; for R in builder-1 builder-2; do $T role coordinator --name $R --model sonnet; done; git add -A && git commit -qm s && git push -q origin team-state
-  for R in builder-1 builder-2; do git clone -q -b team-state "$TMP/r8.git" "$TMP/r8$R" && cd "$TMP/r8$R" && git config user.email t@t && git config user.name t && echo $R > .role && $T status $R --doing x --next y && $T read $R; ./sync.sh $R t; done ) >/dev/null 2>&1
+  $T status coordinator --doing x --next y; for R in builder-1 reviewer-1; do $T role coordinator --name $R --model sonnet; done; git add -A && git commit -qm s && git push -q origin team-state
+  for R in builder-1 reviewer-1; do git clone -q -b team-state "$TMP/r8.git" "$TMP/r8$R" && cd "$TMP/r8$R" && git config user.email t@t && git config user.name t && echo $R > .role && $T status $R --doing x --next y && $T read $R; ./sync.sh $R t; done ) >/dev/null 2>&1
 r8()   { local R="$1"; shift; ( cd "$TMP/r8$R" && python3 team.py "$@" 2>&1 ); }
 save8() { ( cd "$TMP/r8$1" && ./sync.sh "$1" t 2>&1 ); }
 stop8() { say "${2:-Saved.}" | TEAM_ROLE="$1" TEAM_STATE_DIR="$TMP/r8$1" "$H/stop-check.sh" 2>"$TMP/r8.err"; }
@@ -2931,12 +2991,12 @@ ok "R8: ... once it is read and saved the turn ends" 'ack8 builder-1 && stop8 bu
 r8 coordinator send coordinator --to builder-1 --type info --subject "after the save" >/dev/null; save8 coordinator >/dev/null; begin8 builder-1
 ok "R8: ... also for a record that the copy of the role does not hold yet: the hook brings the state up to date first" '! stop8 builder-1 && grep -q "^DUE message .* after the save" "$TMP/r8.err"'
 ok "R8: a role that ends its turn all the same is written as asleep, and that is shared" 'stop8 builder-1; git -C "$TMP/r8builder-1" show origin/team-state:turns/builder-1.json | grep -q "\"open\": false"'
-r8 builder-2 status builder-2 --doing z --next z >/dev/null
-ok "R8: ... the next save of any role wakes it" 'save8 builder-2 | grep -q "^WAKE builder-1$"'
-r8 builder-2 status builder-2 --doing z2 --next z >/dev/null; ok "R8: ... once" 'save8 builder-2 | grep -q "^WAKE none$"'
+r8 reviewer-1 status reviewer-1 --doing z --next z >/dev/null
+ok "R8: ... the next save of any role wakes it" 'save8 reviewer-1 | grep -q "^WAKE builder-1$"'
+r8 reviewer-1 status reviewer-1 --doing z2 --next z >/dev/null; ok "R8: ... once" 'save8 reviewer-1 | grep -q "^WAKE none$"'
 begin8 builder-1; rm -f "$TMP/r8builder-1/.stop-count"; stop8 builder-1; stop8 builder-1
-( cd "$TMP/r8builder-2" && git pull -q --rebase origin team-state ) >/dev/null 2>&1; r8 builder-2 status builder-2 --doing z3 --next z >/dev/null
-ok "R8: ... and not again when it had its turn, did nothing and the same waits" 'save8 builder-2 | grep -q "^WAKE none$"'
+( cd "$TMP/r8reviewer-1" && git pull -q --rebase origin team-state ) >/dev/null 2>&1; r8 reviewer-1 status reviewer-1 --doing z3 --next z >/dev/null
+ok "R8: ... and not again when it had its turn, did nothing and the same waits" 'save8 reviewer-1 | grep -q "^WAKE none$"'
 ack8 builder-1 >/dev/null
 r8 builder-1 send builder-1 --to coordinator --type blocker --subject "the test server is gone" --need "a server" --tried "a restart" >/dev/null; begin8 builder-1; echo "3 0" > "$TMP/r8builder-1/.stop-count"
 ok "R8: the save that the stop hook makes after the last hold gives its wake lines to the chat" '! stop8 builder-1 && grep -q "^WAKE coordinator$" "$TMP/r8.err" && [ -z "$(git -C "$TMP/r8builder-1" log --oneline origin/team-state..HEAD)" ]'
@@ -2955,14 +3015,14 @@ for HOW in polite stubborn; do
   P8="$(play8 $HOW "coordinator builder-1")"; ok "R8: two roles with an info for each other come to rest when each is $HOW (turns: $P8)" '[ "$P8" -ge 2 ] && [ "$P8" -le 8 ]'
 done
 # R12: one rule wakes. After every save each role is looked at: does it owe something, and has its chat ended its turn?
-for R in coordinator builder-1 builder-2; do begin8 "$R"; ack8 "$R" >/dev/null; stop8 "$R"; rm -f "$TMP/r8$R/.stop-count"; done
+for R in coordinator builder-1 reviewer-1; do begin8 "$R"; ack8 "$R" >/dev/null; stop8 "$R"; rm -f "$TMP/r8$R/.stop-count"; done
 s12() { r8 "$1" status "$1" --doing "$2" --next z >/dev/null; save8 "$1"; }
 r8 coordinator send coordinator --to builder-1 --type question --need "a yes or a no" --subject "work for the rule of waking" >/dev/null; save8 coordinator >/dev/null
 end12() { begin8 builder-1; r8 builder-1 status builder-1 --doing "$1" --next z >/dev/null; stop8 builder-1; stop8 builder-1; stop8 builder-1; stop8 builder-1; }   # a turn that wrote something and ends beside the unread message
-end12 "part one"; ok "R12: a turn that ended with something due: the next save of another role wakes it" 's12 builder-2 a1 | grep -q "^WAKE builder-1$"'
-end12 "part two"; ok "R12: ... a second turn that ended so is woken again: there is no memory of once" 's12 builder-2 a2 | grep -q "^WAKE builder-1$"'
+end12 "part one"; ok "R12: a turn that ended with something due: the next save of another role wakes it" 's12 reviewer-1 a1 | grep -q "^WAKE builder-1$"'
+end12 "part two"; ok "R12: ... a second turn that ended so is woken again: there is no memory of once" 's12 reviewer-1 a2 | grep -q "^WAKE builder-1$"'
 end12 "part three"; r8 builder-1 status builder-1 --doing "a line after the end" --next z >/dev/null; save8 builder-1 >/dev/null
-ok "R12: ... also when other lines stand behind the end of the turn" 's12 builder-2 a3 | grep -q "^WAKE builder-1$"'
+ok "R12: ... also when other lines stand behind the end of the turn" 's12 reviewer-1 a3 | grep -q "^WAKE builder-1$"'
 r8 coordinator pause coordinator --owner-said "stop for the night" >/dev/null; save8 coordinator >/dev/null; ( cd "$TMP/r8builder-1" && git pull -q --rebase origin team-state ) >/dev/null 2>&1
 begin8 builder-1; stop8 builder-1; r8 coordinator resume coordinator --owner-said "go on" >/dev/null
 ok "R12: the save after the word of the owner to go on wakes a role whose turn ended in the pause" 'save8 coordinator | grep -q "^WAKE builder-1$"'
@@ -3229,7 +3289,7 @@ A task that is not needed is cancelled, never left standing and never closed by 
 
 ## With the scheduler on (`schedule = auto`)
 
-The tool makes the routine moves: it gives a first report to the reviewer, opens the merge after a PASS, closes the card at the record of the merge, asks the reviewer to check the documents, makes the card Done at the record of that check (`team.py docs-check`), gives a card whose merge check failed back to its builder, and starts the next ready card of each lane. Your messages about these are copies; `team.py cycle` shows no routine hop. You keep the exceptions: questions, blockers and escalations, a report whose builder has an open question, a card that needs a person, the owner, lessons and decisions, and the order of a lane when it matters (`team.py setting coordinator --key schedule_order.<lane> --value "07,03"`). `team.py plan --next` says what starts next and why each waiting card waits; `team.py schedule coordinator` runs the scheduler by hand. The limits are the settings `schedule_build` (1) and `schedule_review` (2) for each builder, and `work.open_max` for the whole project (see "Finish before you start"); `plan --next` and `doctor` show a builder over its limit, and a start that two copies of the state made for one builder is taken back with a message to you. While the team is paused the tool hands no card on: `resume` lists the cards that waited with you, and you hand each on. After an upgrade the scheduler is off until you record `team.py setting coordinator --key schedule --value auto`; tell the owner before you do.
+The tool makes the routine moves: it gives a first report to the reviewer, opens the merge after a PASS, closes the card at the record of the merge, asks the reviewer to check the documents, makes the card Done once they are checked (`team.py docs-check`) and merged, gives a card whose merge check failed back to its builder, and starts the next ready card of each lane. Your messages about these are copies; `team.py cycle` shows no routine hop. You keep the exceptions: questions, blockers and escalations, a report whose builder has an open question, a card that needs a person, the owner, lessons and decisions, and the order of a lane when it matters (`team.py setting coordinator --key schedule_order.<lane> --value "07,03"`). `team.py plan --next` says what starts next and why each waiting card waits; `team.py schedule coordinator` runs the scheduler by hand. The limits are the settings `schedule_build` (1) and `schedule_review` (2) for each builder, and `work.open_max` for the whole project (see "Finish before you start"); `plan --next` and `doctor` show a builder over its limit, and a start that two copies of the state made for one builder is taken back with a message to you. While the team is paused the tool hands no card on: `resume` lists the cards that waited with you, and you hand each on. With the scheduler off no card moves by itself, however long it waits: you route it. After an upgrade the scheduler is off until you record `team.py setting coordinator --key schedule --value auto`; tell the owner before you do.
 
 ## Assign (step 1) and select next work (step 8)
 
@@ -3441,7 +3501,7 @@ If CI on the target branch turns red after a merge, or `qa` reports a defect tha
 ## Records you write
 
 - Status at the start and end of every turn: the pull request you are landing and what it waits for.
-- The documents of a closed task: when a document was updated at a commit that is not in the code's merge, `team.py due merger` names it. Merge the documents into `<DEV>`, then record it: `team.py landed merger NN --branch <DEV> --commit <merge commit> --for documents` (<!-- unless local -->with `--pr N`<!-- /unless local -->). The reviewer checks the documents after this record, and the task is Done after that. Documents that went with the code need no second record.
+- The documents of a closed task: when a document was updated at a commit that is not in the code's merge, `team.py due merger` names it, after the reviewer has checked the documents. Merge them into `<DEV>`, then record it: `team.py landed merger NN --branch <DEV> --commit <merge commit> --for documents` (<!-- unless local -->with `--pr N`<!-- /unless local -->). The task is Done after that. When a document changes after its check, it is checked again first. Documents that went with the code need no second record.
 - One `team.py landed` record per merge. `team.py finish` when you hand back a card; an `info` message for a merge without a card (documents, the main branch). Save; then wake whom the save names, as the team rules say.
 
 ## The same for every role
@@ -3728,7 +3788,7 @@ Find everything in the first round: every step below, every acceptance point, ev
 
 ## Before the task starts
 
-Read the acceptance list of each task you will review, as soon as the product manager calls it final, and record it: `team.py list-read <role> NN`. The task does not start without it. A point you cannot run and see pass or fail goes back to the product manager as a `question` now, not as a finding after the build. When the list changes, read it again. Name what the builder breaks on purpose before its report, where `team.py due <role>` asks for it: `team.py list-read <role> NN --fault "<what is broken, and where>"`.
+Read the acceptance list of each task you will review, as soon as the product manager calls it final, and record it: `team.py list-read <role> NN`. When one or two points of a list you read are changed later, one step of yours stands for all three: `team.py list-read <role> NN --change --evidence "<what you checked>"`. The task does not start without it. A point you cannot run and see pass or fail goes back to the product manager as a `question` now, not as a finding after the build. When the list changes, read it again. Name what the builder breaks on purpose before its report, where `team.py due <role>` asks for it: `team.py list-read <role> NN --fault "<what is broken, and where>"`.
 
 You may also be asked to check a list before it is called final, because the role that wrote a list does not check it: read every point, and record `team.py list-check <role> NN --result pass|fail --evidence "<what you checked and found>"`. A point that names no check or no expected result fails the check, unless it is a step of a person.
 
@@ -3760,7 +3820,7 @@ Be skeptical. A reviewer that wants to agree finds nothing.
 
 - PASS only when every point passes and you found no defect. There is no "pass with comments":
   `team.py finish <role> --task NN --result PASS --subject "<three words or more>" --ref pr=<n> --ref commit=<head sha> --well "..." [--probe "<id>=<what you tried, and what happened>"]`
-- NOT PASS names each defect with its class: `acceptance` (fails an acceptance point), `data` (loses data), `safety` (breaks safety), `users` (hurts a running user), `input` (wrong result on input the project really has). A finding of no class is a `--follow-up`, in any round. The defects are numbered 1..N in the order you give them; the tracker entry holds for each the exact steps, expected and real output, reproduced twice:
+- NOT PASS names each defect with its class: `acceptance` (fails an acceptance point), `data` (loses data), `safety` (breaks safety), `users` (hurts a running user), `input` (wrong result on input the project really has). A finding of no class is a `--follow-up`, in any round: `--follow-up "<card>: <text>"` puts it on the list of a card that has not started; the others of one verdict become one card. The defects are numbered 1..N in the order you give them; the tracker entry holds for each the exact steps, expected and real output, reproduced twice:
   `team.py finish <role> --task NN --result "NOT PASS" --subject "<three words or more>" --ref pr=<n> --ref commit=<head sha> --well "..." --defect "<class>: <what is wrong>" [--defect "..."] [--follow-up "<a finding of no class>"]`
   The tool gives the card to its builder.
 - On a card of depth deep either verdict also names your own attacks: `--attacked "<what you attacked, and how>"`.
@@ -3785,7 +3845,7 @@ Your chat must be signed in to the code host as the second account, the reviewin
 
 ## With the scheduler on
 
-A first report reaches you as an `assign` from the tool, without a turn of the coordinator. Your PASS opens the merge by itself. When every document of a closed task is recorded, the tool sends you an `assign` to check them (`for: documents-check`): check as below, then record it: `team.py docs-check <role> NN --evidence "<what you compared: every sentence that says something was run or works is backed by the verdict>"`. With the scheduler on that record makes the card Done; with it off the same record is still needed, and the coordinator then sets the card to Done. `team.py due <role>` prints the command when the check is yours. A role that recorded one of the documents cannot check them. A verdict names one commit: the merge is recorded only for that commit, or for a head that gives the same tree on the base.
+A first report reaches you as an `assign` from the tool, without a turn of the coordinator. Your PASS opens the merge by itself. When every document of a closed task is recorded, the tool sends you an `assign` to check them (`for: documents-check`): check as below, then record it: `team.py docs-check <role> NN --evidence "<what you compared: every sentence that says something was run or works is backed by the verdict>"`. It comes before the documents are merged, and no card is Done without it, with the scheduler on or off. `team.py due <role>` prints the command when the check is yours. A role that recorded one of the documents cannot check them. A PASS that was wrong and is not merged yet you take back: `team.py retract <role> NN --reason "<why>"`. A verdict names one commit: the merge is recorded only for that commit, or for a head that gives the same tree on the base.
 
 ## Documents pull request (step 7)
 
@@ -3829,7 +3889,7 @@ Every task is Created first, then goes through these eight steps in this order. 
 | 4 | Settle | Product manager, coordinator | The report is there, the card names a reviewer and every numbered question of the report has a decision (--settled); the tool makes this move only when no question message of the builder on the task is unanswered |
 | 5 | Independently verify | Reviewer | A verdict PASS of the card's reviewer, with caught proofs of its own as the depth asks (team.py prove) and an answer to each question of the card (--probe); where the project names a full check, one recorded pass of it on the tree of that commit, by any role, once (team.py checked; with checks.full_at = train a pass of the quick check, and the full one on the joined commit) |
 | 6 | Close | Merger (the coordinator when the project has none) | A PASS on one commit, the record of the merge of that task (team.py landed), every task of --passes-after Done, and tests the reviewer wrote itself read by the builder; where the base moved and the project names a full check, one recorded pass of it on the merged tree |
-| 7 | Refresh dashboard | Document owners, then the reviewer | Every required document is recorded, each commit a document was updated at is merged (the code's merge, or team.py landed ... --for documents), and the documents are checked by a role that did not write them (team.py docs-check); the tool rebuilds the dashboard and runs the scheduler |
+| 7 | Refresh dashboard | Document owners, then the reviewer | Every required document is recorded, the documents are checked by a role that did not write them (team.py docs-check), and then each commit a document was updated at is merged (the code's merge, or team.py landed ... --for documents); the tool rebuilds the dashboard and runs the scheduler |
 | 8 | Select next work | Nobody: the task is Done | The tool names what the task unblocks, closes what waited for it, starts the next cards |
 
 The table is the tool's own (`team.py moves`): it says what record ends a step. What good work at a step means beside it:
@@ -3849,7 +3909,7 @@ A card is **Created** when the coordinator writes it, and leaves Created only wh
 
 Your folder holds one role: `TEAM_ROLE` that names another one is refused. A task id is letters, digits, dot and dash. A commit is named by its hexadecimal id (7 to 40 characters).
 
-**The scheduler.** `team.py doctor` says whether it is on (setting `schedule`). With `schedule = auto` the tool makes the routine moves inside your own command: your first report goes straight to the card's reviewer; a PASS opens the merge for the merger (the coordinator when the project has none); the record of the merge closes the card and sends each document owner its `assign`; the last document record asks the reviewer to check the documents, and the record of that check (`team.py docs-check`) makes the card Done; then each builder with room gets the next ready card of its lane. The tool never merges by itself. With `schedule = coordinator` the coordinator makes each of these moves. `team.py plan --next` says what starts next in each lane and why each waiting card waits. While the team is paused the tool starts no card and hands no card on; a report or verdict is still recorded, the card waits with the coordinator, and `resume` lists what waited.
+**The scheduler.** `team.py doctor` says whether it is on (setting `schedule`). With `schedule = auto` the tool makes the routine moves inside your own command: your first report goes straight to the card's reviewer; a PASS opens the merge for the merger (the coordinator when the project has none); the record of the merge closes the card and sends each document owner its `assign`; the last document record asks the reviewer to check the documents, and the record of that check (`team.py docs-check`), and of the merge of the documents where they were updated apart from the code, makes the card Done; then each builder with room gets the next ready card of its lane. The tool never merges by itself. With `schedule = coordinator` the coordinator makes each of these moves. `team.py plan --next` says what starts next in each lane and why each waiting card waits. While the team is paused the tool starts no card and hands no card on; a report or verdict is still recorded, the card waits with the coordinator, and `resume` lists what waited.
 
 ## The tracker
 
@@ -3909,7 +3969,7 @@ The merge role records the failed check of one task, and the card is with its bu
 There is no separate accept step. The reviewer's PASS, with every acceptance point verified on one commit, is the acceptance; the tool refuses the merge record without it. The product manager owns the acceptance list before the review, settles questions at step 4, and writes three retro lines (went well, went wrong, one change) with its document record.
 
 1. **Close: the merge.** The merger merges the pull request into `<DEV>`; in a project without a merger the coordinator does. Whoever merges records it: `team.py landed <role> NN --branch <DEV> --pr N --commit <merge commit>`. Then the card is Closed (by that record when the scheduler is on, else by the coordinator), and the tool sends each document owner its `assign`.
-2. **Refresh dashboard: the documents.** Release and docs updates the documents in a pull request. The reviewer checks it and reports to the coordinator with an `info` message. It is merged by the same rule. Each document owner records its documents (`team.py doc`). When every record is there, the card's reviewer checks them against the verdict and records the check (`team.py docs-check <role> NN --evidence "..."`; at depth light the product manager may). Only then can the card be Done: the tool refuses Done without that record.
+2. **Refresh dashboard: the documents.** Release and docs updates the documents in a pull request. Each document owner records its documents (`team.py doc`). When every record is there, the card's reviewer checks them against the verdict and records the check (`team.py docs-check <role> NN --evidence "..."`; at depth light the product manager may). After that check the documents are merged, by the same rule as code. Only then can the card be Done: the tool refuses Done without both records.
 3. **The main branch.** When the setting `main_after` is `task`, every done task goes to the main branch; otherwise when the owner asks. Release and docs checks what is to be merged; the merger (or the coordinator) opens and merges the pull request and records it with `team.py landed`. The record needs the owner's words (`--owner-said`), unless `main_after` is `task`.
 
 ## Status words
@@ -4353,6 +4413,7 @@ green30() { # green30 <tasks> <pass|fail> : the run on the candidate, as its lin
 # part, as many at a time as this computer has processors, prints what each printed in the order of the file and adds the numbers up.
 # PARTS="<numbers>" runs only those, for whoever works on one of them.
 part() { [ "${ATTACK_PART:-}" = "$1" ]; }
+whole() { WHOLE=1; }; WHOLE=""   # the last word of every part: a fault of the shell inside a part skips the rest of it and goes on after it, and then the numbers do not count
 parts() {
   local P LAST MOST OUTS SAID AT=$SECONDS FROM="$TMP"; LAST="$(sed -n 's/^if part \([0-9]*\); then$/\1/p' "$SELF" | tail -1)"; MOST="$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)"; OUTS="$TMP/.parts"; mkdir "$OUTS"
   [ "$MOST" -ge 1 ] 2>/dev/null || MOST=2
@@ -4364,7 +4425,7 @@ parts() {
   done; wait
   for P in ${PARTS:-$(seq 1 "$LAST")}; do
     SAID="$(sed -n 's/^\([0-9]* [0-9]* [0-9]*\) counted$/\1/p' "$OUTS/$P")"; grep -v -e "^[0-9]* [0-9]* [0-9]* counted$" -e "^part $P ended$" "$OUTS/$P"
-    if [ -n "$SAID" ]; then set -- $SAID; N=$((N+$1)); FAIL=$((FAIL+$2)); BUSY=$((BUSY+$3)); else echo "FAIL  part $P of the suite did not come to its end"; FAIL=$((FAIL+1)); fi
+    if [ -n "$SAID" ]; then set -- $SAID; N=$((N+$1)); FAIL=$((FAIL+$2)); BUSY=$((BUSY+$3)); else echo "FAIL  part $P of the suite did not come to its end: cases of it were not run (what it said stands above)"; FAIL=$((FAIL+1)); fi
   done; }
 
 # bases <folder>: the three teams that the parts start from
@@ -4375,6 +4436,8 @@ bases() { local TMP="$1"; mkdir -p "$TMP"
 [ -n "${ATTACK_PART:-}" ] || { bases "$TMP"; parts; }
 
 if part 1; then
+ok "the suite: every part says that it came to its end" [ "$(grep -c '^if part [0-9]*; then$' "$SELF")" = "$(grep -c '^whole; fi$' "$SELF")" ]
+has "the suite: the tests' repositories are not packed in the background" "^0 false" bash -c "echo \$(git config gc.auto) \$(git config maintenance.auto)"
 echo "--- 1. a card edited by hand, with forged journal lines, is not saved and is reported"
 team f01 base; pull release-docs; forge release-docs 03 scheduler
 has "1: a role that holds no card forges a card to Done with journal lines of the scheduler: the save refuses it" "REFUSED tasks/03.json" s release-docs
@@ -4842,10 +4905,10 @@ import team_roles, pathlib
 assert team_roles.stored_role() == ('builder-1', 'qa'), team_roles.stored_role()
 assert 'TEAM_ROLE' not in pathlib.Path('team_doctor.py').read_text() and 'stored_role()' in pathlib.Path('team_doctor.py').read_text()
 print('ok')\""
-refused "identity: a command still refuses the other name" bash -c "cd '$A' && TEAM_ROLE=qa python3 team.py status qa --doing x --next y"
+refused "identity: a command still refuses the other name" bash -c "cd '$A' && TEAM_ROLE=qa python3 team.py status builder-2 --doing x --next y"
 rm -f "$A/.role"
 
-fi
+whole; fi
 
 if part 2; then
 echo "--- speed 68 (A1). a task that passes after another: it may start before it and is not closed before it, by any role"
@@ -4926,15 +4989,8 @@ sq builder-2
 has "72: ... the first report still waits with the coordinator" "CARD 01: In progress | 4 Settle | coordinator" card 01
 C="$TMP/d1"; sq builder-2; old 01
 has "72: the cycle prints how long the oldest record has waited, and that it is over the limit" "WAITS FOR THE COORDINATOR: .*over the limit of 30 minutes" t coordinator cycle
-has "72: past the limit the hand-over of any role makes the routine move, and says so" "LATE HOP task 01: it waited with the coordinator for more than 30 minutes" t builder-2 "${REP2[@]}"
-has "72: ... the save of that role takes the move and the assign it wrote for the reviewer" "State saved" s builder-2
-has "72: ... the card is with its reviewer" "CARD 01: In review | 5 Independently verify | reviewer-1" card 01
-has "72: ... the move is a move of the table, made by the role whose run it was" "ok" bash -c "cd '$C/builder-2' && python3 -c \"
-import json
-moves = [m for m in map(json.loads, open('journal/builder-2.jsonl')) if m.get('task') == '01' and m.get('event') == 'card']
-from team_life import TABLE
-assert moves and all((m['was'], m['stage']) in TABLE for m in moves), moves
-print('ok')\""
+lacks "72: past the limit no other role moves it: with the scheduler off the tool moves no card by itself" "LATE HOP" t builder-2 "${REP2[@]}"
+has "72: ... it stays where it waits, and its coordinator owes it" "CARD 01: In progress | 4 Settle | coordinator" card 01
 team d1b base
 tq coordinator setting coordinator --key schedule --value coordinator; sq coordinator
 tq product-manager card product-manager 02 --needs ""; sq product-manager
@@ -5254,16 +5310,15 @@ for F in docs/GUIDE.md CHANGELOG.md docs/TASKS.md; do tq release-docs doc releas
 tq release-docs doc release-docs 01 --file README.md --state updated --commit d0c5001; sq release-docs
 for F in docs/PRD.md docs/ARCHITECTURE.md; do tq product-manager doc product-manager 01 --file "$F" --state no-change --reason none; done; sq product-manager
 lacks "C15a: every document is recorded and one was updated at a commit that is not merged: Done is not due from the coordinator" "DUE done\|OWED done" bash -c "cd '$C/coordinator' && git pull -q --rebase origin team-state 2>/dev/null; python3 team.py due coordinator; python3 team.py cycle"
+lacks "C15a: ... their merge is not due before they are checked" "DUE the documents of task 01 are not merged" t merger due merger
+ok "C15a: ... the reviewer checks them first" t reviewer-1 docs-check reviewer-1 01 --evidence "every sentence is backed by the verdict"; sq reviewer-1
 has "C15a: ... the merge of the documents is due from the role that merges, with the command" "DUE the documents of task 01 are not merged: commit d0c5001 is in no merge record. The merge is recorded: team.py landed merger 01 --branch .* --commit <merge commit> --for documents" t merger due merger
-has "C15a: ... the reviewer's check of the documents waits for it" "REFUSED The documents are checked as they are merged, and the documents of task 01 are not merged" t reviewer-1 docs-check reviewer-1 01 --evidence "every sentence is backed by the verdict"
 has "C15a: ... and Done by hand is refused, naming the record that is missing" "REFUSED.*the documents of task 01 are not merged.*team.py landed merger 01 .* --for documents" t coordinator card coordinator 01 --status Done --step "8 Select next work" --held-by coordinator --next none
 refused "C15a: a builder cannot record the merge of the documents" t builder-1 landed builder-1 01 --branch dev --commit d0c5002 --for documents
 has "C15a: the merger records the merge of the documents" "The documents of task 01 are recorded as merged into dev at d0c5002" t merger landed merger 01 --branch dev --commit d0c5002 --for documents
 sq merger
 has "C15a: ... the record names what it covers, and the code's merge record is still there" "^code documents \['d0c5001'\]$" bash -c "cd '$C/merger' && python3 -c \"
 import json; a, b = json.load(open('landed/01--dev.json')), json.load(open('landed/01--dev--documents.json')); print(a.get('for', 'code'), b['for'], b['covers'])\""
-ok "C15a: ... now the reviewer's check is accepted" t reviewer-1 docs-check reviewer-1 01 --evidence "every sentence is backed by the verdict"
-sq reviewer-1
 has "C15a: ... and the card is Done" "CARD 01: Done" card 01
 refused "C15a: with nothing left to merge, a second merge of the documents is refused" t merger landed merger 01 --branch dev --commit d0c5003 --for documents
 team c15s passed; tq merger landed merger 01 --branch dev --commit a000001 --head c0ffee1; sq merger
@@ -5377,7 +5432,7 @@ team d15n base; tq coordinator setting coordinator --key checks.full.all --value
 do_report 01 builder-1; tq reviewer-1 verify reviewer-1 01 --id A1 --passes yes --evidence e --commit c0ffee1
 ok "D15: a project whose depth table takes the duty away is asked for no run (depth.standard.full_check = no)" t reviewer-1 finish reviewer-1 --task 01 "${PASS[@]}" --ref commit=c0ffee1
 
-fi
+whole; fi
 
 if part 3; then
 echo "--- D23: small cards of one class beside the main card: their own limit, and every card keeps its own report and verdict"
@@ -5612,7 +5667,7 @@ has "M8: a reviewer that marks a point as moved by hand is refused by the save" 
 has "M8: the doctor finds the lifecycle whole" "the lifecycle holds" t coordinator doctor coordinator
 
 # --- M1: one function says the standard next move; the save of the role whose record caused it takes the hop ---
-fi
+whole; fi
 
 if part 4; then
 echo "--- M1. the standard next move: one function, made by a record (auto) or by one command (route); the save takes every hop"
@@ -5638,8 +5693,8 @@ ok "M1: ... the command route moves it" t coordinator route coordinator 01; sq c
 pull reviewer-1; do_pass 01; has "M1: ... a PASS waits with the coordinator" "CARD 01: In review | 6 Close | coordinator" card 01
 for R in builder-2 release-docs; do pull $R; done; tq coordinator card coordinator 02 --needs none; sq coordinator; tq coordinator card coordinator 02 --status "In progress" --held-by builder-2; sq coordinator; old 01; pull builder-2
 tq builder-2 status builder-2 --task 02 --step "2 Confirm pickup" --doing plan --next build; tq builder-2 card builder-2 02 --step "3 Report"
-has "M1: a card that waited too long is moved by the hand-over of another role, also where only the holder changes" "^LATE HOP task 01" t builder-2 finish builder-2 --task 02 --result done --subject "the report is posted" --well built --ref commit=c0ffee1 --body R --attacked "many callers at once" --not-attacked "a stream that breaks" --faults "planted=1 caught=1 chosen-by=reviewer-1"
-has "M1: ... and the save of that role takes it" "^State saved" s builder-2; has "M1: ... the card is with the merger" "CARD 01: In review | 6 Close | merger" card 01
+lacks "M1: a card that waited too long is not moved by the hand-over of another role" "^LATE HOP" t builder-2 finish builder-2 --task 02 --result done --subject "the report is posted" --well built --ref commit=c0ffee1 --body R --attacked "many callers at once" --not-attacked "a stream that breaks" --faults "planted=1 caught=1 chosen-by=reviewer-1"; sq builder-2
+tq coordinator route coordinator 01; sq coordinator; has "M1: ... route gives it to the merger" "CARD 01: In review | 6 Close | merger" card 01
 pull merger; do_land 01; has "M1: the merge record gives the card back to the coordinator, saved by the merger" "CARD 01: In review | 6 Close | coordinator" card 01
 ok "M1: ... route closes it" t coordinator route coordinator 01; sq coordinator; do_docs 01; has "M1: the last document record leaves it with the coordinator" "CARD 01: Closed | 7 Refresh dashboard | coordinator" card 01
 tq coordinator route coordinator 01; sq coordinator; has "M1: ... route gives it to the reviewer for the check" "CARD 01: Closed | 7 Refresh dashboard | reviewer-1" card 01
@@ -5751,7 +5806,7 @@ has "M10: the table prints the return" "^RETURN 6 Close -> 3 Report (merge fail)
 has "M10: the doctor finds the lifecycle whole" "the lifecycle holds" t coordinator doctor coordinator
 
 # --- M2: a card says that it is begun and by whom; begun work changes hands only with a reason, work nobody began is spread ---
-fi
+whole; fi
 
 if part 5; then
 echo "--- M2. begun work is safe with its holder; what nobody began moves by itself to a role that has none"
@@ -5861,7 +5916,7 @@ mkdir -p "$TMP/r12bin"; printf '#!/bin/sh\ncase " $* " in *" after-join "*) echo
 tq merger status merger --doing "a fault is planted" --next z; PATH="$TMP/r12bin:$PATH" s merger > "$TMP/r12.out" 2>&1; has "R12: a step of the save that breaks is shown as a fault" "^FAULT after-join failed in this save, and the save goes on without it: .*planted" cat "$TMP/r12.out"
 has "R12: ... and the records are shared all the same" "^State saved" cat "$TMP/r12.out"
 
-fi
+whole; fi
 
 if part 6; then
 echo "--- M6. a working copy has an owner and an end: the hand-over takes away what holds nothing of its own, and names the rest"
@@ -5968,7 +6023,7 @@ if [ -d "$Q" ]; then ok "R14: (the clean-up was killed half-way: a part of the c
 else echo "      not run: the clean-up was over before it could be stopped"; fi
 
 
-fi
+whole; fi
 
 if part 7; then
 echo "--- M13. what the main branch holds is read from git: a merge that somebody made by hand gets its record, and nothing else moves"
@@ -6133,7 +6188,7 @@ ok "R10: ... cut from the first it is accepted" r10 coordinator python3 ../state
 has "R10: ... and saved" "^State saved" bash -c "cd '$TMP/r10coordinator/state' && python3 team.py unsaved coordinator --drop 1 --reason 'cut again' >/dev/null 2>&1; ./sync.sh coordinator t"
 
 # --- M16: the limit on open questions counts what holds work; the rest goes on under its default ---
-fi
+whole; fi
 
 if part 8; then
 echo "--- M16. a question to the owner stops what it holds and nothing else; the limit counts the questions that hold work"
@@ -6290,7 +6345,7 @@ PY
 has "M19: the cycle says how much of the last hour the queue was in use: a run for two tasks counts once, a quick one not" "^QUEUE used 50 of the last 60 minutes.*more work in progress brings nothing" t coordinator cycle
 has "M19: ... and so does the page" "QUEUE used 50 of the last 60 minutes" bash -c "cd '$C/coordinator' && python3 team.py board >/dev/null 2>&1; cat DASHBOARD.html"
 
-fi
+whole; fi
 
 if part 9; then
 echo "--- R19. a card has a reviewer who can review it, a card that cannot move on is named, and a printed command is taken as printed"
@@ -6361,7 +6416,7 @@ has "R20: ... and the hand-over of the second folder is shared" "CARD 01: In rev
 # One function knows why a task may not start.
 has "R20: one place holds the words of a hold: no second function says why a task waits" "^team_owner.py$" bash -c "cd '$SRC' && grep -l 'the owner limited the work to tasks\|on it waits for the owner.s answer' team*.py"
 
-fi
+whole; fi
 
 if part 10; then
 # R21: in every state of a task somebody owes the next step, unless it is Done, held by a word or waits for a named task; and what a person has to do wakes the coordinator, who tells the person.
@@ -6408,7 +6463,7 @@ has "R21: ... the last reading makes it possible, and the coordinator is woken" 
 has "R21: ... now it could: the line prints the command" "agree the plan: .*project coordinator --plan-agreed" t coordinator due coordinator
 has "R21: ... and the command is accepted" "Project" t coordinator project coordinator --plan-agreed "yes"
 
-fi
+whole; fi
 
 if part 11; then
 # R22: a command writes all of its records or none, whatever stops it: killed after any write, a disk that is full, a refusal half way.
@@ -6522,7 +6577,7 @@ refused "R26: a begun task is not handed to its own reviewer as the builder whil
 ok "R26: ... with another reviewer in the same command it is" t coordinator card coordinator 01 --held-by reviewer-1 --reviewer reviewer-2 --reason "builder-1 has no time left"
 team g26b base; do_report 01 builder-1; pull coordinator; refused "R26: the holder of a review is not its builder" t coordinator card coordinator 01 --held-by builder-1 --step "5 Independently verify" --reason "the reviewer is away"
 
-fi
+whole; fi
 
 if part 12; then
 # R27: every command that is printed is accepted as it is printed, in the state in which it is printed: a full run of two tasks and one release.
@@ -6616,8 +6671,8 @@ team.py card product-manager 02 --provides "a reader" --passes-after 01
 team.py card product-manager 02 --uses none --depth light
 team.py card product-manager 02 --lane 2
 CMD
-at28() { local R X; for R in $ROLES; do pull "$R"; X="$(python3 "$TMP/skills28.py" "$C/$R" "$R" "$TMP" "$EXTRA28" "$S28"/*/SKILL.md "$S28/../../CLAUDE.md" 2>&1)"
-  N28=$((N28 + $(echo "$X" | sed -n 's/^\([0-9]*\) accepted.*/\1/p') )); case "$X" in *" 0 refused by the save."*) ;; *) B28="$B28
+at28() { local R X Y; for R in $ROLES; do pull "$R"; X="$(python3 "$TMP/skills28.py" "$C/$R" "$R" "$TMP" "$EXTRA28" "$S28"/*/SKILL.md "$S28/../../CLAUDE.md" 2>&1)"
+  Y="$(echo "$X" | sed -n 's/^\([0-9]*\) accepted.*/\1/p')"; N28=$((N28 + ${Y:-0})); case "$X" in *" 0 refused by the save."*) ;; *) B28="$B28
 $1, $R: $X" ;; esac; done; }
 team g28 base; at28 created-and-pickup; do_report 01 builder-1; at28 in-review; do_pass 01; at28 to-land; do_land 01; at28 documents
 has "R28: what the tool accepts from the skills, the rules and the plan, the save accepts too, for every role at four stages" "^none$" echo "${B28:-none}"; ok "R28: ... and there were some ($N28)" [ "$N28" -ge 60 ]
@@ -6636,7 +6691,7 @@ do_report 01 builder-1; do_pass 01; do_land 01; pull release-docs; git -C "$C/re
 refused "R29: no change to a document that does not exist is refused" bash -c "cd '$TMP/g29code' && python3 '$C/release-docs/team.py' doc release-docs 01 --file CHANGELOG.md --state no-change --reason 'nothing to say'"
 ok "R29: ... of one that exists it is taken" bash -c "cd '$TMP/g29code' && python3 '$C/release-docs/team.py' doc release-docs 01 --file README.md --state no-change --reason 'nothing to say'"
 
-fi
+whole; fi
 
 if part 13; then
 # R30: one full run for all passed work, on the very commit that the development branch then moves to. Real commits, a server of the code, the real checks.sh.
@@ -6701,7 +6756,7 @@ join30() { ( cd "$J30" && TMPDIR="$TMP" bash "$SRC/checks.sh" full "$TMP/g30.jso
 has "R30: checks.join: a generated file that the joined commit left behind the code is named before the long run starts" "BEHIND THE CODE: made.txt" join30; ok "R30: ... and the long run did not start" [ ! -e "$TMP/ran" ]
 ( cd "$J30"; echo new > made.txt; git commit -qam b ); ok "R30: ... with the file as it should be the full run goes on" join30; ok "R30: ... it ran" [ -s "$TMP/ran" ]
 
-fi
+whole; fi
 
 if part 14; then
 # R31: what is started is finished first; a project that stands still says so once; a reviewer may write the tests that are missing.
@@ -6773,7 +6828,7 @@ has "R31: ... not by hand either" "REFUSED.*has not read the tests the reviewer 
 pull builder-1; M31="$(t builder-1 due builder-1 | sed -n 's/^DUE message \([^ ]*\) assign from reviewer-1: Read the 1 tests.*/\1/p')"; cp -R "$C" "$TMP/g31q"
 ok "R31: ... the builder reads them" t builder-1 ack builder-1 "$M31"; sq builder-1; pull coordinator; has "R31: ... and the task closes" "CARD 02: Closed | 7 Refresh dashboard" card 02
 
-fi
+whole; fi
 
 if part 15; then
 # R32: one gate for "may this task move now". The tasks stand at every place from which a command could move them, with a checked candidate; each word that holds a task is said, and then every such command is run.
@@ -6792,8 +6847,8 @@ has "R32: tasks named with a comma between them, as the usage prints it, make th
 has "R32: ... the run on the candidate is on record" "^2$" echo "$GREEN32"
 
 # Every command of the tool stands in one of the two lists: MOVERS are those whose record or run can move a task or its code. A new command that is in neither fails here, and a mover is tried below.
-MOVERS32="ack candidate card cards checked decide doc docs-check finish landed list-check list-final list-read only owner resume route schedule setting start"
-OTHERS32="design design-read prove after-join agent-state approval arch baseline board brief check clear code component connect copies copy criterion cycle doctor due earlier flow helper history inbox lacks lesson metrics model moves next note pause plain plan preflight programs project publish qa read reflect replay requirement role role-kind run-bg search send settings show status still takeover turn turn-text unsaved verify vision"
+MOVERS32="retract ack candidate card cards checked decide doc docs-check finish landed list-check list-final list-read only owner resume route schedule setting start"
+OTHERS32="ci fetch pace design design-read prove after-join agent-state approval arch baseline board brief check clear code component connect copies copy criterion cycle doctor due earlier flow helper history inbox lacks lesson metrics model moves next note pause plain plan preflight programs project publish qa read reflect replay requirement role role-kind run-bg search send settings show status still takeover turn turn-text unsaved verify vision"
 has "R32: every command is known as one that can move a task or as one that cannot" "^same$" bash -c "cd '$SRC' && python3 -c \"
 import team
 known = set('$MOVERS32 $OTHERS32'.split()); have = set(next(a for a in team.parser()._actions if a.choices and 'card' in a.choices).choices)
@@ -6829,7 +6884,7 @@ has "R32: ... and nothing is merged without it" "REFUSED dev was not moved: the 
 team g32h g30r; work30 02 f2 "good"; pass30 02 yes >/dev/null; tq coordinator setting coordinator --key checks.full_at --value train; sq coordinator; cand30 > "$TMP/g30cand" 2>&1
 has "R32: ... the other way round the run of the review stands, and none is owed again" "No run is owed" cat "$TMP/g30cand"; has "R32: ... and the task is merged" "^dev is now at" cand30 --move
 
-fi
+whole; fi
 
 if part 16; then
 # R33: nothing stands still silently. A branch that the base has overtaken goes back to its builder, as one with a conflict does.
@@ -6874,7 +6929,7 @@ has "R33: a builder that has not read the project: the line asks for the assign 
 ok "R33: ... with a command that works as it stands" bash -c "cd '$C/coordinator' && eval \"python3 team.py \$(cat '$TMP/cmd33')\""; sq coordinator; tq builder-2 read builder-2; sq builder-2
 for M in $(cd "$C/builder-2" && python3 team.py inbox builder-2 | sed -n 's/.*"id": "\([^"]*\).*/\1/p'); do tq builder-2 ack builder-2 "$M"; done; sq builder-2
 t coordinator due coordinator | sed -n 's/^DUE assign: task 02 .*: team\.py \(card .*\)$/\1/p' > "$TMP/cmd33"; ok "R33: ... then the start is asked for, and it is accepted" bash -c "cd '$C/coordinator' && [ -s '$TMP/cmd33' ] && eval \"python3 team.py \$(cat '$TMP/cmd33')\""
-fi
+whole; fi
 
 if part 16; then
 # A damaged list of the commands that are not shared yet: one plain line, and the save and --remake go on.
@@ -6886,7 +6941,7 @@ PYEOF
 t builder-1 due builder-1 > "$TMP/due34" 2>&1; has "R34: a damaged .unsaved: one plain line, and no traceback" "^NOTE the list of the commands that are not shared yet .* was damaged" cat "$TMP/due34"; lacks "R34: ... no traceback" "Traceback" cat "$TMP/due34"
 ( cd "$S34" && ./sync.sh builder-1 --remake ) > "$TMP/remake34" 2>&1; has "R34: ... --remake works, and names the record whose command could not be read" "REFUSED 1: files notes/" cat "$TMP/remake34"
 has "R34: ... what could be read is made again" "the first note" bash -c "cat '$S34'/notes/*"
-fi
+whole; fi
 
 if part 17; then
 # N4: some roles rest while the others go on, and a rest ends by itself at its time.
@@ -6951,7 +7006,7 @@ tq coordinator setting coordinator --key usage_probe --value "echo 96; exit 3"; 
 tq coordinator setting coordinator --key usage_probe --value "yes 96"; has "N4: ... one that never stops printing neither" "usage limit: not known" t coordinator doctor
 tq coordinator setting coordinator --key usage_probe --value "sleep 6100.7 & sleep 6100.7"; ( cd "$C/coordinator" && sed -i.bak "s/^LIMIT_PROBE=.*/LIMIT_PROBE=2/" limits.sh && rm -f limits.sh.bak ); has "N4: ... one that hangs neither" "usage limit: not known" t coordinator doctor
 has "N4: ... it is stopped in time, with what it started" "^stopped$" bash -c "! ps -eo args= | grep -qx 'sleep 6100[.]7' && echo stopped"
-fi
+whole; fi
 
 if part 18; then
 # M20 and M21: the tool plants the faults and runs the test; the traits of a card bring the questions that are answered.
@@ -7028,7 +7083,7 @@ ok "M21: ... and may answer one more of the table that the work showed to belong
 tq coordinator card coordinator 05 --title "Delete old files" --goal "old files are deleted" --reviewer reviewer-1 --lane 2 --holds src/t05 --uses none --depth light --needs 04; tq coordinator criterion coordinator 05 --id A1 --text "the old files are deleted" --check "run it" --expect "gone"; sq coordinator
 tq product-manager list-check product-manager 05 --result pass --evidence "the checker agent read every point"; sq product-manager; has "M21: a light card is asked for none: a note says what its words may mean" "^NOTE its words may mean the traits deletes" t coordinator list-final coordinator 05
 unset KIT_CHECKS_LOAD
-fi
+whole; fi
 
 if part 19; then
 # M22: the ways to fail are written before the code of a risky task and read by a second role; a task that keeps coming back gets a new design with one cause.
@@ -7065,7 +7120,7 @@ has "M22: after the third the builder owes a new design with the one cause" "^DU
 has "M22: ... and the report needs it" "did not pass 3 times.*team.py design builder-1 01 --file" rep 01 --fixed "1=$V"
 has "M22: ... with the cause" "names the one rule all open defects break" t builder-1 design builder-1 01 --file "$TMP/d3"; tq builder-1 design builder-1 01 --file "$TMP/d3" --cause "a line is counted before it is read"; sq builder-1
 tq reviewer-1 design-read reviewer-1 01 --result pass --text "one place counts the lines now"; sq reviewer-1; ok "M22: ... and with it the report is recorded" rep 01 --fixed "1=$V"
-fi
+whole; fi
 
 if part 20; then
 # M23: where a test ran, what ran nowhere, the places of a joined commit, and the faults of a deep task planted again on it.
@@ -7114,7 +7169,7 @@ g30 checkout -q -B dev origin/dev; echo x > "$K30/off"; g30 add -A; g30 commit -
 has "M23: joined with a change that switches its test off nothing sees the faults, and the task is named" "^NOT RUN .* of task 04" cand30 --prove; sq merger; pull coordinator
 has "M23: ... and it goes back to its builder" "^3\$" at30 04
 unset KIT_CHECKS_LOAD SKIPS30 PLACE30
-fi
+whole; fi
 
 if part 21; then
 # M25: a lesson becomes a part of the tool, and a sentence that is missed again is owed as one.
@@ -7140,7 +7195,7 @@ import json
 c = json.load(open('config.json')); c.setdefault('probes', {})['rows'] = 7; json.dump(c, open('config.json', 'w'))
 PY
 python3 team.py doctor coordinator"
-fi
+whole; fi
 
 if part 22; then
 # M24: a permission has a border. M26: an urgent card goes first, and to who begins it.
@@ -7184,7 +7239,7 @@ lacks "M26: before its minutes are over it stays" "EVENED task 01" t coordinator
 has "M26: nobody began it: it goes to a free role of the same kind" "EVENED task 01: from builder-1 to builder-2" t coordinator route coordinator --even
 team p26c ../base; tq coordinator card coordinator 01 --urgent "the customer waits for it"; old26 01; has "M26: where no other is free the coordinator owes one line, the first of all" "^OWED urgent: task 01 is urgent (the customer waits for it), and builder-1 did not begin it for 5 minutes" bash -c "cd '$C/coordinator' && python3 team.py cycle | grep '^OWED' | head -1"
 ok "M26: it is taken back" t coordinator card coordinator 01 --urgent none
-fi
+whole; fi
 
 if part 23; then
 echo; echo "--- accepted work that is in no candidate is found in git, not by a list kept by hand"
@@ -7203,7 +7258,7 @@ has "R37: a branch that was set back: the record says merged, git says no, and t
 in27 board >/dev/null; has "R37: ... the page names it" "Accepted, not joined" cat "$C/coordinator/DASHBOARD.html"
 V="$(g30 rev-parse --short=12 t01)"; tq coordinator decide coordinator --task 01 --asked-by coordinator --question "does it stay off dev?" --decision yes --reason "it was taken back on purpose" --effect stays-off=dev --answer yes
 lacks "R37: ... a decision that names the commit is the reason" "OWED join: task 01" in27 cycle; has "R37: ... and is shown" "NOT JOINED task 01: .*decision D[0-9]* says so" in27 cycle
-fi
+whole; fi
 
 if part 24; then
 echo; echo "--- one answer to: is this accepted task on this branch"
@@ -7238,7 +7293,7 @@ git -C "$SRV" reflog expire --expire=now --all; git -C "$SRV" gc -q --prune=now;
 has "A: a commit that no folder and no server has: nobody can tell, and that is said" "^OWED join: task 01 is accepted on .*nobody can tell whether dev holds it" in33 cycle
 pull merger; g30 checkout -q --detach origin/dev; cand30 02 > "$TMP/g30cand" 2>&1; green30 02 pass >/dev/null; cand30 --move > "$TMP/m33" 2>&1; lacks "A: ... the branch is not called complete" "^COMPLETE" cat "$TMP/m33"; has "A: ... but not complete" "^NOT COMPLETE: " cat "$TMP/m33"
 K30="$K31"; C="$C31"
-fi
+whole; fi
 
 if part 25; then
 echo; echo "--- the tests of a commit are an inventory: one that is gone stops the step until it is named"
@@ -7255,6 +7310,7 @@ has "C: a report whose commit lost tests is refused, and each is named" "^REFUSE
 lacks "C: ... a test that stands in another file only moved" "test_money" rep34 01
 has "C: ... an answer has its form" "^REFUSED A test that is gone is named so" rep34 01 --gone "tests/old=old"
 has "C: ... and a replacement is a test of this commit" "^REFUSED 'test_nowhere' is no test of commit" rep34 01 --gone "tests/old=replaced by test_nowhere"
+has "25: ... the refusal shows how a test is named, with one that is there" "<file>::<name>, here for example [^ ]*[.] Name one that is there, or say --gone .tests/old=taken away because" rep34 01 --gone "tests/old=replaced by test_nowhere"
 G34=(--gone "tests/old=taken away because the old form is gone" --gone "tests/check_all.sh=replaced by tests/test_rule.py::test_rule")
 has "C: ... one that is left out is named" "^REFUSED 1 test of the development branch is gone.*test_rule_twice" rep34 01 "${G34[@]}"
 G34+=(--gone "test_rule_twice=taken away because once is enough"); ok "C: ... then it is recorded" rep34 01 "${G34[@]}"; sq builder-1; has "C: ... with the names" '"tests_gone": {' bash -c "cat '$C/builder-1'/messages/*.json"
@@ -7273,7 +7329,7 @@ for X in tests/test_cash.py tests/test_new.py; do tq coordinator decide coordina
 lacks "C: ... a decision for each lets it through" "tests are gone" in34 merger landed 02 --branch dev --commit "$BAD34" --head "$V" --root "$K30"
 g30 checkout -q -f --detach "$BASE34"; g30 rm -q tests/test_money.py tests/test_rule.py; g30 commit -qm "two files less"; LESS34="$(g30 rev-parse HEAD)"
 has "C: before the main branch: a test it has that the work lost and nobody named; what a report named is let through" "^2 tests that the main branch has are gone at .*: tests/test_money.py (2 tests). Bring" bash -c "cd '$C/coordinator' && python3 -c \"import team_tests as t; t.ROOT = '$K30'; print(t.main_lack('02', '$BASE34', '$LESS34'))\""
-fi
+whole; fi
 
 if part 26; then
 echo; echo "--- a step that is owed leaves a receipt, and one answer says why nothing moves"
@@ -7311,7 +7367,7 @@ has "D: the runner waits for the end of a rest and says so" "^Nothing moves now:
 ok "D: ... and then it starts the turn that is due, not before" python3 -c 'import sys, time, calendar; at = calendar.timegm(time.strptime(sys.argv[1], "%Y-%m-%d %H:%M")); sys.exit(not int(open(sys.argv[2]).read().split()[2]) >= at)' "$END37" "$TMP/turns37"
 has "D: where it has to end it says how it is started again" "^Stopped: 1 turns are the most allowed.*Start it again, in a terminal: .*run.sh .*team37 1 5" cat "$TMP/run37"
 tq coordinator pause coordinator --owner-said "stop"; sq coordinator; has "D: a pause without an end: it ends, and says what comes first" "^Stopped: the owner paused the team, and no end is recorded.*team.py resume.*Start it again" env CLAUDE_CMD="$TMP/fake37" RUN_PAUSE=1 bash "$SRC/run.sh" "$TMP/team37" 1 5
-fi
+whole; fi
 
 if part 27; then
 echo; echo "--- the check comes from another pair of eyes"
@@ -7347,7 +7403,7 @@ tq reviewer-1 verify reviewer-1 04 --id A1 --passes yes --evidence e --commit c0
 for N in "${!SAME[@]}"; do SAME[N]="${SAME[N]/sent it/Sent  IT}"; done
 has "F: a verdict with the builder's answers, word for word, is refused" "^REFUSED The answer to 'once-1' is the builder's, word for word" t reviewer-1 "${V[@]}" "${SAME[@]}"
 ok "F: ... in its own words it is taken" t reviewer-1 "${V[@]}" "${OWN[@]}"
-fi
+whole; fi
 
 if part 28; then
 echo; echo "--- a verdict and a join name a commit that the shared repository has"
@@ -7369,7 +7425,7 @@ g30 push -q origin "$V:refs/heads/t01" 2>/dev/null; ok "G: ... shared again it i
 pull merger; g30 checkout -q -B other origin/dev; echo x > "$K30/src-01"; g30 add -A; g30 commit -qm "another change"; X="$(g30 rev-parse HEAD)"; g30 push -q origin other 2>/dev/null; pull coordinator
 has "G: a merge record of another head than the one of the verdict is refused" "^REFUSED .*the verdict is for commit $V and the merged head is $X" t merger landed merger 01 --branch dev --commit "$X" --pr 1 --root "$K30"
 g30 push -q origin :t01 2>/dev/null; g30 fetch -q -p origin; has "G: a merge record of a commit that is only here is refused too" "^REFUSED .*commit $V is on no branch of the shared" t merger landed merger 01 --branch dev --commit "$V" --pr 1 --root "$K30"
-fi
+whole; fi
 
 if part 29; then
 echo; echo "--- a damaged record, and one of a later version"
@@ -7397,7 +7453,7 @@ UNDO.on = True
 dump('notes/x.json', {'id': 'x'})
 UNDO.list = Full(); UNDO.back(); print('quiet')
 PY"
-fi
+whole; fi
 
 if part 30; then
 echo; echo "--- a lane is given to the role that works in it"
@@ -7417,7 +7473,7 @@ tq coordinator role coordinator --name builder-2 --model m --lane 2; tq coordina
 import json
 d = json.load(open('tasks/03.json')); d.update(lane='3'); json.dump(d, open('tasks/03.json', 'w'), indent=2)" )
 has "I: ... a role that holds a card of another lane is never offered; a new one is" "no builder has the lane 3 (task 03).*--name builder-3 .*--lane 3" t coordinator doctor
-fi
+whole; fi
 
 if part 31; then
 echo; echo "--- one candidate that closes, one run for the same steps, the journeys a change can break, points proven elsewhere"
@@ -7449,7 +7505,7 @@ team p49 ../base; pull coordinator; tq coordinator card coordinator 03 --person-
 has "lesson 12: the cycle counts apart what waits for a person, with all that needs it" "^PERSONS: Of the 3 open ones the team itself can finish 1; 2 wait for a person: 02, 03" t coordinator cycle
 t coordinator board >/dev/null; has "lesson 12: ... and so does the page" "the team itself can finish 1; 2 wait for a person" cat "$C/coordinator/DASHBOARD.html"
 tq coordinator card coordinator 02 --needs none; has "lesson 12: ... one waits, it does not wait" "can finish [0-9]*; 1 waits for a person: 03" t coordinator cycle
-fi
+whole; fi
 
 if part 32; then
 echo; echo "--- every state of a candidate has a way out, and the tool prints it"
@@ -7506,7 +7562,7 @@ has "6: ... with the answer the commit that was checked before moves" "^dev is n
 # the branch moved meanwhile
 reset32; team s6 g30t; work30 01 f01 "text"; pass30 01 >/dev/null; cand30 > "$TMP/g30cand" 2>&1; green30 01 pass >/dev/null; g30 checkout -q -B dev origin/dev; echo x > "$K30/other"; g30 add -A; g30 commit -qm "another change"; g30 push -q origin dev 2>/dev/null; g30 checkout -q --detach
 go --move > "$TMP/o"; has "states: overtaken: the next command makes a new one" "^REFUSED .*moved to.*Next: team.py candidate merger" cat "$TMP/o"; go "$(way "$TMP/o")" > "$TMP/g30cand"; has "states: ... on the branch as it is" "^CANDIDATE" cat "$TMP/g30cand"
-fi
+whole; fi
 
 if part 33; then
 echo; echo "--- one gate for every way a merge is recorded"
@@ -7530,7 +7586,7 @@ has "4: ... and the way to the main branch waits" "left out at the merge" stop51
 ( cd "$K30" && t merger candidate merger 04 --prove --on "$M" --root "$K30" ) > "$TMP/l" 2>&1; has "4: the proofs are repeated on the merged commit" "^SURVIVED .*merged commit" cat "$TMP/l"
 has "4: ... and what no test sees any more is a blocker for the coordinator" "planted faults of task 04 are not caught any more" grep -rh '"subject"' "$C/merger/messages"
 tq merger checked merger 04 --commit "$M" --result pass --command "journey walk" --minutes 1 --root "$K30" --run "commit=$M"; lacks "4: ... then nothing of it is owed" "left out" due51; lacks "4: ... and the way is free" "left out" stop51
-fi
+whole; fi
 
 if part 34; then
 echo; echo "--- what a branch holds is read from the files, not from the words of a commit"
@@ -7555,7 +7611,7 @@ has "7: a later task that was accepted ..." "^another second line" g30 show orig
 # several merged tasks whose lines a later one changed: each merge is found, although the later ones stand on the earlier ones
 for T in 04 05; do work30 $T f01 "$(printf 'form %s\nof every line\n' $T)"; pass30 $T yes >/dev/null; cand30 $T > "$TMP/g30cand" 2>&1; green30 $T pass >/dev/null; cand30 --move >/dev/null 2>&1; sq merger; done; g30 fetch -q origin
 has "7: one task after another changes the same lines" "^form 05" g30 show origin/dev:f01; lacks "7: ... and nobody asks about any of those before it" "task 0[134]" say
-fi
+whole; fi
 
 if part 35; then
 echo; echo "--- a pause that ends early, and a program that fails is no answer"
@@ -7579,7 +7635,7 @@ has "2: ... and so it does where it cannot ask why nothing moves" "^Stopped: not
 # the rule for every script of the kit
 mkdir "$TMP/ask47"; printf '#!/bin/bash\nset -u\ngit fetch -q origin main\n[ -z "$(git log --format=%%h HEAD..FETCH\137HEAD)" ] || exit 1\n[ -n "$(git -C "$1" status --porcelain 2>/dev/null)" ] || echo clean\n[ -z "$(git config --get user.name)" ] || echo named\nOUT="$(git status --porcelain)" || exit 1\n' > "$TMP/ask47/x.sh"
 has "2: no script of the kit may read a git that failed as nothing there, nor ask for the last fetch of another folder" "^4 4 5 $" bash -c "python3 '$SRC/check_safe.py' '$TMP/ask47' | grep '^BAD x.sh:[0-9]*: .*git\|^BAD x.sh:[0-9]*: FETCH' | sed 's/^BAD x.sh:\([0-9]*\).*/\1/' | sort -n | tr '\n' ' '"
-fi
+whole; fi
 
 if part 36; then
 echo; echo "--- one list of what waits for the owner; the check of the architecture reads the commit; the journeys are asked for"
@@ -7603,7 +7659,7 @@ arch48() { ( cd "$K30" && t reviewer-1 arch reviewer-1 --root "$K30" --task 01 -
 has "9: a folder that a run of the tests left there does not stop the check of the architecture: it is named" "^LEFT OUT, because commit $V48 does not hold them: __pycache__/" arch48
 ok "9: ... and the check is recorded for the commit" test -f "$C/reviewer-1/arch/01.json"
 echo changed >> "$K30/src-01"; has "9: a file of the commit that differs is refused by its name, with the way out" "^REFUSED .*changed there: src-01\. .*checkout -- \." arch48
-fi
+whole; fi
 
 if part 37; then
 echo; echo "--- an idle holder is owed; a save is read back; a verdict on old work; the joined commit without a full check; the parts joined as lists"
@@ -7684,7 +7740,7 @@ no56 --result fail --body "1. two callers at once lose one record" > "$TMP/o"; s
 cand30 --move > "$TMP/o" 2>&1; has "25: the NO of a second review on the same commit takes the PASS away: the checked candidate does not move" "^REFUSED dev was not moved: task 01 has no PASS" cat "$TMP/o"; ok "25: ... the branch stands where it stood" [ "$(dev30)" = "$D56" ]
 has "25: ... the task is with its builder again" "CARD 01: In progress | 3 Report | builder-1" card 01; has "25: ... who reads the defects" "two callers at once lose one record" bash -c "cat '$C'/coordinator/messages/*.json"
 cand30 > "$TMP/g30cand" 2>&1; has "25: ... the other task goes on alone" "with task 02, one merge commit" cat "$TMP/g30cand"
-fi
+whole; fi
 
 if part 38; then
 echo; echo "--- a text gets shorter by its words: a command that a person types stays whole, however long its paths are"
@@ -7721,7 +7777,7 @@ has "14: ... then a save says what happened, and shares" "^An earlier save of th
 git -C "$C/coordinator" fetch -q origin team-state:refs/remotes/origin/team-state; for K in 1 2 3; do echo "$(git -C "$C/coordinator" show origin/team-state:decisions.jsonl | grep -c "stopped $K?") $(git -C "$C/coordinator" grep -l "\"it was stopped $K\"" origin/team-state -- messages | wc -l | tr -d ' ')"; done > "$TMP/o"
 has "14: ... every record is on the server, and none twice" "^1 1 1 1 1 1 $" bash -c "tr '\n' ' ' < '$TMP/o'"
 has "14: ... and nothing is left to do" "^0 commands wait" t coordinator unsaved coordinator
-fi
+whole; fi
 
 if part 39; then
 echo; echo "--- what the tool says about work that was joined is true"
@@ -8074,10 +8130,10 @@ lacks "12: bats files, feature files and scripts that assert are tests, and help
 # a role that recorded something is a chat that lives
 team p124 ../base; t coordinator cycle > "$TMP/o"; has "12: a role that recorded nothing is started by a person" "start the chat of release-docs" cat "$TMP/o"
 tq release-docs note release-docs --task 01 --text "the guide is read"; sq release-docs; t coordinator cycle > "$TMP/o"; lacks "12: ... one that recorded something is not" "start the chat of release-docs" cat "$TMP/o"; lacks "12: ... nor is it called not started" "AGENT release-docs: not started" cat "$TMP/o"
-fi
+whole; fi
 
 if part 40; then
-echo; echo "--- 3.1.1: who is woken, who rests, and what a plan without a reviewer says"
+echo; echo "--- 3.2: who is woken, who rests, and what a plan without a reviewer says"
 TMP="$TMP/p40"; mkdir "$TMP"
 # S1, F9: a printed wake proves nothing; a role is on its way only for the records that the wake named
 team w40 ../base; pull coordinator; for F in $(t coordinator inbox coordinator | sed -n 's/.*"id": "\([^"]*\)".*/\1/p'); do tq coordinator ack coordinator "$F"; done; tq coordinator send coordinator --to product-manager --type info --subject "the plan is under way"; sq coordinator
@@ -8152,10 +8208,10 @@ has "S3: two tasks merged into a group, and the group into the branch: both are 
 has "S3: ... also when other work changed the files later" "^$THERE40; $THERE40\$" group40 noff "sed -i.bak 's/^20\$/twenty/' a b; rm -f ./*.bak"
 has "S3: a group that began on the branch of its first task" "^$THERE40; $THERE40\$" group40 second
 has "S3: ... one that is taken back later is seen" "^$THERE40; $BACK40\$" group40 noff "git show HEAD~1:b > b"
-fi
+whole; fi
 
 if part 41; then
-echo; echo "--- 3.1.1: what an earlier version left open is settled once, and many at a time"
+echo; echo "--- 3.2: what an earlier version left open is settled once, and many at a time"
 TMP="$TMP/p41"; mkdir "$TMP"
 py41() { ( cd "$C/coordinator" && git pull -q --rebase origin team-state; python3 - "$@" ); raw coordinator; }   # shapes a state as an earlier version left it
 # F1: tasks that the earlier version finished, without a verdict on one commit, an approval or a merge record
@@ -8227,10 +8283,10 @@ t coordinator cycle > "$TMP/o"; has "S11: when every chat is silent for more tha
 has "S11: ... and no line for each chat" "^1\$" bash -c "grep -c 'open the chat of' '$TMP/o'"
 tq coordinator card coordinator 03 --needs none; tq coordinator only coordinator --tasks 03 --owner-said "only task three for now"; lacks "S11: a holder of a task that the owner left out does not hang" "^stalled" t coordinator agent-state --name builder-1
 tq coordinator only coordinator --lift --owner-said "all of them again"; has "S11: ... a holder of one that is in work does" "^stalled" t coordinator agent-state --name builder-1; tq coordinator card coordinator 01 --blocked "it waits for the server"; lacks "S11: ... and one whose task is blocked does not" "^stalled" t coordinator agent-state --name builder-1
-fi
+whole; fi
 
 if part 42; then
-echo; echo "--- 3.1.1: what a card needs is said at once, by role, and early"
+echo; echo "--- 3.2: what a card needs is said at once, by role, and early"
 TMP="$TMP/p42"; mkdir "$TMP"; export KIT_CHECKS_LOAD=0.5; code30
 team n42 g30t; tq coordinator setting coordinator --key schedule --value coordinator; tq coordinator setting coordinator --key depth.deep.faults --value yes; sq coordinator
 # F8: a new deep card: every step of its list and every field, to the role that owes it, when the card is written
@@ -8264,10 +8320,10 @@ ways42() { printf 'the file is %s x the program ends there -> the old one stays 
 for T in 04 05; do tq builder-1 start builder-1 $T; done; ways42 04 > "$TMP/o1"; ways42 05 > "$TMP/o2"; sq builder-1; cat "$TMP/o1" "$TMP/o2" > "$TMP/o"
 has "F13: two designs go to two readers" "^2\$" bash -c "grep -o 'reviewer-[12] reads it' '$TMP/o' | sort -u | wc -l | tr -d ' '"; R42="$(sed -n 's/.* rows. \(reviewer-[12]\) reads it.*/\1/p' "$TMP/o1")"; O42="reviewer-$([ "$R42" = reviewer-1 ] && echo 2 || echo 1)"
 tq coordinator pause coordinator --roles "$R42" --owner-said "it rests for today"; sq coordinator; has "F13: a reader that is put to rest is followed by another one" "read design 1 of task 04" t "$O42" due "$O42"
-fi
+whole; fi
 
 if part 43; then
-echo; echo "--- 3.1.1: a command opens the files it needs, and not every record again"
+echo; echo "--- 3.2: a command opens the files it needs, and not every record again"
 TMP="$TMP/p43"; mkdir "$TMP"; team k43 ../base; K43="$C/coordinator"
 ( cd "$K43" && python3 - <<'PY'
 from team_core import STEPS, dump
@@ -8307,10 +8363,10 @@ head, _, body = marshal.load(open('.kept/tasks', 'rb')) if __import__('os').path
 ( cd "$K43" && printf '{"task": "01"}' > tasks/01.json ); has "S8: the check of a save reads the records themselves: one changed by hand is refused" "REFUSED\|ERROR\|cannot be used" bash -c "cd '$K43' && python3 team.py check coordinator"
 ( cd "$K43" && git checkout -q -- tasks/01.json && rm -rf ./.kept && : > .kept ); lacks "S8: where the list cannot be written the tool reads the files" "REFUSED\|Error" t coordinator next; rm "$K43/.kept"
 has "S8: git ignores what this computer keeps for itself" "^clean\$" bash -c "cd '$K43' && python3 team.py next >/dev/null; git status --porcelain | grep -q 'kept\|trials' || echo clean"
-fi
+whole; fi
 
 if part 44; then
-echo; echo "--- 3.1.1: what is no fault is not called one"
+echo; echo "--- 3.2: what is no fault is not called one"
 TMP="$TMP/p44"; mkdir "$TMP"; code30; team n44 g30t; for D in standard deep; do tq coordinator setting coordinator --key depth.$D.faults --value yes; done; sq coordinator
 # S10: the test tool stands in a script that the check command calls
 doc44() { t coordinator doctor --code "$K30" > "$TMP/o" 2>&1; }
@@ -8329,10 +8385,10 @@ tq coordinator role coordinator --name builder-1 --model any; doc44; lacks "S16:
 mkdir -p "$K30/docs"; echo "The product tells the user the price of the day. It is for people who buy." > "$K30/docs/brief.md"; mkdir -p "$TMP/w7"; cp -R "$C/coordinator" "$TMP/w7/state"; cp -R "$K30" "$TMP/w7/code"; mkdir -p "$TMP/w7/code/.claude"
 ( cd "$TMP/w7/state" && python3 team.py project coordinator --name "Shop" --details docs/brief.md > "$TMP/o" 2>&1; echo "DETAILS $(cat project.md)" >> "$TMP/o" ); has "F7: a file named as it lies in the code folder is found from the state folder" "^Project 'Shop' recorded" cat "$TMP/o"; has "F7: ... and its text is taken" "^DETAILS The product tells the user the price" cat "$TMP/o"
 ( cd "$TMP/w7/state" && python3 team.py project coordinator --name "Other" --details docs/none.md > "$TMP/o" 2>&1 ); has "F7: a file that is nowhere: the refusal names the folders where it was looked for" "^REFUSED There is no file docs/none.md. It was looked for in .*state.*code" cat "$TMP/o"; has "F7: ... and says that nothing of the command stands" "Nothing of this command is recorded" cat "$TMP/o"
-fi
+whole; fi
 
 if part 45; then
-echo; echo "--- 3.1.1: what a day of real use reported: parts that nobody can reach, old messages, a start on reported code, plain refusals"
+echo; echo "--- 3.2: what a day of real use reported: parts that nobody can reach, old messages, a start on reported code, plain refusals"
 TMP="$TMP/p45"; mkdir "$TMP"; export KIT_CHECKS_LOAD=0.5; code30; team n45 g30t; tq coordinator setting coordinator --key schedule --value coordinator; tq coordinator role coordinator --name reviewer-2 --model opus; sq coordinator
 pass45() { t reviewer-1 finish reviewer-1 --task "$1" --result "${2:-PASS}" --subject "every point was looked at" --well ran --ref commit="$(g30 rev-parse "t$1")" --attacked "a caller that hangs" --body V "${@:3}"; }
 built45() { local V; V="$(g30 rev-parse "t$1")"; tq coordinator card coordinator "$1" --status "In progress" --held-by builder-1; sq coordinator; tq builder-1 start builder-1 "$1"; tq builder-1 status builder-1 --task "$1" --step "2 Confirm pickup" --doing plan --next build; tq builder-1 card builder-1 "$1" --step "3 Report"
@@ -8379,9 +8435,271 @@ PY
 ); refused "B: --before takes a day" t builder-2 ack builder-2 --before yesterday; refused "B: ... and not a message and a day at once" t builder-2 ack builder-2 x --before 2021-01-01
 ( cd "$C/builder-2" && python3 team.py ack builder-2 --before 2021-01-01 ) > "$TMP/o" 2>&1; has "B: every message of before a day is acknowledged in one command, and a question stays open" "^13 messages of before 2021-01-01 acknowledged. 1 stay open, because somebody waits for them: 20200101T000013Z" cat "$TMP/o"
 has "B: ... what came later is untouched" "repair the join of these" bash -c "cd '$C/builder-2' && python3 team.py inbox builder-2"
-fi
+whole; fi
 
-[ -z "${ATTACK_PART:-}" ] || { echo "$N $FAIL $BUSY counted"; exit 0; }
+if part 46; then
+echo; echo "--- 3.2: wrong results and skipped steps"
+TMP="$TMP/p46"; mkdir "$TMP"; export KIT_CHECKS_LOAD=0.5; code30; team n46 g30t; tq coordinator setting coordinator --key schedule --value coordinator; sq coordinator
+work30 01 f01 "text of 01"; work30 02 f02 "text of 02"; work30 03 f03 "text of 03"; tq coordinator card coordinator 01 --status "In progress" --held-by builder-1; sq coordinator
+rep46() { local V; V="$(g30 rev-parse "t$1")"; tq builder-1 start builder-1 "$1"; tq builder-1 status builder-1 --task "$1" --step "2 Confirm pickup" --doing plan --next build; tq builder-1 card builder-1 "$1" --step "3 Report"
+  tq builder-1 checked builder-1 "$1" --commit "$V" --result pass --command quick --minutes 1 --root "$K30" --run "commit=$V"
+  t builder-1 finish builder-1 --task "$1" --result done --subject "the report is posted" --well built --ref commit="$V" --body R --attacked "many callers" --not-attacked "a broken stream" --faults "planted=3 caught=3 chosen-by=reviewer-1"; sq builder-1; tq coordinator route coordinator --all; sq coordinator; }
+ver46() { local V; V="$(g30 rev-parse "t$1")"; tq reviewer-1 verify reviewer-1 "$1" --id A1 --passes yes --evidence e --commit "$V"; t reviewer-1 finish reviewer-1 --task "$1" --result PASS --subject "every point passes" --well ran --ref commit="$V" --attacked "a caller that hangs" --body V; }
+rep46 01 >/dev/null
+# 21: a word of the builder on another commit is no report
+tq builder-1 send builder-1 --to coordinator --type info --task 01 --subject "an old try stands here" --ref commit=c0ffee1; sq builder-1
+has "21: after its report the builder names another commit in a message: the PASS on the reported one is taken" "^Message .* written" ver46 01; sq reviewer-1; tq coordinator route coordinator --all; sq coordinator
+V46="$(g30 rev-parse t01)"
+# 4: a PASS is taken back
+refused "4: a PASS is taken back with a reason" t reviewer-1 retract reviewer-1 01 --reason no
+has "4: ... by its reviewer or the coordinator, and another role hears how it says no" "REFUSED.*--command review --result fail" t merger retract merger 01 --reason "a guard is red on it"
+has "4: the reviewer takes back a PASS that is not merged" "^The PASS .* of task 01 is taken back" t reviewer-1 retract reviewer-1 01 --reason "a guard over all tests is red on it"; sq reviewer-1
+has "4: ... the card is in review again, with its reviewer" "CARD 01: In review | 5 Independently verify | reviewer-1" card 01
+has "4: ... and it cannot be merged" "REFUSED.*took the PASS back" t merger landed merger 01 --branch dev --commit "$V46" --head "$V46"
+g30 checkout -q t01; echo more >> "$K30/f01"; g30 commit -qam "Task 01: more"; g30 push -q origin t01 2>/dev/null
+tq builder-1 checked builder-1 01 --commit "$(g30 rev-parse t01)" --result pass --command quick --minutes 1 --root "$K30" --run "commit=$(g30 rev-parse t01)"
+has "4: ... the builder reports again" "^Message .* written" t builder-1 finish builder-1 --task 01 --result done --subject "the guard is green now" --well built --ref commit="$(g30 rev-parse t01)" --body R; sq builder-1; tq coordinator route coordinator --all; sq coordinator
+has "4: ... and the reviewer gives a new PASS on it" "^Message .* written" ver46 01; sq reviewer-1; tq coordinator route coordinator --all; sq coordinator
+g30 checkout -q dev; g30 merge -q --no-ff -m "merge 01" t01; g30 push -q origin dev 2>/dev/null; tq merger checked merger 01 --commit "$(g30 rev-parse dev)" --result pass --command full --minutes 2 --root "$K30" --run "$(facts30 "$(run30 "$K30" "--for merge")")"; t merger landed merger 01 --branch dev --commit "$(g30 rev-parse dev)" --head "$(g30 rev-parse t01)" --root "$K30" > "$TMP/l46" 2>&1; has "4: ... it is merged" "recorded" cat "$TMP/l46"; sq merger
+has "4: ... after the merge a PASS stays, and a new task repairs" "REFUSED Task 01 is merged, so its PASS stays" t reviewer-1 retract reviewer-1 01 --reason "found after the merge of it"
+# 1: the check of the documents
+tq coordinator route coordinator --all; sq coordinator; edit coordinator 01 '{"rules": 1}'; ( cd "$C/coordinator" && git add -A && git commit -qm old && git push -q origin HEAD:team-state ); do_docs 01; pull coordinator; t coordinator route coordinator --all > "$TMP/o"; sq coordinator
+lacks "1: a card that began under an older version does not become Done without the check of its documents" "CARD 01: Done" card 01
+D46="$( cd "$K30" && g30 checkout -q -b docs01 && echo doc > "$K30/README.md" && g30 add -A && g30 commit -qm docs && g30 rev-parse HEAD )"
+tq release-docs doc release-docs 01 --file README.md --state updated --commit "$D46" --root "$K30"; sq release-docs
+has "1: the documents are checked before they are merged" "^The documents of task 01 are recorded as checked" t reviewer-1 docs-check reviewer-1 01 --evidence "every sentence is backed by the verdict"; sq reviewer-1
+lacks "1: ... and the card waits for that merge" "CARD 01: Done" card 01
+echo again >> "$K30/README.md"; g30 commit -qam docs2; tq release-docs doc release-docs 01 --file README.md --state updated --commit "$(g30 rev-parse HEAD)" --root "$K30"; sq release-docs
+has "1: a document that is recorded again after the check is checked again" "^DUE documents of task 01: every one is recorded" t reviewer-1 due reviewer-1
+has "1: ... and the save takes the new check" "^State saved" bash -c "cd '$C/reviewer-1' && python3 team.py docs-check reviewer-1 01 --evidence 'every sentence is backed by the verdict' >/dev/null && ./sync.sh reviewer-1 docs 2>&1"
+# 1b: with the scheduler off no card moves by itself
+tq coordinator card coordinator 02 --status "In progress" --held-by builder-1; sq coordinator
+V="$(g30 rev-parse t02)"; tq builder-1 start builder-1 02; tq builder-1 card builder-1 02 --step "3 Report"; tq builder-1 checked builder-1 02 --commit "$V" --result pass --command quick --minutes 1 --root "$K30" --run "commit=$V"
+tq builder-1 finish builder-1 --task 02 --result done --subject "the report is posted" --well built --ref commit="$V" --body R --attacked "many callers" --not-attacked "a broken stream" --faults "planted=3 caught=3 chosen-by=reviewer-1"; sq builder-1
+W46="$(card 02)"; ( cd "$C/coordinator" && git pull -q --rebase origin team-state && python3 - <<'PY'
+import json
+c = json.load(open("tasks/02.json")); c["updated"] = "2026-01-01 00:00 UTC"; json.dump(c, open("tasks/02.json", "w"), indent=2)
+PY
+git add -A; git commit -qm aged; git push -q origin HEAD:team-state ); pull builder-2; tq builder-2 status builder-2 --doing "nothing new" --next wait; s builder-2 > "$TMP/o" 2>&1
+lacks "1: with the scheduler off the save of another role moves no card that waited too long" "LATE HOP" cat "$TMP/o"; has "1: ... it stands where it stood" "^$W46" card 02
+# 5: a failure at a high load
+tq merger retract merger 02 --reason "x y z"; H46="load=90|processors=8|waited=0|host=h|disk=90|commit=$V"
+has "5: a time-out at a high load is no result" "REFUSED NOT A RESULT" t reviewer-1 checked reviewer-1 02 --commit "$V" --result fail --command quick --minutes 3 --root "$K30" --run "$H46|late=unit"
+has "5: a test that failed by itself is a fail at any load" "^Check run of task 02 recorded: fail" t reviewer-1 checked reviewer-1 02 --commit "$V" --result fail --command quick --minutes 3 --root "$K30" --run "$H46|failed=unit"
+g30 checkout -q t02; echo '{"checks": {"quick": {"a": "exit 3", "b": "true"}, "guards": {"whole": "echo G >> '"$TMP"'/guard"}, "ties": {"queries": {"paths": ["*.sql"], "run": "echo T >> '"$TMP"'/tied"}}}}' > "$TMP/c46"
+k46() { ( cd "$K30" && KIT_CHECKS_LOAD=99 bash "$SRC/checks.sh" "$@" 2>&1 ); }
+has "5: ... the facts of the run name the command" "|failed=a\"" k46 quick "$TMP/c46"
+# 3: guards and ties
+ok "3: a guard runs in every quick check" [ -s "$TMP/guard" ]; ok "3: ... a tied test does not when nothing of its kind changed" [ ! -e "$TMP/tied" ]
+echo "select 1" > "$K30/q.sql"; k46 quick "$TMP/c46" > "$TMP/o"; ok "3: ... and runs when such a file changed" [ -s "$TMP/tied" ]; has "3: ... by its name" "^ok tied to queries" cat "$TMP/o"; rm "$K30/q.sql"
+refused "3: a tie names its files and its command" t coordinator setting coordinator --key checks.ties --value '{"a": {"run": "x"}}'; ok "3: the setting takes a guard" t coordinator setting coordinator --key checks.guards --value '{"rules": "true"}'; undo coordinator
+# 6: every run prints its facts
+has "6: a command of checks.sh run prints the facts its record needs" "^RUN load .*--commit $V --result pass .*commit=$V\"" k46 run -- true
+has "6: ... a red one too" "commit=$V|failed=false\"" k46 run -- false
+k46 run -- false | sed -n 's/^RUN .*--run "\(.*\)"$/\1/p' > "$TMP/f46"; has "6: ... and the record takes them as they are" "^Check run of task 02 recorded: fail" t reviewer-1 checked reviewer-1 02 --commit "$V" --result fail --command "database run" --minutes 1 --root "$K30" --run "$(cat "$TMP/f46")"; undo reviewer-1
+# 7: an order that came while a run waited
+KIT_GATE_DIR="$TMP/gate7" bash "$SRC/checks.sh" run -- sleep 9 >/dev/null 2>&1 & sleep 1
+( cd "$K30" && KIT_GATE_DIR="$TMP/gate7" KIT_ORDER_AFTER=2 bash "$C/reviewer-1/checks.sh" run -- touch "$TMP/ran7" > "$TMP/o7" 2>&1; echo "rc=$?" >> "$TMP/o7" ) & sleep 1
+tq coordinator send coordinator --to reviewer-1 --type assign --task 02 --subject "take the newer commit of task 02"; sq coordinator; wait
+has "7: a run that waited hears of an order that came meanwhile" "^ORDER .*take the newer commit of task 02" cat "$TMP/o7"; ok "7: ... and does not start" [ ! -e "$TMP/ran7" ]; has "7: ... with a code that is no failure" "^rc=5" cat "$TMP/o7"
+# 19: a command that only fetches, and a refusal that is asked again
+has "19: fetch says that this copy holds every record" "^FETCHED: nothing new" t builder-2 fetch builder-2
+echo builder-2 > "$C/builder-2/.role"; tq coordinator send coordinator --to builder-2 --type question --need "a yes" --subject "are you free now"; sq coordinator; Q46="$(ls "$C/coordinator/messages" | tail -1)"
+has "19: a refusal for a record that is on the server only fetches it and is asked again" "^Message .* written" t builder-2 send builder-2 --to coordinator --type answer --reply-to "${Q46%.json}" --subject "yes I am free"; sq builder-2
+# 2: a builder wakes no builder: the coordinator is named, and its own save names the other chat
+C46="$C"; team w46 g30t; for R in coordinator builder-1 builder-2; do tq $R read $R; sq $R; done; tq coordinator send coordinator --to builder-1 --type question --task 01 --subject "is the list sorted" --need "a yes or a no"; sq coordinator
+( cd "$C/coordinator" && git pull -q --rebase origin team-state; rm -rf wakes; git add -A; git commit -qm "nobody sent the line"; git push -q origin HEAD:team-state ) >/dev/null 2>&1   # as after ten minutes in which no chat began
+tq builder-2 status builder-2 --doing "the next part" --next "report"; O46="$(s builder-2)"
+has "2: a builder's save names the coordinator for the other builder" "^WAKE coordinator" printf '%s\n' "$O46"
+lacks "2: ... and not the builder, whom it does not write to" "WAKE builder-1" printf '%s\n' "$O46"
+tq coordinator status coordinator --doing "looking" --next "wait"; has "2: ... and the coordinator's save names that chat" "^WAKE builder-1" s coordinator
+C="$C46"
+# 22: a role that stopped in the middle of its own work
+tq builder-2 status builder-2 --doing "part one is written" --next "part two of the page"; sq builder-2
+has "22: a role that ends its turn with a next part of its own still owes it" "^DUE you said that you go on with your own work (part two of the page)" t builder-2 due builder-2
+tq builder-2 status builder-2 --doing waiting --blocked "the answer of the owner" --next "part two of the page"; lacks "22: ... not when it says what it waits for" "you said that you go on" t builder-2 due builder-2
+whole; fi
+
+if part 47; then
+echo; echo "--- 3.2: heavy checks on a CI machine. The code host is a stand-in: a program gh that answers from files, and a folder in place of the server"
+TMP="$TMP/p47"; mkdir "$TMP"; export KIT_CHECKS_LOAD=0.5 KIT_CI_STEP=0.2; code30; team n47 g30r; unset KIT_GATE_HELD
+CI="$TMP/ci"; mkdir -p "$CI/bin" "$TMP/acme"; git clone -q --bare "$TMP/g30code.git" "$TMP/acme/shop.git"; g30 remote set-url origin "$TMP/acme/shop.git"; g30 fetch -q origin
+cat > "$CI/bin/gh" <<'GH'
+#!/usr/bin/env python3
+"""A stand-in for the code host: what it does stands in $CI_DIR/mode; every call is written down in $CI_DIR/calls."""
+import base64, json, os, subprocess, sys
+at, args = os.environ["CI_DIR"], sys.argv[1:]
+path = args[1].split("/shop", 1)[1] if "/shop" in args[1] else args[1]
+open(at + "/calls", "a").write(" ".join(args) + "\n")
+mode = open(at + "/mode").read().split()
+file = at + "/run.json"
+run = json.load(open(file)) if os.path.exists(file) else None
+if "away" in mode: sys.exit("error connecting to the code host")
+if path == "": print(json.dumps({"full_name": "acme/shop"}))
+elif path.endswith("/dispatches"):
+    asked = json.loads(sys.stdin.read()); n = (run or {"id": 100})["id"] + 1
+    sha = subprocess.run(["git", "-C", os.environ["CI_CODE"], "rev-parse", "refs/heads/" + asked["ref"]], capture_output=True, text=True).stdout.strip()
+    json.dump({"id": n, "head_branch": asked["ref"], "head_sha": "f" * 40 if "other" in mode else sha, "html_url": f"https://code.example/runs/{n}", "looks": 0, "how": next((m for m in mode if m in ("green", "red", "cancelled", "timed", "lost", "silent", "wrong", "other")), "green"), "inputs": asked["inputs"]}, open(file, "w"))
+elif path.endswith("/cancel"): run["stopped"] = 1; json.dump(run, open(file, "w"))
+elif path.startswith("/actions/runners"): print(json.dumps({"runners": [{"labels": [{"name": "big"}]}]}))
+elif path.startswith("/contents/"): print(json.dumps({"content": base64.b64encode(b"on:\n  workflow_dispatch:\n").decode()}))
+elif "/logs" in path: print("2026-01-01T00:00:00.0000000Z FAILED tests/test_pay.py::test_total - assert 1 == 2")
+elif run is None: print(json.dumps({"workflow_runs": []}))
+else:
+    run["looks"] += 1; json.dump(run, open(file, "w"))
+    how = run["how"]   # a run stays what it was started as
+    over = how != "silent" and how != "wrong" and run["looks"] > 3 or run.get("stopped")
+    end = {"green": "success", "other": "success", "red": "failure", "cancelled": "cancelled", "timed": "timed_out", "lost": "failure", "silent": "cancelled", "wrong": "cancelled"}[how]
+    run.update(status="completed" if over else "queued" if how == "silent" else "in_progress", conclusion=end if over else None)
+    job = lambda i, name, c, red: {"id": i, "name": name, "status": run["status"], "conclusion": c if over else None, "runner_name": None if how == "silent" else "box-1", "labels": ["small"] if how == "wrong" else ["big"],
+        "started_at": "2026-01-01T00:00:00Z", "completed_at": "2026-01-01T00:10:00Z" if over else None, "steps": [{"name": "tests", "conclusion": "failure" if red else None if how == "lost" else c}]}
+    if "/jobs" in path: print(json.dumps({"jobs": [job(1, "unit", "success" if end == "failure" else end, False), job(2, "database", end, how == "red"), job(3, "sum", "skipped" if how == "red" else end, False)]}))
+    elif "/workflows/" in path: print(json.dumps({"workflow_runs": [run]}))
+    else: print(json.dumps(run))
+GH
+chmod +x "$CI/bin/gh"; export CI_DIR="$CI" CI_CODE="$TMP/acme/shop.git"; mode47() { echo "$*" > "$CI/mode"; rm -f "$CI/calls"; : > "$COUNT30"; }; mode47 green
+work30 01 f01 "text of 01"; work30 02 f02 "text of 02"; V47="$(g30 rev-parse t01)"; g30 checkout -q t01
+full47() { ( cd "$K30" && PATH="$CI/bin:$PATH" TMPDIR="$TMP" bash "$C/coordinator/checks.sh" full "$@" 2>&1 ) > "$TMP/o47"; echo "rc=$?" >> "$TMP/o47"; }
+here47() { [ -s "$COUNT30" ] && echo ran here || echo not here; }; heads47() { git -C "$TMP/acme/shop.git" for-each-ref --format='%(refname:short)' refs/heads; }
+facts47() { sed -n 's/^RUN .*--run "\(.*\)"$/\1/p' "$TMP/o47"; }; rec47() { t coordinator checked coordinator 01 --commit "$V47" --result "$1" --command full --minutes 10 --root "$K30" --run "$(facts47)"; }
+tq coordinator setting coordinator --key checks.full_by --value '["coordinator", "reviewer", "merger", "qa"]'
+full47; has "no setting: the full check runs on this computer as before" "^ran here" here47; has "... and asks the code host nothing" "^none" bash -c "[ -e '$CI/calls' ] && echo asked || echo none"; cp "$TMP/o47" "$TMP/local47"
+refused "a machine that nobody named is no place" t coordinator ci coordinator --where ci
+refused "a ceiling without a price cannot be counted" t coordinator ci coordinator --where ci --repository acme/shop --workflow heavy.yml --label big --month-most 5
+has "one command sends the heavy checks to the machine" '^HEAVY CHECKS run "ci": on the CI machine alone' t coordinator ci coordinator --where ci --repository acme/shop --workflow heavy.yml --label big --month-most 5 --per-minute 0.1 --jobs 2
+tq coordinator setting coordinator --key checks.ci.wait_minutes --value 1
+( cd "$C/coordinator" && python3 -c "import json; c = json.load(open('config.json')); c['checks']['ci']['wait_minutes'] = 0.02; json.dump(c, open('config.json', 'w'), indent=2)" )
+mode47 green; full47; has "without the owner's right nothing is pushed" "^dev t01 t02 *$" bash -c "git -C '$TMP/acme/shop.git' for-each-ref --format='%(refname:short)' refs/heads | tr '\n' ' '"
+has "... the one line for a person is printed" "^  git push origin $V47:refs/heads/check/" cat "$TMP/o47"; has "... and the run is void" "^rc=5" cat "$TMP/o47"; has "... nothing ran here" "^not here" here47
+refused "the right is the owner's" t coordinator ci coordinator --may-push; ok "the owner's yes is recorded" t coordinator ci coordinator --may-push --owner-said "yes, branches that begin with check"
+echo x > "$K30/loose"; full47; has "a folder with files in no commit is not sent" "NOT STARTED: the CI machine gets the commit" cat "$TMP/o47"; has "... with the code of a wrong use" "^rc=2" cat "$TMP/o47"; rm "$K30/loose"
+full47; has "a green run says so for each job" "^ok database 600s" cat "$TMP/o47"; has "... with the address, the machine and the commit in its facts" "|ci=[0-9]*|url=https://code.example/runs/[0-9]*|place=CI big" facts47
+has "... the computer runs nothing" "^not here" here47; has "... and ends well" "^rc=0" cat "$TMP/o47"; has "... its time and what the month cost" "^TIME 30 min 0 s on box-1, 3.00; 30 minutes on the CI machine this month, 3.00 of at most 5" cat "$TMP/o47"
+has "... the branch holds exactly the commit" "^$V47" bash -c "git -C '$TMP/acme/shop.git' for-each-ref --format='%(objectname) %(refname:short)' refs/heads/check"; has "... the workflow gets the number of jobs" '"jobs": "2"' cat "$CI/run.json"
+has "a new machine decides nothing before a green run of the same commit here" "REFUSED This run is not recorded: the CI machine is new to this project" rec47 pass
+cp "$TMP/o47" "$TMP/green47"; full47 --here; has "--here runs on this computer" "^ran here" here47; F47="$(facts47)"; tq coordinator checked coordinator 01 --commit "$V47" --result pass --command full --minutes 1 --root "$K30" --run "$(printf '%s' "$F47" | sed 's/^load=[^|]*/load=0.1/')"
+cp "$TMP/green47" "$TMP/o47"; has "... with it the run of the machine is recorded" "^Check run of task 01 recorded: pass" rec47 pass
+has "a result that the run did not give is refused" "REFUSED.*gave pass, not fail" rec47 fail
+sed -i.bak "s/|ci=[0-9]*/|ci=999/" "$TMP/o47"; has "a run that the kit did not start is refused" "REFUSED.*no run 999 was started by the kit" rec47 pass
+tq coordinator setting coordinator --key checks.ci.month_most --value 500
+mode47 red; full47; has "a red run is a fail" "^rc=1" cat "$TMP/o47"; has "... it names every job, also the one that did not run" "^DID NOT RUN sum" cat "$TMP/o47"; has "... the lines of the failed test" "^FAILED tests/test_pay.py::test_total" cat "$TMP/o47"; has "... and is recorded as one" "recorded: fail" rec47 fail
+mode47 cancelled; full47; has "a cancelled run is void" "^rc=5" cat "$TMP/o47"; has "... and is recorded as no result" "NOT A RESULT" rec47 void; has "... never as a fail" "REFUSED" rec47 fail
+mode47 timed; full47; has "a run that timed out is void" "^NOT A RESULT: .*time limit" cat "$TMP/o47"; mode47 silent; ( cd "$C/coordinator" && python3 -c "
+import json; run = json.load(open('$CI/run.json')); json.dump({'run': str(run['id'] + 1), 'url': 'u', 'branch': 'check/left', 'commit': '$V47', 'kind': 'full', 'time': '2026-01-01 00:00 UTC', 'seconds': 0, 'result': '', 'by': 'coordinator'}, open('ciruns/%s.json' % (run['id'] + 1), 'w'))
+run.update(id=run['id'] + 1, head_branch='check/left', how='green', looks=0); run.pop('conclusion', None); run.pop('stopped', None); json.dump(run, open('$CI/run.json', 'w'))" ); full47
+has "a command that waited and was stopped: the next one goes on with that run" "^GOING ON with the run of this commit" cat "$TMP/o47"; lacks "... and starts no second one" "dispatches" cat "$CI/calls"; has "... and gives its result" "^rc=0" cat "$TMP/o47"
+mode47 lost; full47; has "a machine that went away is void, not red" "^NOT A RESULT: job database ended without a step that failed" cat "$TMP/o47"
+mode47 other; full47; has "a run on another commit is void" "^NOT A RESULT: it ran on commit ffffffffffff, and ${V47:0:12} was asked for" cat "$TMP/o47"
+mode47 wrong; full47; has "a run on a machine without the label is ended" "^NOT A RESULT: job unit runs on box-1, a machine without the label big" cat "$TMP/o47"; has "... by the kit, its own run" "/cancel" cat "$CI/calls"
+mode47 silent; full47; has "no machine: ci gives void" "^rc=5" cat "$TMP/o47"; has "... and says so" "^NO MACHINE with the label big" cat "$TMP/o47"; has "... nothing ran here" "^not here" here47
+tq coordinator ci coordinator --where ci-then-local; full47; has "no machine: ci-then-local runs on this computer" "^ran here" here47; has "... and says that it did" "^ON THIS COMPUTER: the CI machine did not take the run" cat "$TMP/o47"
+mode47 away; full47; has "the code host does not answer: the same" "^ran here" here47
+mode47 green; KIT_GATE_DIR="$TMP/gate47" bash "$SRC/checks.sh" run -- sleep 20 >/dev/null 2>&1 & P47=$!; sleep 1; AT=$SECONDS; KIT_GATE_DIR="$TMP/gate47" full47; ok "a run on the machine waits for no place of this computer" [ $((SECONDS - AT)) -lt 18 ]; kill "$P47" 2>/dev/null; wait "$P47" 2>/dev/null
+( cd "$K30" && PATH="$CI/bin:$PATH" bash "$C/coordinator/checks.sh" quick > "$TMP/q47" 2>&1 ); lacks "the quick check stays on the computer" "CI machine" cat "$TMP/q47"
+tq coordinator setting coordinator --key checks.where_database --value local; ( cd "$K30" && PATH="$CI/bin:$PATH" bash "$C/coordinator/checks.sh" run --kind database -- touch "$TMP/db47" ) >/dev/null 2>&1; ok "the setting of one kind goes before the one for all" [ -e "$TMP/db47" ]
+tq coordinator setting coordinator --key checks.ci.month_most --value 5; rm -f "$CI/calls"; full47; has "at the ceiling nothing starts" "NOT STARTED: .* of at most 5" cat "$TMP/o47"; ok "... and nothing is asked of the machine" [ ! -e "$CI/calls" ]
+s coordinator > "$TMP/s47" 2>&1; has "the records of the runs are saved" "^State saved" cat "$TMP/s47"; t coordinator board >/dev/null; has "the page shows the month" "minutes on the CI machine this month" cat "$C/coordinator/DASHBOARD.html"
+has "a folder that is not the code is named, not counted as no branch" "REFUSED The check branches are read through the working copy" t coordinator ci coordinator --clean --root "$TMP"
+mkdir -p "$K30/.claude"; g30 push -q origin t02:refs/heads/check/by-hand 2>/dev/null; N47="$(heads47 | grep -c ^check/)"; ( cd "$K30" && PATH="$CI/bin:$PATH" t coordinator ci coordinator --clean --root "$K30" ) > "$TMP/c47"; has "only branches of the kit whose run is recorded are deleted" "^DELETED check/" cat "$TMP/c47"
+has "... a branch that somebody else made stays" "^check/by-hand" heads47; has "... and one whose run is not recorded yet" "not recorded yet" t coordinator ci coordinator --branches --root "$K30"
+PATH="$CI/bin:$PATH" t coordinator doctor coordinator --code "$K30" > "$TMP/d47" 2>&1; has "doctor: the sign-in" "^ok .*the sign-in works for acme/shop" cat "$TMP/d47"; has "doctor: started by hand" "^ok .*heavy.yml can be started by hand" cat "$TMP/d47"; has "doctor: the label" "^ok .*the machine label big: a machine has it" cat "$TMP/d47"
+has "going back is one command" '^HEAVY CHECKS run "local"' t coordinator ci coordinator --where local; mode47 green; full47; has "... the check runs here again" "^ran here" here47; ok "... and no record is lost" [ -n "$(ls "$C/coordinator/ciruns")" ]
+whole; fi
+
+if part 48; then
+echo; echo "--- 3.2: the queue of the computer. What a run waits for is what it uses, and the numbers are read while it waits"
+TMP="$TMP/p48"; mkdir "$TMP"; export KIT_CHECKS_LOAD=0.5 KIT_GATE_DIR="$TMP/gate" KIT_GATE_PROCS=18; unset KIT_GATE_HELD; W48="$TMP/work"; mkdir "$W48"; echo '{"checks": {"parallel": 1}}' > "$W48/c.json"
+run48() { ( cd "$W48" && exec bash "$SRC/checks.sh" run "$@" ) 2>&1; }; stop48() { for P in "$@"; do kill "$P" 2>/dev/null; wait "$P" 2>/dev/null; done; }; quick48() { [ "$(sed -n 's/^waited \([0-9]*\)s.*/\1/p' "$1")" -le "$2" ]; }
+run48 c.json -- sleep 30 > "$TMP/a" & A48=$!; sleep 1; run48 c.json -- touch "$W48/second" > "$TMP/b" & B48=$!; sleep 2
+ok "one heavy run at a time: the second waits" [ ! -e "$W48/second" ]
+echo '{"checks": {"parallel": 2}}' > "$W48/c.json"; wait "$B48"; ok "a run that waits reads the raised number by itself and starts" quick48 "$TMP/b" 12
+echo '{"checks": {"parallel": 1}}' > "$W48/c.json"; run48 c.json --kind database -- sleep 25 > "$TMP/d" & D48=$!; sleep 2; has "a database run has a place of its own beside the heavy one" "for a place (at most 1 database run" cat "$TMP/d"
+run48 c.json --kind database -- touch "$W48/data2" > "$TMP/e" & E48=$!; sleep 2; ok "... and one limit of its own: the second one waits" [ ! -e "$W48/data2" ]
+has "... the queue names the class of each" "^PLACE data: " bash "$SRC/checks.sh" queue; stop48 "$E48" "$D48"
+( cd "$W48" && KIT_GATE_DIR="$TMP/gate2" bash "$SRC/checks.sh" run c.json -- true >/dev/null 2>&1 ); cp "$TMP/gate2/took-"* "$TMP/gate/"; run48 c.json -- true > "$TMP/s"; has "a command that was short the last time does not wait behind a long one" "^SHORT: " cat "$TMP/s"; ok "... it had a place at once" quick48 "$TMP/s" 2; stop48 "$A48"
+echo '{"checks": {"parallel": 1, "short_seconds": 1}}' > "$W48/c.json"; run48 --light c.json -- sleep 3 >/dev/null; run48 --light c.json -- sleep 3 > "$TMP/l"; has "a command that was called light and was long takes the place of a heavy one" "^HEAVY: this command took [34] s here the last time" cat "$TMP/l"
+has "... a run that failed says nothing about its length" "^0" bash -c "cd '$W48' && bash '$SRC/checks.sh' run c.json -- false >/dev/null 2>&1; bash '$SRC/checks.sh' run c.json -- false 2>&1 | grep -c '^SHORT'"
+has "a heavy run inside a short one could wait for ever: refused" "^REFUSED A heavy run inside" bash -c "cd '$W48' && KIT_GATE_HELD='short:$$' bash '$SRC/checks.sh' run c.json -- sleep 1"
+code30; team q48 g30r; export KIT_MEMORY_GB=64
+has "a number is suggested from the size of the computer" "^QUEUE: one heavy run at a time is allowed, and this computer (18 processors, 64 GB) carries 3: team.py setting coordinator --key checks.parallel --value 3" t coordinator cycle
+has "... memory counts too" "carries 2" bash -c "cd '$C/coordinator' && KIT_MEMORY_GB=12 python3 team.py cycle"; has "... the doctor says it" "carries 3" t coordinator doctor coordinator
+KIT_MEMORY_GB=64 KIT_GATE_PROCS=4 lacks "... a small computer is asked nothing" "one heavy run at a time is allowed" bash -c "cd '$C/coordinator' && KIT_GATE_PROCS=4 python3 team.py cycle"
+tq coordinator setting coordinator --key checks.parallel --value 1; lacks "... and a number that was chosen is left alone" "one heavy run at a time is allowed" t coordinator cycle
+echo '{"checks": {"parallel": 1, "short_seconds": 1}}' > "$W48/c.json"; run48 c.json -- sleep 30 >/dev/null & A48=$!; sleep 1; run48 c.json -- sleep 5 >/dev/null & B48=$!; sleep 1; for F in "$TMP"/gate/who-*; do echo "builder-1|run|$(($(date +%s) - 600))" > "$F"; done
+has "runs wait and the computer has room: the coordinator hears it, with the command" "^QUEUE: 1 heavy run(s) wait, the longest for 10 min, and the computer has room (load 0.5 of 18 processors): team.py setting coordinator --key checks.parallel --value 2" t coordinator cycle
+lacks "... at a high load nobody is told to add runs" "the computer has room" bash -c "cd '$C/coordinator' && KIT_CHECKS_LOAD=17 python3 team.py cycle"; stop48 "$B48" "$A48"; unset KIT_MEMORY_GB
+whole; fi
+
+if part 49; then
+echo; echo "--- 3.2: a small change of a list, findings on the card they belong to, shared counters, the order for the documents, the speed"
+team g49 base
+tq product-manager criterion product-manager 02 --id A1 --text "the page lists every order" --check "open the page" --expect "ten orders stand there"; sq product-manager
+whole49() { tq coordinator list-check coordinator 02 --result pass --evidence "read it against the plan"; sq coordinator; tq product-manager list-final product-manager 02 --traits "none: it only shows"; sq product-manager; pull reviewer-1; tq reviewer-1 list-read reviewer-1 02; sq reviewer-1; }
+whole49; pull product-manager; tq product-manager criterion product-manager 02 --id A1 --text "the page lists every open order" --check "open the page" --expect "ten orders stand there"; sq product-manager; pull reviewer-1
+has "G: after a small change one step is left, and it is the reviewer's" "^reviewer-1: .*list-read reviewer-1 02 --change" bash -c "cd '$C/reviewer-1' && python3 -c \"
+import team; from team_core import load; from team_evid import list_steps
+print('\n'.join(r + ': ' + t for r, t in list_steps(load('tasks/02.json'))))\""
+refused "G: ... nobody else takes it" t builder-1 list-read builder-1 02 --change --evidence "it can be checked"
+refused "G: ... and it says what was checked" t reviewer-1 list-read reviewer-1 02 --change
+t reviewer-1 list-read reviewer-1 02 --change --evidence "the word open can be checked on the page" > "$TMP/read49"; has "G: ... the reviewer sees the difference" "^  was: the page lists every order " cat "$TMP/read49"
+has "G: ... the list lacks nothing now" "^\[\]" bash -c "cd '$C/reviewer-1' && python3 -c \"
+import team; from team_core import load; from team_evid import list_steps
+print(list_steps(load('tasks/02.json')))\""
+ok "G: ... and the record is saved" s reviewer-1; pull product-manager
+for I in 2 3; do tq product-manager criterion product-manager 02 --id A$I --text "point number $I holds" --check "run it" --expect "it prints $I"; done; sq product-manager; pull reviewer-1
+has "G: three points that differ from the text that went the whole way are no small change" "REFUSED The short way is not open.*more than 2 points" t reviewer-1 list-read reviewer-1 02 --change --evidence "all of it can be checked"
+team f49 reported; NP=(finish reviewer-1 --task 01 --result "NOT PASS" --subject "one defect in task 01" --well ran --ref commit=c0ffee1 --body V --defect "acceptance: the sum is off by one")
+tq reviewer-1 verify reviewer-1 01 --id A1 --passes no --evidence "the output is another" --commit c0ffee1
+t reviewer-1 "${NP[@]}" --follow-up "02: the page has no title" --follow-up "the help text is old" --follow-up "the log is long" > "$TMP/o49"
+has "16: a finding that names a card is a point on that card" "^Point F1 written on the list of task 02: the page has no title" cat "$TMP/o49"; has "16: ... it stands on the list" "the page has no title" cat "$C/reviewer-1/acceptance/02.json"
+has "16: several small ones are one card" "(1) the help text is old; (2) the log is long" cat "$C/reviewer-1/tasks/01-f1.json"; ok "16: ... and no second one" [ ! -e "$C/reviewer-1/tasks/01-f2.json" ]
+has "16: ... the save of the reviewer takes the point" "^State saved" s reviewer-1
+team p49 passed; do_land 01; pull coordinator; tq coordinator route coordinator 01; sq coordinator; pull release-docs
+has "28: the order for the documents names the merge" "Merged as: a000001 into dev" bash -c "cd '$C/release-docs' && cat messages/*.json | grep documents -A3 -B12"
+has "28: ... and the verdict with its commit" "Verdict: PASS by reviewer-1 on c0ffee1" bash -c "cd '$C/release-docs' && cat messages/*.json"
+has "30: one command shows the speed" "^SPEED: 0 tasks done today .* Middle minutes of each step: .*Most open tasks stand at '7 Refresh dashboard' now (1)" t coordinator pace
+has "30: ... the time of each step" "^STEP 5 Independently verify: " t coordinator pace; t coordinator board >/dev/null; has "30: ... and one line on the page" "SPEED: 0 tasks done today" cat "$C/coordinator/DASHBOARD.html"; do_docs 01; pull reviewer-1; tq reviewer-1 docs-check reviewer-1 01 --evidence "every sentence is backed"; sq reviewer-1; pull coordinator; tq coordinator route coordinator 01; sq coordinator
+has "30: a task that is done counts today" "^SPEED: 1 tasks done today" t coordinator pace
+code30; team c49 g30r; work30 01 f01 "text of 01"; g30 checkout -q dev; printf 'title\nlast number: 7\nkeep\n' > "$K30/ids.txt"; g30 add ids.txt; g30 commit -qm ids; g30 push -q origin dev
+g30 checkout -q -b cnt; printf 'title\nlast number: 8\nkeep\n' > "$K30/ids.txt"; g30 commit -qam "next number"; C49="$(g30 rev-parse HEAD)"; printf 'title\nlast number: 9\nother\n' > "$K30/ids.txt"; g30 commit -qam "more than the rule"; D49="$(g30 rev-parse HEAD)"; mkdir -p "$K30/.claude"
+add49() { ( cd "$K30" && PYTHONPATH="$C/coordinator" python3 -B -c "
+import sys; from team_land import added_only
+from team_core import Refused
+try: print(added_only({'task': '01', 'adds': ['ids.txt'], 'holds': []}, sys.argv[1]))
+except Refused as why: print('REFUSED', why)" "$1" ); }
+has "18: a shared counter without a rule: a changed line is refused" "^REFUSED Task 01 only adds lines to ids.txt" add49 "$C49"
+tq coordinator setting coordinator --key counters.ids.txt --value "^last number: "; has "18: with the rule the line may change" "^checked at" add49 "$C49"; has "18: ... and no other one" "^REFUSED" add49 "$D49"
+has "18: two tasks that both change the counter do not wait for each other" "^False True" bash -c "cd '$C/coordinator' && python3 -c \"
+from team_check import clash
+print(bool(clash({'holds': ['ids.txt']}, {'holds': ['ids.txt']})), bool(clash({'holds': ['a.py']}, {'holds': ['a.py']})))\""
+whole; fi
+
+if part 50; then
+echo; echo "--- 3.2: the brief of a chat with many rules, refusals that name the way out, the search program of the computer"
+team b50 base; tq coordinator start coordinator 01; tq coordinator card coordinator 01 --status "In progress" --step "2 Confirm pickup" --held-by builder-1; tq coordinator send coordinator --to builder-1 --type question --task 01 --subject "which of the two texts" --need "one word"; sq coordinator
+( cd "$C/coordinator" && python3 -c "
+import json
+open('lessons.jsonl', 'a').write(''.join(json.dumps({'text': f'Rule number {i}: ' + 'look at the file before you change it, and say what you saw there. ' * 9, 'class': 'any', 'as': 'text', 'by': 'coordinator', 'time': '2026-01-01 00:00 UTC'}) + '\n' for i in range(40)))
+c = json.load(open('config.json')); c['project_rules'] = c.get('project_rules', []); json.dump(c, open('config.json', 'w'), indent=2)" ); cp "$C/coordinator/lessons.jsonl" "$C/builder-1/lessons.jsonl"; pull builder-1; t builder-1 brief builder-1 > "$TMP/o50"
+ok "20: the brief is under 8 KB" [ "$(wc -c < "$TMP/o50")" -lt 8192 ]
+has "20: ... the task and the messages stand before the rules" "^ok" python3 -c "
+t = open('$TMP/o50').read(); a, b, c = t.find('Holds task'), t.find('Open messages'), t.find('Rule number')
+print('ok' if 0 <= a < b and (c < 0 or b < c) else (a, b, c))"
+ok "20: show is under 8 KB too" [ "$(t builder-1 show builder-1 | wc -c)" -lt 8192 ]
+code30; team r50 g30r; mkdir -p "$TMP/other/.claude"; git init -q "$TMP/other"
+has "25: a commit that is not in this folder: the refusal names the folder and --root" "no commit deadbeef.*--root <folder>" bash -c "cd '$C/coordinator' && python3 -c \"
+from team_land import shared_lack
+print(shared_lack('deadbeef1234', '$TMP/other'))\""
+work30 01 f01 "text of 01"; V50="$(g30 rev-parse t01)"; tq builder-1 checked builder-1 01 --commit "$V50" --result pass --command quick --minutes 1 --root "$K30" --run "commit=$V50|load=0.1|processors=4"; sq builder-1; pull reviewer-1
+has "25: the reviewer records its own run beside the builder's" "^Check run of task 01 recorded: pass" t reviewer-1 checked reviewer-1 01 --commit "$V50" --result pass --command quick --minutes 1 --root "$K30" --run "commit=$V50|load=0.1|processors=4"
+tq coordinator setting coordinator --key checks.prepare --value "make packages"; sq coordinator; pull reviewer-1
+has "29: a new working copy names the one line that makes it ready" "^READY it once, in its folder, .*: make packages" t reviewer-1 copy reviewer-1 01 --commit "$V50" --root "$K30"
+has "24: the search program of the computer is told from a program that somebody left" "^True False" bash -c "cp \"\$(command -v sleep)\" '$TMP/mdworker'; '$TMP/mdworker' 20 & P=\$!; sleep 20 & Q=\$!; sleep 0.3; cd '$C/coordinator' && python3 -c \"
+from team_programs import indexes; import sys
+print(indexes(\$P), indexes(\$Q))\"; kill \$P \$Q"
+whole; fi
+
+[ -z "${ATTACK_PART:-}" ] || { [ -z "$WHOLE" ] || echo "$N $FAIL $BUSY counted"; exit 0; }
 echo; busy_said
 echo "$N cases, $FAIL failed."
 exit $((FAIL > 0))
@@ -8405,21 +8723,21 @@ TREES = {p.stem: ast.parse(p.read_text()) for p in FILES}
 WRITER = {"tasks": "team_cards", "acceptance": "team_cards", "status": "team_inbox", "acks": "team_inbox", "reflections": "team_inbox",
           "config.json": "team_settings", "docs": "team_docs", "docchecks": "team_docs", "plan": "team_arch", "arch": "team_arch",
           "messages": "team_core", "journal": "team_core", "owner": "team_owner", "landed": "team_gate", "approvals": "team_gate", "qa": "team_gate",
-          "models": "team_roles", "checked": "team_checks", "proofs": "team_prove", "designs": "team_design", ".proof-red": "team_prove", "listchecks": "team_cards", ".programs": "team_programs", ".published": "team_local", ".not-published": "team_local", ".brief-mark": "team_local", ".brief-shown": "team_local", ".copies": "team_copies", "board.json": "team_board", "unblocked": "team_route", "connections": "team_intake", "notes": "team_inbox",
+          "models": "team_roles", "checked": "team_checks", "proofs": "team_prove", "designs": "team_design", ".proof-red": "team_prove", "listchecks": "team_lists", ".programs": "team_programs", ".published": "team_local", ".not-published": "team_local", ".brief-mark": "team_local", ".brief-shown": "team_local", ".copies": "team_copies", "board.json": "team_board", "unblocked": "team_route", "connections": "team_intake", "notes": "team_inbox",
           "lessons.jsonl": "team_inbox", "lessons-refused.jsonl": "team_inbox", "decisions.jsonl": "team_inbox", "requirements.jsonl": "team_bulk",
-          "turns": "team_awake", "wakes": "team_awake", ".turn-open": "team_awake", ".usage": "team_rest", ".rest-named": "team_rest", "DASHBOARD.html": "team_dash", "BOARD.md": "team_board", "project.md": "team_intake", ".cycle-marks": "team_local", ".still-named": "team_local"}
+          "ciruns": "team_ci", "turns": "team_awake", "wakes": "team_awake", ".turn-open": "team_awake", ".usage": "team_rest", ".rest-named": "team_rest", "DASHBOARD.html": "team_dash", "BOARD.md": "team_board", "project.md": "team_intake", ".cycle-marks": "team_local", ".still-named": "team_local"}
 GENERIC = ("team_core", "team_undo", "team_kept", "team_merge")   # put, dump and append themselves, and the merge driver, which writes the file git hands it
 # The ten core parts and the modules of each. A module belongs to one part; team.py is the command layer above them all.
-PARTS = {"P1 records": "team_short team_kept team_core team_undo team_merge team_inbox team_rules", "P2 roles and identity": "team_roles",
-         "P3 lifecycle and evidence": "team_life team_hist team_evid team_stand team_ahead team_reach team_permit team_place team_journey team_design team_depth team_proof team_cards team_flow team_land team_gate team_effect team_tests team_joined team_earlier team_main team_batch team_owed team_content team_train team_docs",
+PARTS = {"P1 records": "team_short team_kept team_core team_undo team_merge team_inbox team_rules team_fresh", "P2 roles and identity": "team_roles",
+         "P3 lifecycle and evidence": "team_life team_hist team_evid team_stand team_ahead team_reach team_retract team_papers team_permit team_place team_journey team_design team_depth team_proof team_cards team_flow team_land team_gate team_effect team_tests team_joined team_earlier team_main team_batch team_owed team_content team_train team_docs",
          "P4 scheduler and routing": "team_awake team_sched team_route team_even team_queue team_load",
-         "P5 plan and settings": "team_settings team_probes team_rest team_check team_arch team_owner team_project team_start team_plan team_bulk team_gap team_intake import_read import_plan",
-         "P6 checks": "team_checks team_ran team_room team_prove", "P7 views": "team_agent team_speed team_doctor team_chart team_facts team_top team_page team_dash team_board team_view team_brief team_loop team_due team_still",
+         "P5 plan and settings": "team_lists team_settings team_probes team_rest team_check team_arch team_owner team_project team_start team_plan team_bulk team_gap team_intake import_read import_plan",
+         "P6 checks": "team_ci team_host team_slots team_checks team_ran team_room team_prove", "P7 views": "team_pace team_agent team_speed team_doctor team_chart team_facts team_top team_page team_dash team_board team_view team_brief team_loop team_due team_still",
          "P10 runner and local marks": "team_local team_programs team_copies team_only team_shell", "command layer": "team team_send"}
 # A task or its code moves in these places alone, and each asks the gate (team_owner.hold) by the function named beside it; "" where what is written says that the work moved already.
 MOVERS = {("write_card", "team_cards"): "gate", ("cmd_landed", "team_gate"): "landed_ready held_back", ("landed_ready", "team_gate"): "held_back", ("move", "team_train"): "landed_ready", ("put_together", "team_train"): "not_ready",
           ("not_ready", "team_joined"): "hold_text", ("next_hop", "team_route"): "stopped", ("stopped", "team_route"): "hold", ("reasons", "team_start"): "hold", ("gate", "team_plan"): "hold_text start_lacks", ("under_way", "team_load"): "hold", ("due_lines", "team_due"): "hold"}
-MOVING = {"write_landed": {("cmd_landed", "team_gate"), ("move", "team_train")}, "forward": {("move", "team_train")}, "record=": {("write", "team_route"), ("write_card", "team_cards"), ("moved_head", "team_route")}}   # who may write a merge, move the branch, and say that a move is a record of work done
+MOVING = {"write_landed": {("cmd_landed", "team_gate"), ("move", "team_train")}, "forward": {("move", "team_train")}, "record=": {("write", "team_route"), ("write_card", "team_cards"), ("moved_head", "team_route"), ("assign_back", "team_even")}}   # who may write a merge, move the branch, and say that a move is a record of work done
 broken, rules = [], 0
 
 
@@ -8531,7 +8849,7 @@ def events():
 
 # An except that neither raises nor calls anything says nothing. These are kept on purpose, each named in ARCHITECTURE.md section 5:
 # the function's answer for "cannot be read" is its meaning, and the caller says it.
-KEPT = {("team_core", "read_time"), ("team_arch", "violations"), ("team_rules", "check_one"), ("team_settings", "pattern"),
+KEPT = {("team_core", "read_time"), ("team_host", "log"), ("team_arch", "violations"), ("team_rules", "check_one"), ("team_settings", "pattern"),
         ("team_settings", "cmd_setting"), ("team_roles", "git"), ("team_land", "whole"),
         ("team_only", "programs_in"), ("team_only", "not_asked"), ("team_only", "take_away"), ("team_programs", "born"), ("team_programs", "in_group"), ("team_programs", "carries"), ("team_undo", "cut_off")}   # a process that ended or is another user's; a removal that failed is what it returns
 QUIET_TYPES = ("ProcessLookupError", "PermissionError", "BrokenPipeError")   # the program has ended, or belongs to another user; the reader closed
@@ -8578,7 +8896,7 @@ owned = [m for names in PARTS.values() for m in names.split()]
 rule("every module belongs to exactly one part of the architecture", sorted(set(TREES) ^ set(owned)) + sorted({m for m in owned if owned.count(m) > 1}))
 rule("no module imports another in a circle, imports inside functions included", cycles(graph))
 rule("the table of moves imports nothing above it: not the scheduler, not a view, not a command module",
-     sorted(graph["team_life"] - {"team_core", "team_settings", "team_roles", "team_arch", "team_check", "team_depth", "team_evid", "team_stand", "team_inbox", "team_load"}))
+     sorted(graph["team_life"] - {"team_core", "team_settings", "team_roles", "team_arch", "team_check", "team_depth", "team_evid", "team_papers", "team_stand", "team_inbox", "team_load"}))
 seen = writers()
 rule("each kind of record is written by one module",
      [f"{kind}: {sorted(mods)}" for kind, mods in sorted(seen.items()) if kind != "?" and (len(mods) > 1 or kind in WRITER and mods != {WRITER[kind]})]
@@ -8858,10 +9176,12 @@ if __name__ == "__main__":
 ```bash
 #!/usr/bin/env bash
 # Run the project's independent checks at the same time, each with a time limit.
-# Usage: checks.sh quick|full [config.json] [--for merge]
+# Usage: checks.sh quick|full [config.json] [--for merge] [--here]   --here: on this computer, also when the setting checks.where sends it to a CI machine
 #        checks.sh run [--light] [--limit <seconds>] [config.json] -- <command>  any heavy command: it takes a place in the same
 #                                                            queue. --light: a short command, in the places of the quick checks.
 #                                                            --limit: its time limit, when it needs longer than the checks may
+#                                                            --kind database|long: which kind it is, for checks.where_database and
+#                                                            checks.where_long: there the workflow of that kind runs in its place
 #        checks.sh join [config.json]                        the short commands of checks.join (generated files, types), for work that
 #                                                            was joined; full --for merge runs them first and stops when one fails
 #        checks.sh queue                                     who has a place on this computer, who waits, and since when
@@ -8876,14 +9196,15 @@ if __name__ == "__main__":
 # limit with everything it had started: no result either. Else run ends with the exit code of its command.
 # Every run takes a place on the computer (gate.sh), so that several chats on it do not make each other's checks time out: a
 # full one of checks.parallel places (default 1), a quick one of checks.light (default: processors / 6, at least 1). The runs
-# wait in the order they came; the merger's run (--for merge) goes to the head. KIT_WORKERS tells each command how many
+# wait in the order they came, each class in a line of its own; a run --kind database takes one of checks.database_parallel places
+# (default 1), and a command that ended within checks.short_seconds (default 120) the last time does not wait behind long ones; the merger's run (--for merge) goes to the head. KIT_WORKERS tells each command how many
 # workers it may start (checks.workers; default: two thirds of the processors, divided by the places). The RUN line holds the
 # facts of the run for the record: team.py checked ... --run <facts> (load, processors, wait, host, disk, commit, slow commands, re-runs).
 set -u   # an unset variable stops the script; it never becomes an empty name
 case "$0" in */*) HERE="${0%/*}" ;; *) HERE=. ;; esac; HERE="$(cd "$HERE" && pwd -P)"   # the state folder: this script lies in it
 . "$HERE/gate.sh" || { echo "checks.sh needs gate.sh beside it" >&2; exit 2; }   # the queue of this computer
-MODE="${1:-}"; CONFIG="$HERE/config.json"; OWN=1; FOR=""; CLASS=heavy; MAX=""; HEAVY=()
-usage() { echo "Usage: checks.sh quick|full|join [config.json] [--for merge]   or   checks.sh run [--light] [--limit <seconds>] [config.json] -- <command>   or   checks.sh queue" >&2; exit 2; }
+MODE="${1:-}"; CONFIG="$HERE/config.json"; OWN=1; FOR=""; CLASS=heavy; MAX=""; KIND=""; HEREONLY=""; HEAVY=()
+usage() { echo "Usage: checks.sh quick|full|join [config.json] [--for merge] [--here]   or   checks.sh run [--light] [--kind database|long] [--here] [--limit <seconds>] [config.json] -- <command>   or   checks.sh queue" >&2; exit 2; }
 if [ "$MODE" = queue ] && [ $# -le 2 ]; then   # a view: --lines gives it as the tool reads it
   [ "${2:-}" != --lines ] || { gate_state; exit 0; }
   [ $# -eq 1 ] || usage
@@ -8894,6 +9215,8 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --light) [ "$MODE" = run ] || usage; CLASS=light; shift ;;
     --limit) [ "$MODE" = run ] && [ $# -ge 2 ] || usage; MAX="$2"; shift 2; case "$MAX" in ''|*[!0-9]*|0*) usage ;; esac ;;
+    --here) HEREONLY=1; shift ;;
+    --kind) [ "$MODE" = run ] && [ $# -ge 2 ] || usage; case "$2" in database|long) KIND="$2" ;; *) usage ;; esac; shift 2 ;;
     --for) [ $# -ge 2 ] || usage; FOR="$2"; shift 2 ;;
     --) shift; while [ $# -gt 0 ]; do HEAVY[${#HEAVY[@]}]="$1"; shift; done ;;
     *) CONFIG="$1"; OWN=""; shift ;;
@@ -8956,6 +9279,10 @@ try:
         group.update({"the changed tests": line} if line else {})
         if others and not line:
             print("NO TEST in the files of the tests that this join touches (" + ", ".join(others[:8]) + "): the full check runs the tests that use them", file=sys.stderr)
+    if sys.argv[2] in ("quick", "join"):   # the short tests that look at the whole repository, and those that the changed files are tied to
+        from team_tests import tied
+        group.update({"guard " + n: c for n, c in (checks.get("guards") or {}).items()})
+        group.update({"tied to " + n: c for n, c in tied(whole, ".").items()} if sys.argv[2] == "quick" else {})
     limit, places = checks.get("time_limit_seconds", CHECK_SECONDS), checks.get("parallel", 0)
     light, floor = checks.get("light", 0), whole.get("disk_floor_gb", 10)
     assert type(places) is int and places >= 0, "parallel must be a whole number above 0"
@@ -8971,12 +9298,15 @@ try:
         "every check needs a command"
 except Exception as why:
     sys.exit("cannot read %s: %s" % (sys.argv[1], why))
-out = [str(limit), str(places), str(light), str(workers), str(floor), str(slow), probe, "|".join(" ".join(n.split()) for n in flaky), clean] + [part for name, command in group.items() for part in (" ".join(name.split()), command)]
+short = [checks.get("database_parallel", 0), checks.get("short_parallel", 0), checks.get("short_seconds", 120)]
+assert all(type(v) is int and v >= 0 for v in short), "database_parallel, short_parallel and short_seconds are whole numbers"
+out = [str(v) for v in short] + [str(limit), str(places), str(light), str(workers), str(floor), str(slow), probe, "|".join(" ".join(n.split()) for n in flaky), clean] + [part for name, command in group.items() for part in (" ".join(name.split()), command)]
 sys.stdout.buffer.write("".join(p + "\0" for p in out).encode())
 ' "$CONFIG" "$MODE" "$HERE" > "$TMP/list" || exit 2
 
 N=0; NAMES=(); COMMANDS=()
 {
+  IFS= read -r -d '' GATE_DATA; IFS= read -r -d '' GATE_SHORT; IFS= read -r -d '' GATE_SHORT_MOST
   IFS= read -r -d '' LIMIT; IFS= read -r -d '' PLACES; IFS= read -r -d '' GATE_LIGHT; IFS= read -r -d '' WORKERS; IFS= read -r -d '' GATE_FLOOR_GB
   IFS= read -r -d '' SLOW; IFS= read -r -d '' PROBE; IFS= read -r -d '' FLAKY; IFS= read -r -d '' CLEAN
   while IFS= read -r -d '' name && IFS= read -r -d '' command; do
@@ -8994,7 +9324,43 @@ GATE_PLACES="$PLACES"; GATE_WORKERS="$WORKERS"; GATE_FIRST="$FOR"; GATE_WHAT="$M
 case "$MODE" in quick|join) CLASS=light ;; esac
 ROLE="$(gate_role)"   # the tool knows whose the full check is; inside a run that somebody started for a named reason nobody asks
 if [ "$MODE" = full ] && [ -n "$ROLE" ] && [ -z "${KIT_GATE_HELD:-}" ] && [ -r "$GATE_HOME/team.py" ]; then python3 "$GATE_HOME/team.py" checked "$ROLE" --may full >&2 || exit 2; fi
-gate_enter "$CLASS" || exit $?
+# there <kind> <why>: this check on the CI machine, when the setting sends it there (team_ci.py). It takes no place of this computer. It returns only when the run goes on here.
+there() {
+  local WAY RC HEAD; WAY="$(python3 "$HERE/team_ci.py" where "$1" 2>/dev/null)" || WAY=local
+  [ "${WAY:-local}" != local ] || return 0
+  HEAD="$(copy_git rev-parse -q --verify HEAD)"; [ -n "$HEAD" ] || { echo "NOT STARTED: this folder is no working copy of git, and the CI machine gets a commit" >&2; exit 2; }
+  [ -z "$(changed)" ] || { echo "NOT STARTED: the CI machine gets the commit ${HEAD:0:12}, and files here are in no commit: $(changed | head -3 | tr '\n' ' '). Commit what belongs to it, or run it here: --here" >&2; exit 2; }
+  python3 "$HERE/team_ci.py" run "$1" "$HEAD" "$ROLE" "$FOR"; RC=$?
+  [ "$RC" -eq 9 ] || exit "$RC"
+  [ "$WAY" = ci-then-local ] || { echo "NOT A RESULT: checks.where = $WAY, so nothing runs on this computer in its place (ci-then-local does that, and --here for one run)."; exit 5; }
+  echo "ON THIS COMPUTER: the CI machine did not take the run, so it runs here."
+}
+[ "$HEREONLY" = 1 ] || [ -n "${KIT_GATE_HELD:-}" ] || [ -z "$OWN" ] || case "$MODE:$KIND" in
+  full:) if [ "$FOR" = merge ]; then "$BASH" "$HERE/checks.sh" join; RC=$?; case "$RC" in 0|4) ;; *) echo "JOIN FAILED: the full check was not started."; exit "$RC" ;; esac; fi; there full ;;
+  run:?*) there "$KIND" ;;
+esac
+[ "$KIND" != database ] || CLASS=data
+[ "$MODE" != run ] || { WAS="$CLASS"; CLASS="$(gate_kind "$(gate_took "${HEAVY[*]}")" "$CLASS")"
+  case "$WAS:$CLASS" in light:heavy) echo "HEAVY: this command took $(gate_took "${HEAVY[*]}") s here the last time, so it takes the place of a heavy run (checks.short_seconds)" ;; heavy:short) echo "SHORT: this command took $(gate_took "${HEAVY[*]}") s here the last time, so it does not wait behind the long ones" ;; esac; }
+gate_again() {   # <seconds waited>: read the places anew: this file when it changed, every 20 s also what the others shared
+  local P L D S W; [ $(($1 % 20)) -eq 0 ] || [ "$CONFIG" -nt "$TMP/list" ] || return 0
+  touch "$TMP/list"; read -r P L D S W <<< "$(python3 -B "$HERE/team_slots.py" numbers "$CONFIG" ${OWN:+own} 2>/dev/null)"
+  case "${W:-x}$P$L$D$S" in *[!0-9]*) return 0 ;; esac
+  GATE_PLACES="$P"; GATE_LIGHT="$L"; GATE_DATA="$D"; GATE_SHORT="$S"; GATE_WORKERS="$W"
+}
+ASKED="$(date +%s)"; gate_enter "$CLASS" || exit $?
+if [ -n "$ROLE" ] && [ "$GATE_WAITED" -ge "${KIT_ORDER_AFTER:-20}" ] && [ -r "$GATE_HOME/team_fresh.py" ]; then   # it waited: an order may have come that makes this run idle work
+  ORDERS="$(python3 "$GATE_HOME/team.py" fetch "$ROLE" --orders "$ASKED" 2>/dev/null)"
+  if [ $? -eq 3 ]; then printf '%s\n' "$ORDERS"; echo "NOT STARTED: this came in for $ROLE while the run waited for its place. Read it (team.py inbox $ROLE), acknowledge it, then start the run that is still wanted."; exit 5; fi
+fi
+TESTED=""; CHANGED=""; [ "$MODE" != run ] || [ -z "$TOP" ] || { TESTED="$(copy_git rev-parse -q --verify HEAD)"; CHANGED="$(changed)"; }
+facts_of() {   # <exit code> [time]: the RUN line of a command of run, with the same facts as a check, for its record
+  local NOW COUNT="" LOAD WORD; [ -n "$TESTED" ] || return 0; [ -z "${KIT_GATE_HELD:-}" ] || [ "$GATE_PLACE" != "" ] || return 0
+  NOW="$(changed)"; [ "$(copy_git rev-parse -q --verify HEAD)" = "$TESTED" ] || NOW="the commit itself"; [ -n "$CHANGED" ] || CHANGED="$NOW"
+  [ -z "$CHANGED" ] || COUNT="$(printf '%s\n' "$CHANGED" | wc -l | tr -d ' ')"
+  LOAD="$(load_now)"; WORD="$(printf '%s' "${HEAVY[*]}" | tr -c 'A-Za-z0-9 ./_:=-' '_' | cut -c1-80)"
+  echo "RUN load ${LOAD:-not read} on $GATE_PROCS processors of $GATE_HOST, waited ${GATE_WAITED}s. The facts of this run for a record: team.py checked <role> <task> --commit $TESTED --result $([ "$1" = 0 ] && echo pass || echo "fail|void") --command \"...\" --minutes $(((SECONDS - BEGAN + 59) / 60)) --run \"load=${LOAD:-0}|$(gate_facts)|commit=$TESTED${COUNT:+|changed=$COUNT}$([ "$1" = 0 ] || echo "|${2:-failed}=$WORD")\""
+}
 if [ "$MODE" != run ]; then   # read when the place is there: this is what the commands see
   TESTED="$(copy_git rev-parse -q --verify HEAD)"; CHANGED="$(changed)"
   echo "COMMIT ${TESTED:-not read: this folder is no working copy of git}${TESTED:+ in $PWD}${CHANGED:+, with files that are in no commit}"
@@ -9028,13 +9394,15 @@ if [ "$MODE" = run ]; then   # any heavy command, in its place; its own exit cod
   exec 3<&-; echo "$PID" > "$TMP/run.pid"; wait "$PID" 2>/dev/null; RC=$?
   if at_limit "$RC" $((SECONDS - BEGAN)) "$LIMIT"; then
     kill -KILL -- "-$PID" 2>/dev/null; : > "$TMP/run.pid"
+    gate_took "${HEAVY[*]}" "$LIMIT"
     echo "TIME LIMIT: it was ended after $LIMIT s, with everything it had started, and its place is free. NOT A RESULT of the work. When it needs longer, name its limit: checks.sh run --limit <seconds> -- ${HEAVY[*]}"
-    exit 124
+    facts_of 124 late; exit 124
   fi
   : > "$TMP/run.pid"
   if [ "$RC" -ne 0 ] && ! gate_room 2>/dev/null; then no_disk "the free space at its end was under the floor"; exit 5; fi
+  [ "$RC" -ne 0 ] || gate_took "${HEAVY[*]}" $((SECONDS - BEGAN))   # only a run that came to its end says how long it takes
   echo "RUN ended with exit code $RC after waiting ${GATE_WAITED}s for a place: ${HEAVY[*]}"
-  exit $RC
+  facts_of "$RC"; exit $RC
 fi
 
 one() {   # run check number $1; write its verdict and seconds
@@ -9077,7 +9445,7 @@ done
 LOAD="$(load_now)"
 HIGH=""; [ -n "$LOAD" ] && python3 -I -c 'import sys; sys.exit(0 if float(sys.argv[1]) > float(sys.argv[2]) else 1)' "$LOAD" "$GATE_PROCS" 2>/dev/null && HIGH=1
 FULL=""; gate_room 2>/dev/null || FULL="the free space at its end was under the floor"
-BAD=0; VOID=0; NODISK=""; i=0
+BAD=0; VOID=0; NODISK=""; RED=""; TIMEDOUT=""; i=0
 while [ "$i" -lt "$N" ]; do
   verdict="$(cat "$TMP/$i.verdict" 2>/dev/null || echo FAILED)"
   # a time-out on an overloaded computer says nothing about the task
@@ -9088,7 +9456,7 @@ while [ "$i" -lt "$N" ]; do
     [ -z "$WHY" ] || { verdict="NOT A RESULT"; echo "$verdict" > "$TMP/$i.verdict"; NODISK="$WHY"; }
   fi
   echo "$verdict ${NAMES[$i]} $(cat "$TMP/$i.took" 2>/dev/null || echo 0)s"
-  case "$verdict" in ok|"NOT A RESULT") ;; *) BAD=1 ;; esac
+  case "$verdict" in ok|"NOT A RESULT") ;; "TIMED OUT") BAD=1; TIMEDOUT="$TIMEDOUT${TIMEDOUT:+;}${NAMES[$i]}" ;; *) BAD=1; RED="$RED${RED:+;}${NAMES[$i]}" ;; esac
   i=$((i+1))
 done
 i=0
@@ -9142,7 +9510,7 @@ from team_place import facts
 print("|" + facts(*sys.argv[2:]))' "$HERE" "$TMP/every" "$CONFIG" 2>/dev/null)" || WHERE=""
 fi
 COUNT=""; [ -z "$CHANGED" ] || COUNT="$(printf '%s\n' "$CHANGED" | wc -l | tr -d ' ')"
-FACTS="load=${LOAD:-0}|$(gate_facts)${TESTED:+|commit=$TESTED}${COUNT:+|changed=$COUNT}|timed=$TIMED${NODISK:+|void=disk}${FOR:+|for=$FOR}${SLOWLIST:+|slow=$SLOWLIST}${RERUNS:+|reruns=$RERUNS}$WHERE"
+FACTS="load=${LOAD:-0}|$(gate_facts)${TESTED:+|commit=$TESTED}${COUNT:+|changed=$COUNT}|timed=$TIMED${NODISK:+|void=disk}${FOR:+|for=$FOR}${RED:+|failed=$RED}${TIMEDOUT:+|late=$TIMEDOUT}${SLOWLIST:+|slow=$SLOWLIST}${RERUNS:+|reruns=$RERUNS}$WHERE"
 echo "RUN load ${LOAD:-not read} on $GATE_PROCS processors of $GATE_HOST, waited ${GATE_WAITED}s. Give the facts of this run to its record: team.py checked <role> <task> --commit ${TESTED:-<id>} --result <pass|fail|void> --command \"...\" --minutes N --run \"$FACTS\""
 if [ -n "$COUNT" ]; then
   echo "NO RESULT FOR A COMMIT: what ran is not commit $TESTED, because it differs here in $COUNT: $(printf '%s\n' "$CHANGED" | head -3 | tr '\n' ' ')$([ "$COUNT" -le 3 ] || echo ...). team.py checked takes neither a pass nor a fail from this run. Commit what belongs to it, name in .gitignore what a run makes itself, or make a clean copy (team.py copy <role> <task> --commit <id>), and run it there."
@@ -9245,9 +9613,9 @@ close() { inbox_ack coordinator; as coordinator card coordinator "$1" --step "6 
           for F in docs/PRD.md docs/ARCHITECTURE.md; do as product-manager doc product-manager "$1" --file "$F" --state no-change --reason "nothing changed"; done; save product-manager
           no coordinator card coordinator "$1" --status Done --step "8 Select next work" --held-by coordinator --next none   # documents recorded, not yet checked by a role that did not write them
           RV=$(cd "$TMP/product-manager" && python3 -c 'import json,sys;print(json.load(open("tasks/"+sys.argv[1]+".json"))["reviewer"])' "$1")
-          no "$RV" docs-check "$RV" "$1" --evidence "every sentence that says it works is backed by the verdict"   # C15a: the documents were updated at a commit no merge record holds
+          as "$RV" docs-check "$RV" "$1" --evidence "every sentence that says it works is backed by the verdict"; save "$RV"   # the check comes before the merge of the documents
+          no coordinator card coordinator "$1" --status Done --step "8 Select next work" --held-by coordinator --next none
           as coordinator landed coordinator "$1" --branch dev --pr "${1#0}" --commit d0c5d0d --for documents; save coordinator
-          as "$RV" docs-check "$RV" "$1" --evidence "every sentence that says it works is backed by the verdict"; save "$RV"
           as coordinator card coordinator "$1" --status Done --step "8 Select next work" --held-by coordinator --next none; save coordinator; }
 
 if want main; then
@@ -9628,10 +9996,12 @@ echo "E2E PASSED: $PASSED."
 #   gate_facts                        the facts of the run for its record: processors=..|waited=..|host=..|disk=..
 #   gate_state                        who has a place or waits for one: <place|wait>|<class>|<role>|<what>|<seconds> on a line each
 #   gate_room [MB]                    0 when so much disk is free above the floor; else it prints DISK ... and returns 5.
-# Three classes, each with its own places and its own line of waiting runs:
+# Five classes, each with its own places and its own line of waiting runs:
 #   heavy   a full check, a heavy command, the install test. GATE_PLACES at once (default 1); GATE_WORKERS workers for one
 #           run (default two thirds of the processors, divided by the places)
 #   light   a quick check. GATE_LIGHT at once (default: processors / 6, at least 1); its workers share what heavy leaves over
+#   data    a run against a database (checks.sh run --kind database). GATE_DATA at once (default 1), beside the heavy ones
+#   short   a heavy command that ended within GATE_SHORT_MOST seconds the last time it ran here. GATE_SHORT at once (default: as light)
 #   save    one save of the state at a time; it needs no free disk, and after 60 seconds it goes on without a place
 # The caller sets, before it enters: the three numbers above (0: the default), GATE_FIRST (the word of a run that goes to the head
 # of the queue, else empty), GATE_WHAT (one word for what the run does: full, quick, run), GATE_DISK (a folder on the disk the run fills; default the folder it runs in) and GATE_FLOOR_GB (the
@@ -9709,7 +10079,7 @@ gate_note() {   # who runs, what, and since when: beside the place or the line o
 gate_state() {   # one line for each living run; the note of a run that has ended is taken away
   local f run kind class role what since now; now="$(date +%s)"
   for f in "$GATE_DIR"/who-*; do [ ! -e "$f" ] || gate_alive "${f##*/who-}" || rm -f "$f"; done
-  for f in "$GATE_DIR"/place-heavy-* "$GATE_DIR"/place-light-* "$GATE_DIR"/wait-heavy-* "$GATE_DIR"/wait-light-*; do
+  for f in "$GATE_DIR"/place-heavy-* "$GATE_DIR"/place-data-* "$GATE_DIR"/place-light-* "$GATE_DIR"/place-short-* "$GATE_DIR"/wait-heavy-* "$GATE_DIR"/wait-data-* "$GATE_DIR"/wait-light-* "$GATE_DIR"/wait-short-*; do
     if [ -L "$f" ]; then kind=place; run="$(readlink "$f")"; elif [ -e "$f" ]; then kind=wait; run="${f##*-}"; else continue; fi
     gate_alive "$run" || { rm -f "$f"; continue; }
     class="${f##*/"$kind"-}"; class="${class%%-*}"; role="no role"; what=run; since="$now"
@@ -9719,23 +10089,43 @@ gate_state() {   # one line for each living run; the note of a run that has ende
   done
 }
 gate_numbers() {   # <class>: sets places, and KIT_WORKERS: the processors are shared by every run on this computer
-  local heavy="${GATE_PLACES:-0}" light="${GATE_LIGHT:-0}" each="${GATE_WORKERS:-0}"
+  local heavy="${GATE_PLACES:-0}" light="${GATE_LIGHT:-0}" each="${GATE_WORKERS:-0}" data="${GATE_DATA:-0}" short="${GATE_SHORT:-0}"
   [ "$heavy" -gt 0 ] || heavy=1
   [ "$light" -gt 0 ] || { light=$((GATE_PROCS / 6)); [ "$light" -ge 1 ] || light=1; }
   [ "$each" -gt 0 ] || { each=$((GATE_PROCS * 2 / 3 / heavy)); [ "$each" -ge 1 ] || each=1; }
   case "$1" in
     heavy) places="$heavy"; KIT_WORKERS="$each" ;;
+    data) [ "$data" -gt 0 ] || data=1; places="$data"; KIT_WORKERS="$each" ;;
+    short) [ "$short" -gt 0 ] || short="$light"; places="$short"; KIT_WORKERS=1 ;;
     light) places="$light"; KIT_WORKERS=$(((GATE_PROCS - heavy * each) / light)); [ "$KIT_WORKERS" -ge 1 ] || KIT_WORKERS=1 ;;
     *) places=1; return ;;
   esac
   export KIT_WORKERS
 }
+gate_kind() {   # <seconds or empty> <class asked for>: the class by what the same command used the last time it ran here, whatever name it was given
+  local took="$1" most="${GATE_SHORT_MOST:-120}"
+  case "$took" in ''|*[!0-9]*) echo "$2"; return ;; esac
+  case "$2" in
+    heavy) if [ "$took" -le "$most" ]; then echo short; else echo heavy; fi ;;
+    light) if [ "$took" -gt "$most" ]; then echo heavy; else echo light; fi ;;
+    *) echo "$2" ;;
+  esac
+}
+gate_took() {   # <the command> [seconds]: what it took the last time on this computer; with seconds it is written down
+  local at; at="$GATE_DIR/took-$(printf '%s' "$1" | cksum | tr -c '0-9\n' '-')"
+  if [ $# -gt 1 ]; then printf '%s\n' "$2" 2>/dev/null > "$at" || true; else head -n 1 "$at" 2>/dev/null; fi
+}
+gate_name() {   # <class>: what the lines for a person call it, and the setting that holds its number
+  case "$1" in light) what="quick check(s) or light run(s)"; key=checks.light ;; data) what="database run(s)"; key=checks.database_parallel ;;
+    short) what="short run(s)"; key=checks.short_parallel ;; *) what="full check(s) or heavy run(s)"; key=checks.parallel ;; esac
+}
 gate_enter() {
-  local class="$1" need="${2:-0}" places=1 first=1 began=$SECONDS k what="full check(s) or heavy run(s)" key=checks.parallel held="${KIT_GATE_HELD:-}"
+  local class="$1" need="${2:-0}" places=1 first=1 began=$SECONDS k what key held="${KIT_GATE_HELD:-}"
   mkdir -p "$GATE_DIR" 2>/dev/null
   if [ "$class" != save ]; then
     if [ -n "$held" ] && gate_alive "${held#*:}"; then   # this run is part of the run that holds a place
-      if [ "$class" = heavy ] && [ "${held%%:*}" = light ]; then
+      case "$class:${held%%:*}" in heavy:light|data:light|heavy:short|data:short) k=1 ;; *) k="" ;; esac
+      if [ -n "$k" ]; then
         echo "REFUSED A heavy run inside a light one could wait for ever. Start the outer command as a heavy one: ../state/checks.sh run -- <command>" >&2; return 2; fi
       gate_room "$need" || return 5
       echo "waited 0s for a place (it runs inside the ${held%%:*} run that holds one)"; return 0
@@ -9743,7 +10133,7 @@ gate_enter() {
     gate_room "$need" || return 5
   fi
   gate_numbers "$class"
-  [ "$class" != light ] || { what="quick check(s) or light run(s)"; key=checks.light; }
+  gate_name "$class"
   [ "$class" = save ] || [ -z "${GATE_FIRST:-}" ] || first=0
   if ! { [ -d "$GATE_DIR" ] && [ -w "$GATE_DIR" ] && command -v ln >/dev/null 2>&1 && command -v readlink >/dev/null 2>&1; }; then   # no queue can be kept here: say so and run, never wait for ever
     [ "$class" = save ] || echo "NO PLACE: the folder $GATE_DIR cannot be used for the queue, so this run did not wait for the others on this computer" >&2
@@ -9754,6 +10144,7 @@ gate_enter() {
     [ "$class" = save ] || gate_note
   fi
   while [ -z "$GATE_PLACE" ]; do
+    if [ "$class" != save ] && [ "$SECONDS" -gt "$began" ] && command -v gate_again >/dev/null 2>&1; then gate_again $((SECONDS - began)); gate_numbers "$class"; fi   # the numbers as they are now, not as they were when this run came
     if { [ -z "$GATE_TICKET" ] || [ "$(gate_first "$class")" = "$GATE_TICKET" ]; } && [ "$(gate_taken "$class")" -lt "$places" ]; then
       k=1   # a link is made by one run only, and its target names the run; two runs that both think they are first cannot both get the last place
       while [ "$k" -le "$places" ] && ! ln -s "$GATE_SELF" "$GATE_DIR/place-$class-$k" 2>/dev/null; do k=$((k+1)); done
@@ -9762,7 +10153,7 @@ gate_enter() {
     if [ "$class" = save ]; then [ $((SECONDS - began)) -lt "${LIMIT_QUEUE:-60}" ] || GATE_PLACE="none"
     elif [ $(( (SECONDS - began) % 60 )) -eq 0 ]; then
       echo "waiting: $places $what on this computer already ($key = $places), or a run that came before this one waits;$(gate_state | awk -F'|' -v c="$class" '$1 == "place" && $2 == c { printf " %s has it (%s, for %s s);", $3, $4, $5 }') waited $((SECONDS - began))s" >&2; fi
-    [ -n "$GATE_PLACE" ] || sleep 1
+    [ -n "$GATE_PLACE" ] || if [ "$class" = save ]; then sleep 0.2; else sleep 1; fi   # a save is short: a second between two looks would be a third of it
   done
   case "$GATE_TICKET" in "$GATE_DIR"/wait-*-"$GATE_SELF") rm -f "$GATE_TICKET" ;; esac; GATE_TICKET=""
   GATE_WAITED=$((SECONDS - began))
@@ -9771,7 +10162,18 @@ gate_enter() {
   export KIT_GATE_HELD="$class:$GATE_SELF"
   echo "waited ${GATE_WAITED}s for a place (at most $places $what at once on this computer${GATE_FIRST:+; this run is for the $GATE_FIRST and went to the head of the queue})"
 }
+gate_folder() {   # <a name in the folder's own git folder>: one save of a folder at a time, before the place on the computer. A lock whose program has ended is free
+  local at="$1" was; GATE_FOLDER=""
+  while ! ln -s "$GATE_SELF" "$at" 2>/dev/null; do
+    was="$(readlink "$at" 2>/dev/null)" || { [ ! -e "$at" ] && [ -w "${at%/*}" ] || return 0; sleep 0.2; continue; }   # no lock can be kept here: the save goes on, as it did before there was one
+    [ "$was" != "$GATE_SELF" ] || break
+    if gate_alive "$was"; then sleep 0.2; else rm -f "$at"; fi
+  done
+  GATE_FOLDER="$at"
+}
+gate_pass() { local at="${GATE_FOLDER:-}"; GATE_FOLDER=""; gate_leave; GATE_FOLDER="$at"; }   # the place on the computer goes to the next one, and the lock of this folder stays: what is left to do is in this folder alone
 gate_leave() {
+  [ -z "${GATE_FOLDER:-}" ] || [ "$(readlink "$GATE_FOLDER" 2>/dev/null)" != "$GATE_SELF" ] || rm -f "$GATE_FOLDER"; GATE_FOLDER=""
   case "$GATE_PLACE" in "${GATE_DIR:-/none}"/place-*) [ "$(readlink "$GATE_PLACE" 2>/dev/null)" = "$GATE_SELF" ] && rm -f "$GATE_PLACE" ;; esac   # only our own place: a link that names this run
   case "$GATE_TICKET" in "${GATE_DIR:-/none}"/wait-*-"$GATE_SELF") rm -f "$GATE_TICKET" ;; esac   # only our own line in the queue
   rm -f "${GATE_DIR:-/none}/who-$GATE_SELF"
@@ -10493,7 +10895,6 @@ for F in README.md docs/GUIDE.md CHANGELOG.md docs/TASKS.md; do ok "release-docs
 ackall release-docs; ok "release-docs saves" save release-docs
 for F in docs/PRD.md docs/ARCHITECTURE.md; do ok "product manager records $F" run product-manager doc product-manager 01 --file "$F" --state no-change --reason "nothing changed"; done
 ackall product-manager; ok "product manager saves" save product-manager
-has "C15a: the documents were updated at a commit no merge record holds: their check waits for the merge" "REFUSED The documents are checked as they are merged, and the documents of task 01 are not merged: commit def0001 is in no merge record" run reviewer-1 docs-check reviewer-1 01 --evidence "every sentence that says it works is in the verdict"
 has "C15a: ... the coordinator, which merges here, records the merge of the documents" "The documents of task 01 are recorded as merged into dev" run coordinator landed coordinator 01 --branch dev --commit def0002 --for documents; save coordinator >/dev/null
 refused "task 01 is not done before a role that did not write the documents checked them" run coordinator card coordinator 01 --status Done --held-by coordinator --next none
 refused "... a role that recorded a document cannot be that role" run release-docs docs-check release-docs 01 --evidence "every claim is in the verdict"
@@ -10518,8 +10919,8 @@ import json
 d = json.loads(open('decisions.jsonl').read().splitlines()[-1]); l = json.loads(open('lessons.jsonl').read().splitlines()[-1])
 print(d['decided_by'], d['role'], '|', l['role'], '|', json.load(open('status/builder-1.json'))['needs_coordinator'], '|', json.load(open('config.json'))['hold_limit'])\""
 for OLD in "role --name builder-2 --model sonnet" "decide --asked-by owner --question q --decision d --reason r" "clear builder-1"; do
-  has "C16: the form without the role is read for this version, with one note: ${OLD%% *}" "^NOTE: from 3.2 this command is team.py ${OLD%% *} <role> ...: the role that writes the record comes first (team.py ${OLD%% *} coordinator ...).$" c16 $OLD; done
-has "C16: ... and lesson" "^NOTE: from 3.2 this command is team.py lesson <role>" c16 lesson --text "name the file before changing it" --check "none: it is a matter of judgement" --scope all --cost "1 minute"
+  has "C16: the form without the role is read for this version, with one note: ${OLD%% *}" "^NOTE: from 3.3 this command is team.py ${OLD%% *} <role> ...: the role that writes the record comes first (team.py ${OLD%% *} coordinator ...).$" c16 $OLD; done
+has "C16: ... and lesson" "^NOTE: from 3.3 this command is team.py lesson <role>" c16 lesson --text "name the file before changing it" --check "none: it is a matter of judgement" --scope all --cost "1 minute"
 has "C16: ... what the old form wrote is the coordinator's record" "^coordinator$" bash -c "cd '$C16D' && python3 -c \"import json; print(json.loads(open('lessons.jsonl').read().splitlines()[-1])['role'])\""
 has "C16: another role in the first place is refused: these records are the coordinator's" "REFUSED A lesson (a rule, a refused proposal, a retired rule) is recorded by the coordinator alone: team.py lesson coordinator" c16 lesson builder-1 --text "name the file before changing it" --check "none: it is a matter of judgement"
 ok "search finds a record of another agent" bash -c "cd '$TMP/builder-2' && git pull -q --rebase origin team-state 2>/dev/null; python3 team.py search 'saw output' | grep -q '1 records found'"
@@ -12594,6 +12995,7 @@ on_server() {
 reading() { local OUT; if OUT="$(python3 team.py "$@" 2>&1)"; then [ -z "$OUT" ] || printf '%s\n' "$OUT"; else fault "$1" "$OUT"; fi; }
 fault() { printf 'FAULT %s failed in this save, and the save goes on without it: %s. Tell the coordinator: team.py doctor and this line show where.\n' "$1" "$(printf '%s\n' "$2" | tail -1)"; }
 share_page() {   # a generated page never delays a record: it is built once, after them, and when its push loses the next save brings it
+  if [ -n "$(gate_first save)" ]; then gate_pass; python3 team.py unsaved "$ROLE" --saved "$LINES" >/dev/null || true; return 0; fi   # another save waits for this place, and the last one of the row builds the page for all
   python3 team.py unsaved "$ROLE" --saved "$LINES" --board >/dev/null || return 0   # in one start: the log is cut, then the page is built
   git diff --quiet -- DASHBOARD.html 2>/dev/null && git ls-files --error-unmatch DASHBOARD.html >/dev/null 2>&1 && return 0
   [ -f DASHBOARD.html ] || return 0
@@ -12613,7 +13015,7 @@ main() {
   SAVED="$(git rev-parse --git-path team-saved)"   # the last commit this script made: without a server, the check compares with it
   trap gate_leave EXIT; trap 'exit 130' INT TERM HUP
   OWED="$(git rev-parse --git-path kit-wakes)"; HALF="$(git rev-parse --git-path kit-run-again)"
-  gate_enter save || true   # before the first look at the records: two saves of one folder go one after the other from here on
+  gate_folder "$(git rev-parse --git-path kit-saving)"   # before the first look at the records: two saves of one folder go one after the other from here on
   git config merge.ours.driver true     # the page is built again, so a conflict in it is never kept
   unlocked rm -q --cached --ignore-unmatch BOARD.md board.json 2>/dev/null || true   # a copy from before 3.1 still tracks them
   git config merge.teamdocs.driver "python3 team_merge.py %O %A %B %P"   # two roles write one record file at once: the entries of both are kept
@@ -12629,6 +13031,7 @@ main() {
   LINES="$(save_log)"; commit_all "$ROLE: $MSG"
   git rev-parse -q --verify HEAD > "$SAVED" 2>/dev/null || true
   git remote get-url origin >/dev/null 2>&1 || { python3 team.py unsaved "$ROLE" --saved "$LINES"; stay "the shared copy cannot be reached: this folder has no server (git remote origin)." "Without one, the save on this computer is the whole save."; }
+  gate_enter save || true   # what is looked at up to here is this folder alone; from here on the saves of this computer go one after the other
   DEADLINE=$((SECONDS + LIMIT_SAVE))
   while :; do
     rm -f .merge-clash
@@ -12693,7 +13096,8 @@ import traceback
 from team_core import HUB, KEPT, RESULTS, STATUSES, STEPS, TYPES, UNDO, LAST, Refused
 from team_undo import Printed
 from team_bulk import cmd_cards, cmd_requirement
-from team_cards import cmd_card, cmd_criterion, cmd_list, cmd_start, cmd_verify
+from team_cards import cmd_card, cmd_criterion, cmd_start, cmd_verify
+from team_lists import cmd_list
 from team_doctor import cmd_doctor
 from team_arch import cmd_arch, cmd_component, cmd_flow, cmd_vision
 from team_flow import dry_run
@@ -12703,6 +13107,7 @@ from team_proof import cmd_baseline
 from team_earlier import cmd_earlier
 from team_design import cmd_design, cmd_design_read
 import team_probes  # noqa: F401  (it registers its group of settings)
+import team_ci  # noqa: F401  (it knows the runs on the CI machine)
 import team_joined  # noqa: F401  (it knows what a decision keeps off the development branch)
 from team_prove import cmd_prove
 from team_roles import KIND_NAMES, arguments, cmd_model, cmd_preflight, cmd_role, cmd_role_kind, stored_role
@@ -12740,7 +13145,7 @@ def cmd_check(a):
 
 HUB_ONLY = {"cmd_lesson": "A lesson (a rule, a refused proposal, a retired rule)", "cmd_decide": "A decision", "cmd_clear": "That an agent was answered",
             "cmd_role": "A role of the team"}   # commands that write the coordinator's own files
-ON_COMPUTER = ("cmd_turn", "cmd_run_bg", "cmd_programs", "cmd_copy", "cmd_copies", "cmd_publish")   # what they do is no record, so there is nothing to try in a copy of the state
+ON_COMPUTER = ("cmd_turn", "cmd_fetch", "cmd_run_bg", "cmd_programs", "cmd_copy", "cmd_copies", "cmd_publish")   # what they do is no record, so there is nothing to try in a copy of the state
 READ_ONLY = ("cmd_show", "cmd_lacks", "cmd_brief", "cmd_inbox", "cmd_due", "cmd_still", "cmd_doctor", "cmd_agent_state", "cmd_role_kind", "cmd_preflight")
 
 
@@ -12779,7 +13184,7 @@ def parser():
     add("doctor", cmd_doctor, ("role", {"nargs": "?"}), "--code", role=False)
     add("preflight", cmd_preflight, ("--done", {"action": "store_true", "help": "every command was run once while a person sat there"}),
         ("--refused", {"action": "append", "default": [], "help": "a command the product did not allow"}))
-    add("role", cmd_role, ("role", {"nargs": "?", "metavar": "writer", "help": "the role that writes the record; from 3.2 it must be given"}), ("--name", {"required": True}), ("--model", {"required": True}), "--lane",
+    add("role", cmd_role, ("role", {"nargs": "?", "metavar": "writer", "help": "the role that writes the record; from 3.3 it must be given"}), ("--name", {"required": True}), ("--model", {"required": True}), "--lane",
         ("--effort", {"choices": ["low", "medium", "high", "xhigh"]}),
         ("--kind", {"choices": KIND_NAMES}), role=False)
     add("role-kind", cmd_role_kind, ("role", {"nargs": "?"}), "--name", role=False)
@@ -12839,6 +13244,8 @@ def parser():
         ("--ran", {"required": True}), "--not-run", "--defects")
     add("setting", cmd_setting, ("role", {"nargs": "?"}), "--key", "--value", ("--get", {"help": "print one setting; any role"}), role=False)
     add("metrics", cmd_metrics, role=False)
+    from team_pace import cmd_pace
+    add("pace", cmd_pace, role=False)
     add("takeover", cmd_takeover)
     add("note", cmd_note, ("--task", {"required": True}), ("--text", {"required": True}),
         ("--ref", {"action": "append", "default": []}))
@@ -12854,13 +13261,13 @@ def parser():
     add("inbox", cmd_inbox)
     add("ack", cmd_ack, ("id", {"nargs": "?"}), ("--before", {"metavar": "YYYY-MM-DD", "help": "every open message of before that day at once; a question without an answer and the assign of a task you hold stay"}))
     add("show", cmd_show)
-    add("brief", cmd_brief)
+    add("brief", cmd_brief, ("--rules", {"action": "store_true", "help": "every rule in force for the work of this role, and nothing else"}))
     add("check", cmd_check, ("--joined", {"action": "store_true"}))
     add("lacks", cmd_lacks, "task")
     add("baseline", cmd_baseline)
     add("earlier", cmd_earlier, ("--merged", {"help": "tasks finished before the upgrade that the main branch holds: <task>,<task> or all"}), ("--answered", {"help": "questions from before the upgrade that need no answer any more: <id>,<id> or all"}), "--reason")
-    add("clear", cmd_clear, ("role", {"nargs": "?", "metavar": "writer", "help": "the role that writes the record; from 3.2 it must be given"}), "agent", role=False)
-    add("lesson", cmd_lesson, ("role", {"nargs": "?", "metavar": "writer", "help": "the role that writes the record; from 3.2 it must be given"}), ("--task", {"help": "the task it came from"}), "--text", ("--owner", {"action": "store_true"}), "--source", "--check",
+    add("clear", cmd_clear, ("role", {"nargs": "?", "metavar": "writer", "help": "the role that writes the record; from 3.3 it must be given"}), "agent", role=False)
+    add("lesson", cmd_lesson, ("role", {"nargs": "?", "metavar": "writer", "help": "the role that writes the record; from 3.3 it must be given"}), ("--task", {"help": "the task it came from"}), "--text", ("--owner", {"action": "store_true"}), "--source", "--check",
         ("--scope", {"help": "component:<name> | kind:<code|documents> | depth:<light|standard|deep> | all"}), "--cost", ("--refuse", {"action": "store_true"}),
         ("--as", {"dest": "form", "choices": ["probe", "gate", "setting", "test", "text"], "help": "what the lesson becomes, the strongest form first"}), ("--trait", {"help": "with --as probe: the trait whose cards answer the question"}),
         ("--replaces", {"help": "with --as probe: the question of a full trait that this one replaces"}), ("--thing", {"help": "with --as gate or setting: the duty of the depth table, or the key"}),
@@ -12868,6 +13275,9 @@ def parser():
         ("--instead-of", {"dest": "instead", "help": "the rule this takes the place of, for example L3"}),
         ("--retire", {"help": "the rules to retire: L3, or L3,L9, or L3-L40, or all"}), ("--keep", {"help": "with --retire: the rules of that row that stay"}), "--reason", role=False)
     from team_docs import cmd_docs_check
+    from team_retract import cmd_retract
+    from team_fresh import cmd_fetch
+    from team_ci import WAYS, cmd_ci
     from team_settings import cmd_settings
     from team_local import cmd_publish, cmd_replay, cmd_turn_text, cmd_unsaved
     from team_programs import cmd_programs, cmd_run_bg
@@ -12884,6 +13294,12 @@ def parser():
     add("prove", cmd_prove, "task", ("--point", {"help": "the acceptance point its test belongs to"}), ("--fault", {"action": "append", "default": [], "metavar": "PATCH", "help": "a patch (git diff) that makes the product wrong in one place; once for each fault"}),
         ("--red-on", {"metavar": "COMMIT", "help": "in place of a fault: an older commit that has the defect"}), "--commit", ("--chosen-by", {"help": "the role or tool that chose the faults: the builder does not choose its own"}),
         ("--root", {"help": "the code folder"}), ("--kept", {"help": argparse.SUPPRESS}), ("words", {"nargs": "*", "metavar": "-- <test command>"}))
+    add("ci", cmd_ci, ("--where", {"choices": WAYS, "help": "where the heavy checks run: on this computer, on the CI machine, or there and here when it does not answer"}), ("--repository", {"help": "owner/name on the code host"}),
+        ("--workflow", {"help": "the file of the workflow, for example heavy.yml"}), ("--label", {"help": "the label the machine has"}), ("--month-most", {"type": float, "help": "the most money a month; 0: no ceiling"}),
+        ("--per-minute", {"type": float, "help": "what one minute of the machine costs"}), ("--jobs", {"type": int, "help": "how many jobs run side by side there; given to the workflow as its input jobs"}), ("--may-push", {"action": "store_true"}),
+        "--owner-said", ("--branches", {"action": "store_true", "help": "list the check branches"}), ("--clean", {"action": "store_true", "help": "delete those the kit made and whose run is recorded"}), "--root")
+    add("fetch", cmd_fetch, ("--orders", {"type": float, "metavar": "SECONDS", "help": argparse.SUPPRESS}))
+    add("retract", cmd_retract, "task", ("--reason", {"help": "why it is taken back"}), ("--proof", {"metavar": "ID", "help": "a proof of your own that was made on the wrong commit"}))
     add("candidate", cmd_candidate, ("task", {"nargs": "?", "help": "the tasks it holds, for example 07,08; without it every task with a PASS"}), ("--without-proofs", {"help": "with --move: why the proofs of its deep tasks are not repeated on it; kept in the merge records"}), ("--move", {"action": "store_true", "help": "the development branch goes forward to the checked candidate, and each task gets its merge record"}),
         ("--prove", {"action": "store_true", "dest": "again", "help": "plant the caught faults of its deep tasks again on the candidate"}), ("--on", {"metavar": "COMMIT", "help": "with --prove: a merge that is recorded already, with its tasks"}),
         ("--root", {"help": "the code folder"}), "--owner-said")
@@ -12891,7 +13307,7 @@ def parser():
     add("turn", cmd_turn, ("--start", {"action": "store_true"}), ("--end", {"action": "store_true"}), ("--holds", {"type": int, "default": 0}), "--reason")
     add("list-check", cmd_list, "task", ("--result", {"choices": ["pass", "fail"]}), "--evidence")
     add("list-final", cmd_list, "task", ("--traits", {"help": "the traits of the card, from the table it prints: \"once,limit\", or \"none: <why>\""}))
-    add("list-read", cmd_list, "task", ("--fault", {"action": "append", "help": "what the builder breaks on purpose to see that a test finds it, in words; once for each. Whoever writes it is not the builder of the card; also after the start"}), ("--traits-add", {"help": "traits the product manager did not see: the reviewer is the second pair of eyes"}))
+    add("list-read", cmd_list, "task", ("--change", {"action": "store_true", "help": "a small change of a list that was read already: this one step stands for its check, the final word and the reading"}), "--evidence", ("--fault", {"action": "append", "help": "what the builder breaks on purpose to see that a test finds it, in words; once for each. Whoever writes it is not the builder of the card; also after the start"}), ("--traits-add", {"help": "traits the product manager did not see: the reviewer is the second pair of eyes"}))
     add("docs-check", cmd_docs_check, "task", "--evidence")
     add("checked", cmd_checked, ("role", {"nargs": "?"}), ("task", {"nargs": "?"}), "--commit", ("--result", {"choices": ["pass", "fail", "void"], "help": "void: NOT A RESULT, a time-out on an overloaded computer"}), ("--may", {"choices": ["full"], "help": "asked by checks.sh: is this check this role's to run? Nothing is written"}), "--command",
         ("--minutes", {"type": int}), "--root", ("--body", {"help": "of a failed run: its last lines; its builder gets them"}), ("--load", {"type": float}), ("--processors", {"type": int}), ("--waited", {"type": int}), ("--run", {"help": "the facts of the run, as the RUN line of checks.sh prints them"}), ("--show", {"help": "the task whose check runs are shown"}), role=False)
@@ -12902,7 +13318,7 @@ def parser():
     add("copies", cmd_copies, ("--remove", {"help": "a task: its copies, each one that holds nothing of its own"}), ("--remove-ended", {"action": "store_true"}))
     add("run-bg", cmd_run_bg, ("words", {"nargs": argparse.REMAINDER}), "--cwd", "--minutes")
     add("programs", cmd_programs, ("--stop-mine", {"action": "store_true"}), ("--minutes", {"help": "the jobs that run need so many minutes more"}))
-    add("decide", cmd_decide, ("role", {"nargs": "?", "metavar": "writer", "help": "the role that writes the record; from 3.2 it must be given"}), ("--task", {"help": "the task it settles; without it the decision is a rule for the whole project"}), ("--asked-by", {"required": True}),
+    add("decide", cmd_decide, ("role", {"nargs": "?", "metavar": "writer", "help": "the role that writes the record; from 3.3 it must be given"}), ("--task", {"help": "the task it settles; without it the decision is a rule for the whole project"}), ("--asked-by", {"required": True}),
         ("--question", {"required": True}), ("--decision", {"required": True}), ("--reason", {"required": True}),
         ("--effect", {"help": "what a program may do on it: stays-off=<branch> or without-run=<test or place>; without it the decision is read by people only"}), ("--answer", {"choices": ["yes", "no"], "help": "the answer the effect stands on"}),
         ("--by", {"default": HUB, "choices": [HUB, "owner", "product-manager"]}), role=False)
@@ -12938,7 +13354,7 @@ if __name__ == "__main__":
                  f"team.py send {mine} --to {HUB} --type info --subject \"<what should be recorded, and why>\"")
     if args.fn.__name__ in HUB_ONLY and args.role is None:   # one form for every command that writes: the role first. The old form is read for one version
         args.role = HUB
-        print(f"NOTE: from 3.2 this command is team.py {args.command} <role> ...: the role that writes the record comes first (team.py {args.command} {HUB} ...).", file=sys.stderr)
+        print(f"NOTE: from 3.3 this command is team.py {args.command} <role> ...: the role that writes the record comes first (team.py {args.command} {HUB} ...).", file=sys.stderr)
     elif args.fn.__name__ in HUB_ONLY and args.role != HUB:
         sys.exit(f"REFUSED {HUB_ONLY[args.fn.__name__]} is recorded by the coordinator alone: team.py {args.command} {HUB} ...")
     if mine and getattr(args, "role", None) and args.role != mine and args.fn.__name__ not in READ_ONLY:
@@ -12960,7 +13376,8 @@ if __name__ == "__main__":
         sys.stdout.flush()
         sys.exit(code)
     except Refused as why:
-        sys.exit(f"REFUSED {why}")
+        from team_fresh import once_more
+        sys.exit(f"REFUSED {why}{once_more(args, sys.argv[1:])}")
     except OSError as why:   # a folder or file of the state that cannot be read or written
         sys.exit(f"REFUSED {why.filename or 'a file of the state'} cannot be read or written: {why.strerror or why}. Nothing was recorded")
     except Exception as why:   # a value nobody here knows: one line that names the record, never the inside of the tool
@@ -13612,6 +14029,7 @@ from types import SimpleNamespace
 
 from team_core import HUB, ROOT, Refused, dump, is_copy, lines_of, load, now, on, open_by_role, post, put, read_time, records
 from team_rest import rests
+from team_roles import kind_of
 from team_settings import auto, config
 from team_short import shorten
 
@@ -13656,6 +14074,13 @@ def going(role, turns, wakes, asks=None):
         return True
     mine = [w[role] for w in wakes.values() if role in w and w[role].get("turn") == turn.get("ended", 0) and fresh(w[role].get("at"), WOKEN)]
     return bool(mine) and not set((asks or {}).get(role, ())) - {one for w in mine for one in w.get("named", ())}
+
+
+def reach(role, found, hub_goes):
+    """Whom this role wakes itself, of those that need it. Chats of one kind, two builders say, do not write to each other: such a wake goes to the
+    coordinator. The other chat gets no wake record here, so the save that ends the coordinator's turn names it."""
+    own = [r for r in found if r == role or kind_of(r) not in {kind_of(role)} - {"other"}]
+    return own if len(own) == len(found) or HUB in own or hub_goes else sorted([*own, HUB])
 
 
 def asking(messages=None):
@@ -13739,7 +14164,7 @@ def cmd_after_join(a):
         turn(a.role, False, mine)
     if a.role == HUB and not (kept("turns").get(HUB) or {}).get("open"):   # its turn is over: it had the list
         dump(f"turns/{HUB}.json", {**kept("turns")[HUB], "told": sorted(person_items())})
-    found = sleepers(owes, turns, wakes, asks)
+    found = reach(a.role, sleepers(owes, turns, wakes, asks), going(HUB, turns, wakes, asks))
     if found:
         own = {r: w for r, w in wakes.get(a.role, {}).items() if fresh(w.get("at"))}
         own.update({r: {"turn": (turns.get(r) or {}).get("ended", 0), "at": now(), "named": asks.get(r, [])} for r in found})
@@ -14007,9 +14432,25 @@ def project_rules(most=8):
         + [text for _, text in rules[-most:]]
 
 
+RULES_MOST = 3000   # characters of rules in one brief: a product shows a chat about 8 KB of it, and the task and the messages come first
+
+
+def rules_last(lines, role):
+    """The rules stand at the end, as many as there is room for; what is left out is counted, with the command that prints all."""
+    room = RULES_MOST
+    for n, line in enumerate(lines):
+        if len(line) > room and n:
+            return print(f"... and {len(lines) - n} more lines of rules: team.py brief {role} --rules")
+        room -= len(line)
+        print(shorten(line, max(room + len(line), 200)))
+
+
 def cmd_brief(a):
     """A few lines for the start of every turn: what you hold, your next action, who waits for you."""
     from team_local import dashboard_line, not_saved
+    if getattr(a, "rules", None):
+        from team_inbox import rule_lines
+        return print("\n".join(rule_lines(a.role, [c["task"] for c in held_cards(a.role)[0]]) + project_rules()) or "No rule is in force for the work of this role.")
     for line in not_saved():
         print(line)
     if rests(a.role):
@@ -14030,8 +14471,6 @@ def cmd_brief(a):
     from team_owner import limit_line
     if limit_line():
         print(limit_line())
-    for line in project_rules():
-        print(line)
     held, shown, rest = held_cards(a.role)
     inbox = open_messages(a.role)
     from team_board import build_board
@@ -14050,9 +14489,6 @@ def cmd_brief(a):
               f"Next action: {cut(card['next'])}. Blocked: {cut(card['blocked'])}." + (f" [chain {behind[card['task']]} behind]" if behind.get(card["task"]) else ""))
         for m in prepared(card["task"])[-5:]:
             print(f"  PREPARED before the start ({m['time']}, {m['from']}): {cut(m['subject'])}. The whole note: team.py history {card['task']}")
-    from team_inbox import rule_lines
-    for line in rule_lines(a.role, [c["task"] for c in shown]):   # and of each task that asks something of this role that does not hold it
-        print(line)
     from team_roles import kind_of
     if len(shown) > 1 and kind_of(a.role) == "builder":   # a main card and small cards beside it: each has its own limit, report and verdict
         from team_load import builds
@@ -14065,9 +14501,12 @@ def cmd_brief(a):
               f"{rest['of_them_in_work_blocked_or_ready']} of them are in work, blocked or ready.")
     if not held:
         print("Holds no task.")
+    print(f"Open messages: {len(inbox)}" + "".join(f"\n  {m['id']} {m['type']} from {m['from']}: {cut(m['subject'])}" for m in inbox[:SHOWN])
+          + (f"\n  and {len(inbox) - SHOWN} more: team.py inbox {a.role}" if len(inbox) > SHOWN else ""))
     from team_agent import agent_state
     print("State: {}: {}.".format(*agent_state(a.role)))
-    from team_checks import disk_lines, queue_lines
+    from team_checks import disk_lines
+    from team_slots import queue_lines
     for line in disk_lines() + queue_lines():
         print(line)
     if a.role == HUB:
@@ -14080,14 +14519,14 @@ def cmd_brief(a):
         from team_queue import outlook
         for line in outlook(list(records("card"))):
             print(line)
-    print(f"Open messages: {len(inbox)}" + "".join(f"\n  {m['id']} {m['type']} from {m['from']}: {cut(m['subject'])}" for m in inbox[:SHOWN])
-          + (f"\n  and {len(inbox) - SHOWN} more: team.py inbox {a.role}" if len(inbox) > SHOWN else ""))
     if a.role == HUB:
         for key in ("waiting_for_coordinator", "ready_not_assigned", "free_builders", "possibly_stuck",
                     "over_turn_budget", "closed_without_document_records", "status_older_than_24h"):
             if board.get(key):
                 print(f"{key.replace('_', ' ').capitalize()}: {clip(board[key], SHOWN)}")
     print("Details: team.py show " + a.role)
+    from team_inbox import rule_lines
+    rules_last(rule_lines(a.role, [c["task"] for c in shown]) + project_rules(), a.role)   # of the tasks it holds, and of each task that asks something of this role
 ```
 
 ## `team_bulk.py`
@@ -14619,82 +15058,6 @@ def cmd_verify(a):
     journal(a.role, "verify", task=a.task, id=a.id, passes=point["passes"])
     begin(a.role, a.task)
     print(f"Point {a.id} of task {a.task}: {'passes' if point['passes'] else 'does not pass'}.")
-
-
-def cmd_list(a):
-    """The life of an acceptance list before the assign: its check (list-check), the word that it is final (list-final), the
-    reading by the card's reviewer (list-read). Each record names the text it is about by its hash, so any change of the text clears it."""
-    from team_evid import checker_for, counted, list_hash, list_records, points_lack
-    from team_roles import kind_of
-    kind, card = a.command[5:], card_of(a.task)
-    if not criteria_of(a.task)["criteria"]:
-        raise Refused(f"Task {a.task} has no acceptance list yet (team.py criterion)")
-    named = [" ".join(f.split()) for f in getattr(a, "fault", None) or []]
-    if named:
-        if a.role == card.get("builder") or min(len(f.split()) for f in named) < 3:
-            raise Refused(f"The faults that the builder of task {a.task} plants are named by another role, each in three words or more: what is broken, and where")
-        dump(f"listchecks/{a.task}--{a.role}--faults-{new_id(a.role)}.json", {"task": a.task, "kind": "faults", "by": a.role, "faults": named, "time": now()})
-        journal(a.role, "list-faults", task=a.task)
-        print(f"Recorded: {a.role} chose {len(named)} fault{'s' if len(named) > 1 else ''} for the builder of task {a.task} to plant (team.py prove ... --chosen-by {a.role}).")
-        if card["status"] != "Specified" or a.role != card.get("reviewer"):
-            return None   # the reading was before the start, or is another role's
-    text, begun = list_hash(a.task), card["status"] != "Specified"
-    if begun and (kind != "read" or a.traits_add):
-        raise Refused(f"Task {a.task} has started: its list is frozen, and a change is an amendment (team.py criterion product-manager {a.task} ... --amend --reason ...)")
-    record = {"task": a.task, "kind": kind, "hash": text, "by": a.role, "time": now()}
-    if kind == "read":
-        if a.role != card.get("reviewer"):
-            raise Refused(f"The reviewer named on the card of task {a.task} ({card.get('reviewer') or 'none yet'}) reads its list before the assign; another role's reading does not count. When {a.role} is to review it, the coordinator names it first: team.py card {HUB} {a.task} --reviewer {a.role}")
-        listed = criteria_of(a.task)
-        if a.traits_add:
-            from team_depth import final_traits
-            save_list(a.task, listed["criteria"], **{**{k: v for k, v in listed.items() if k not in ("task", "criteria")},
-                                                     **final_traits(card, listed, ",".join(dict.fromkeys([*(listed.get("traits") or []), *[t.strip() for t in a.traits_add.split(",")]])))})
-        for one, question in criteria_of(a.task).get("probes") or []:
-            print(f"PROBE {one}: {question}")
-        print(f"Recorded: {a.role} has read the acceptance list of task {a.task} as it reads now." + (" The task has started, so the list stays as it is." if begun else " A change of the text needs a new reading."))
-        dump(f"listchecks/{a.task}--{a.role}--{kind}-{text}.json", record)
-        journal(a.role, "list-" + kind, task=a.task, hash=text)
-        return emit("schedule", a.role) and None   # the last evidence of the start: the scheduler, when it is on, starts what can start
-    elif a.role not in (HUB, "product-manager") and not (kind == "check" and kind_of(a.role) == "reviewer"):
-        raise Refused("The product manager calls an acceptance list final (the coordinator where the project has no product manager); "
-                      "its check is recorded by the coordinator, a reviewer or the product manager, never by the role that wrote the list")
-    elif kind == "check":
-        if criteria_of(a.task).get("by") == a.role:
-            raise Refused(f"{a.role} wrote the last change of the acceptance list of task {a.task}, and a list is checked by a role that did not write it: "
-                          f"team.py list-check {checker_for(card)} {a.task} --result pass|fail --evidence \"...\"")
-        if a.result not in ("pass", "fail") or len((a.evidence or "").split()) < 3:
-            raise Refused(f"A check names its result and what was checked: team.py list-check {a.role} {a.task} --result pass|fail --evidence \"<who checked it, and what was found>\"")
-        record.update(result=a.result, evidence=a.evidence)
-        print(f"Check of the acceptance list of task {a.task} recorded: {a.result}." + ("" if a.result == "pass" else " The list is not final and the task is not assigned until a check of the corrected text passes."))
-    else:
-        if points_lack(a.task):
-            raise Refused(f"The acceptance list of task {a.task} is not final: {points_lack(a.task)}")
-        last = [r for r in list_records(a.task, "check") if r.get("hash") == text][-1:]
-        if not last or last[0].get("result") != "pass":
-            raise Refused(f"The acceptance list of task {a.task} is not final: " + (f"its last check failed on {last[0].get('time')} ({last[0].get('by')}: {shorten(str(last[0].get('evidence')), 160)}). "
-                          "Correct the list and check it again" if last else "the text as it reads now has no check (a change of the text clears an earlier pass). "
-                          f"Check it: team.py list-check {checker_for(card)} {a.task} --result pass|fail --evidence \"...\""))
-        from team_depth import final_traits
-        listed = criteria_of(a.task)
-        found = final_traits(card, listed, a.traits)
-        if found:
-            save_list(a.task, listed["criteria"], **{**{k: v for k, v in listed.items() if k not in ("task", "criteria")}, **found})
-            print(f"Traits: {', '.join(found['traits']) or 'none, ' + found['traits_none']}." + "".join(f"\nPROBE {one}: {question}" for one, question in found["probes"]))
-        from team_check import proved_elsewhere, unnamed
-        for point, other, its, commit in proved_elsewhere(a.task, counted(a.task)):
-            print(f"NOTE point {point} is proven already: task {other}, point {its}, on commit {commit}. When it asks nothing new, it is checked there and not built again: "
-                  f"team.py criterion product-manager {a.task} --id {point} --moved-to {other} --reason \"proven there\"")
-        from team_land import repository
-        root = repository(None)
-        for path, point in unnamed(card, counted(a.task), {c["task"]: c for c in records("card")}, lambda p: bool(root) and (Path(root) / p).exists()):
-            print(f"NOTE point {point} names {path}, and the card of task {a.task} neither holds it nor adds to it. When the task changes it: team.py card {HUB} {a.task} "
-                  f"--holds {quoted(','.join([*(card.get('holds') or []), path]))} (--adds where it only adds lines). When it only reads it, nothing is to do")
-        print(f"The acceptance list of task {a.task} is final. Its reviewer reads it before the assign: team.py list-read {card.get('reviewer') or '<reviewer>'} {a.task}")
-    dump(f"listchecks/{a.task}--{a.role}--{kind}-{text}.json", record)
-    journal(a.role, "list-" + kind, task=a.task, hash=text, **({"result": a.result} if kind == "check" else {}))
-    emit("schedule", a.role)   # any of the three records can be the last evidence of the start
-
 ```
 
 ## `team_chart.py`
@@ -15095,6 +15458,10 @@ def unnamed(card, points, by, exists):
 def clash(one, two):
     """True when two cards may not be in work at the same time. A file is held against a second change of the same lines; two cards
     that only add lines to it (field `adds`) do not disturb each other. The one answer for the start, the scheduler and every view."""
+    from team_settings import settings
+    free = set(settings().get("counters") or {})   # changed by a rule, by every task: nobody waits for them
+    if free:
+        one, two = ({**c, "holds": [p for p in c.get("holds") or [] if p not in free], "adds": [p for p in c.get("adds") or [] if p not in free]} for c in (one, two))
     return overlap(one.get("holds") or [], paths_of(two)) or overlap(one.get("adds") or [], two.get("holds") or [])
 
 
@@ -15170,6 +15537,7 @@ from team_short import shorten
 import re
 import subprocess
 
+RETRACT = "retract"   # the command of the record that takes a PASS or a proof back (team_retract)
 REVIEW = "review"   # the command of a second look at a commit that has a PASS
 
 
@@ -15184,9 +15552,15 @@ def tree_of(commit, root=None):
 
 def struck_out():
     """The proofs and runs that were made with more than was allowed: they count for nothing."""
-    if not any((ROOT / "owner").glob("Q*.json")):   # no question, no permission: nothing is read
-        return set()
-    return {m["strikes"] for m in records("message") if m.get("strikes")}
+    back = {r["strikes"] for r in taken_back() if r.get("strikes")}
+    if not any((ROOT / "owner").glob("Q*.json")):   # no question, no permission: nothing more is read
+        return back
+    return back | {m["strikes"] for m in records("message") if m.get("strikes")}
+
+
+def taken_back(task="*"):
+    """The records that take a PASS or a proof back, of one task or of all; the name of the file says that it is one."""
+    return [load(p) for p in sorted((ROOT / "checked").glob(f"{task}--*--{RETRACT}*.json"))]
 
 
 def proofs_of(task=None):
@@ -15198,7 +15572,7 @@ def proofs_of(task=None):
 def checks_of(task=None):
     folder = ROOT / "checked"
     lost = struck_out() if folder.exists() else ()
-    return [r for r in (load(p) for p in sorted(folder.glob("*.json")) if p.stem not in lost) if task in (None, r.get("task"))] if folder.exists() else []
+    return [r for r in (load(p) for p in sorted(folder.glob("*.json")) if p.stem not in lost and f"--{RETRACT}" not in p.stem) if task in (None, r.get("task"))] if folder.exists() else []
 
 
 def waited(r):
@@ -15232,7 +15606,7 @@ def computers(since=""):
 
 
 def run_facts(text):
-    """The facts of one run as checks.sh prints them (--run "load=..|processors=..|waited=..|host=..|disk=..|commit=..|changed=..|timed=..|void=disk|for=..|slow=a;b|reruns=test:first:second;...")."""
+    """The facts of one run as checks.sh prints them (--run "load=..|processors=..|waited=..|host=..|disk=..|commit=..|changed=..|timed=..|void=disk|for=..|failed=a;b|late=c|slow=a;b|reruns=test:first:second;...")."""
     out = {}
     for part in [p for p in str(text or "").split("|") if p.strip()]:
         key, eq, value = part.partition("=")
@@ -15244,7 +15618,9 @@ def run_facts(text):
                 out["commit"] = value
             elif key in ("processors", "waited", "disk", "changed"):
                 out[{"waited": "wait_seconds", "disk": "disk_free_gb"}.get(key, key)] = int(value)
-            elif key == "void" and value == "disk":
+            elif key == "ci" and re.fullmatch(r"\w+", value) or key == "url" and re.fullmatch(r"https?://\S+", value):   # a run on a CI machine: which one, and where it is read
+                out[key] = value
+            elif key == "void" and value in ("disk", "ci"):
                 out["void"] = value
             elif key == "host":
                 out["host"] = value[:60]
@@ -15256,6 +15632,8 @@ def run_facts(text):
                 out["place"] = value[:200]
             elif key == "skipped":   # an empty list: the project's command looked, and no test was skipped
                 out["skipped"] = [v.strip() for v in value.split(";") if v.strip()]
+            elif key in ("failed", "late"):   # the commands that ended red by themselves, and those that were ended at the time limit
+                out[key] = [v.strip() for v in value.split(";") if v.strip()]
             elif key == "slow":
                 out["slow"] = [v.strip() for v in value.split(";") if v.strip()]
             elif key == "reruns":
@@ -15263,7 +15641,7 @@ def run_facts(text):
             else:
                 raise ValueError(key)
         except ValueError:
-            raise Refused(f"--run holds the facts of a run as checks.sh prints them in its RUN line; '{part}' is none of them (load, processors, waited, host, disk, commit, changed, timed, void, for, slow, reruns, place, skipped)")
+            raise Refused(f"--run holds the facts of a run as checks.sh prints them in its RUN line; '{part}' is none of them (load, processors, waited, host, disk, commit, changed, timed, void, for, failed, late, slow, reruns, place, skipped)")
     return out
 
 
@@ -15321,61 +15699,6 @@ def disk_lines():
                                                  "Take away copies you do not need (team.py copies <role> --remove-ended) and build folders you made; records are still saved"] if free < floor else [])
 
 
-def queue_state():
-    """What the gate of this computer knows of the runs on it: [(place or wait, class, role, what, seconds)]. The gate alone reads its folder."""
-    gate = ROOT / "checks.sh"
-    if not gate.exists():
-        return []
-    try:
-        got = subprocess.run(["bash", str(gate), "queue", "--lines"], capture_output=True, text=True, timeout=10, stdin=subprocess.DEVNULL)
-    except (OSError, subprocess.TimeoutExpired) as why:
-        print(f"NOTE who has a place in the queue of this computer cannot be read ({type(why).__name__}): ../state/checks.sh queue")
-        return []
-    rows = [line.split("|") for line in got.stdout.splitlines() if line.count("|") == 4]
-    return [(*r[:4], int(r[4])) for r in rows]
-
-
-def queue_lines():
-    """One line for a run that has its place for more than twice as long as such a run usually takes (the median of the recorded
-    runs of that command; where there is none, the time limit). Silent otherwise."""
-    from statistics import median
-    from team_settings import CHECK_SECONDS, settings
-    rows, out = queue_state(), []
-    waits = sum(r[0] == "wait" for r in rows)
-    for kind, _, role, what, seconds in rows:
-        if kind != "place":
-            continue
-        took = [r["minutes"] * 60 for r in checks_of() if r.get("command") == what and r["result"] != "void" and r.get("minutes")]
-        usual = median(took) if took else (settings().get("checks") or {}).get("time_limit_seconds", CHECK_SECONDS)
-        if seconds > 2 * usual:
-            out.append(f"QUEUE: {role} has the place for {aged(seconds // 60)} min ({what}), usual {max(1, round(usual / 60))}; {waits} wait. Look at that run: it may hang. ../state/checks.sh queue shows all")
-    return out
-
-
-def queue_used(minutes=60):
-    """How many of the last minutes the queue was in use, from the records of the full runs: a run recorded for several tasks counts
-    once, and runs side by side count as one. The number of the busiest computer. (minutes, its name)"""
-    import time
-    end, spans = time.time(), {}
-    for r in checks_of():
-        if r.get("command") != "quick" and r.get("minutes") and r.get("at", 0) > end - minutes * 60:
-            spans.setdefault(r.get("host") or "", {})[r.get("run") or r["at"]] = (max(r["at"] - r["minutes"] * 60, end - minutes * 60), r["at"])
-    best = (0, "")
-    for host, runs in spans.items():
-        used, till = 0, 0
-        for start, stop in sorted(runs.values()):
-            used, till = used + max(0, stop - max(start, till)), max(till, stop)
-        best = max(best, (round(used / 60), host))
-    return best
-
-
-def used_line():
-    """The use of the queue for the cycle and the page; "" where no full run was recorded in the last hour."""
-    used, host = queue_used()
-    return "" if not used else (f"QUEUE used {aged(used)} of the last 60 minutes" + (f" on {host}" if host else "")
-                                + (": more work in progress brings nothing until this falls" if used >= 50 else ""))
-
-
 def cmd_checked(a):
     """Record one run of a check on a commit, or show the runs of a task so that nobody runs it twice on one tree."""
     if a.may:   # asked by checks.sh before it takes a place
@@ -15408,8 +15731,8 @@ def cmd_checked(a):
         if value is not None and (key != "processors" or value):
             facts[key] = value
     load, procs = facts.get("load"), facts.get("processors")
-    if a.result == "fail" and load is not None and procs and load > procs:
-        raise Refused(f"NOT A RESULT: this run was made at load {load:g} on {procs} processors, so a failure or a time-out of it says nothing about task {a.task}. "
+    if a.result == "fail" and load is not None and procs and load > procs and not facts.get("failed"):   # what ended red by itself is a fail at any load
+        raise Refused(f"NOT A RESULT: this run was made at load {load:g} on {procs} processors, and its facts name no command that failed by itself, so it may be a time-out and says nothing about task {a.task}. "
                       "It is not recorded as a fail. Run the full check again (checks.sh waits for a place) and record that run; this one is recorded as what it is with --result void")
     if a.result == "fail" and facts.get("void") == "disk":
         raise Refused(f"NOT A RESULT: the disk was full in this run, so a failure of it says nothing about task {a.task}. "
@@ -15417,8 +15740,11 @@ def cmd_checked(a):
     if a.command != REVIEW:   # a review reads: there is no run whose facts could name the commit
         ran_on(a, facts)
     tree = tree_of(a.commit, a.root)
+    for why in filter(None, emit("ci-run", a, facts, tree) if facts.get("ci") else []):
+        raise Refused(f"This run is not recorded: {why}")
     for task in tasks:   # one record for each tree and command: a second pass on the same tree is a run nobody needed
-        if a.result == "pass" and passed_on(task, tree, a.commit, a.command, facts.get("place")):
+        had = passed_on(task, tree, a.commit, a.command, facts.get("place")) if a.result == "pass" else []
+        if had and not (a.command == "quick" and a.role == card_of(task).get("reviewer") and all(r["by"] == card_of(task).get("builder") for r in had)):   # a reviewer's own quick check of the work of a builder is a record of its own; the full one runs once for each tree
             raise Refused(f"Task {task} has a pass of this check on this tree already ({passed_on(task, tree, a.commit, a.command, facts.get('place'))[0]['by']}). " + show_line(task, checks_of(task)))
     write_run(a.role, tasks, a.commit, tree, a.result, a.command, a.minutes, facts, a.body)
 
@@ -15429,13 +15755,15 @@ def write_run(role, tasks, commit, tree, result, command, minutes, facts, body="
     stamp, tail = now(), "\n".join((body or "").strip().splitlines()[-40:])[-4000:]
     run = f"{role}-{stamp}-{commit[:12]}"
     for task in tasks:
-        name = f"checked/{task}--{role}--{commit[:12]}"
+        name = f"checked/{task}--{role}--{commit[:12]}" + f"--{RETRACT}-{int(time.time() * 1000)}" * (command == RETRACT)
         mine = [r for r in checks_of(task) if r["by"] == role and r["commit"][:12] == commit[:12]]
         if any(r.get("command") != command or r.get("place") != facts.get("place") or r["result"] == "void" or result == "void" for r in mine):   # another command or place, or a run that was no result: its own record
             name += f"--{len(mine) + 1}"
         dump(name + ".json", {"task": task, "commit": commit, "tree": tree, "result": result, "command": command, "minutes": minutes, "by": role,
                               "time": stamp, "at": round(time.time(), 3), "run": run,   # seq: the newest message of the task this run comes after
                               "seq": max((m.get("seq", 0) for m in records("message") if m["task"] == task), default=0), **({"body": tail} if tail else {}), **({"tasks": tasks} if len(tasks) > 1 else {}), **facts})
+    if command == RETRACT:
+        return
     what = "NOT A RESULT (it counts neither for nor against the task)" if result == "void" else result
     print(f"Check run of task {', '.join(tasks)} recorded: {what} on commit {commit}" + (f", tree {tree}" if tree else ", tree not read (no code folder: --root <code folder>)") + ".")
     for task in tasks:
@@ -15541,6 +15869,376 @@ def probe_lines(out, code, cfg):
         for j in range(i + 1, len(names)):
             both = len(set(lists[i]) & set(lists[j]))
             out("NOTE" if both else "ok", f"the two full commands {names[i]} and {names[j]} start {both} of the same tests" + (": each run of both runs them twice. Keep one full command, or take the shared tests out of one" if both else ""))
+```
+
+## `team_ci.py`
+
+```python
+"""Heavy checks on a CI machine in place of this computer. checks.sh asks here when the setting checks.where sends a check there: the exact commit goes to a branch of its own
+(checks.ci.prefix), never to another one and never with force; the workflow of the project is started on it; the result of every job is read, and the same RUN line comes out as from a run
+here. No machine is rented, started, changed or deleted: a workflow is started, on a machine that is there. This module writes ciruns/ (one record for each run it started)."""
+import re
+import sys
+import time
+from os.path import abspath
+from shutil import which
+
+from team_checks import checks_of, tree_of
+from team_core import HUB, ROOT, Refused, dump, emit, journal, load, now, on, quoted
+from team_host import HOSTS, NoAnswer
+from team_land import git
+from team_place import plain
+from team_ran import names_in
+from team_roles import code_folder
+from team_settings import save, settings
+
+WAYS = ("local", "ci", "ci-then-local")
+KINDS = ("full", "database", "long")
+PASSED, RED, VOID, NOBODY = 0, 1, 5, 9   # NOBODY: no machine took the run
+PLAIN = {"host": "github", "prefix": "check/", "parallel": 1, "wait_minutes": 15, "limit_minutes": 60, "per_minute": 0, "month_most": 0}   # what counts where the project names nothing
+
+
+def ci(cfg=None):
+    return {**PLAIN, **(((settings() if cfg is None else cfg).get("checks") or {}).get("ci") or {})}
+
+
+def where(kind="full", cfg=None):
+    """Where a heavy check of this kind runs: the setting of the kind goes before the one for all."""
+    checks = (settings() if cfg is None else cfg).get("checks") or {}
+    way = checks.get(f"where_{kind}") or checks.get("where") or "local"
+    return way if way in WAYS else "local"
+
+
+def host(c):
+    return HOSTS[c["host"]](c["repository"])
+
+
+def lack(c):
+    """What the settings still lack for a run on the machine, or ""."""
+    gone = [k for k in ("repository", "workflow", "label") if not c.get(k)]
+    return f"the settings do not name {', '.join('checks.ci.' + k for k in gone)}: team.py ci {HUB} --where ci --repository <owner/name> --workflow <file> --label <label>" if gone else \
+        f"checks.ci.host is one of {', '.join(HOSTS)}, not {c['host']}" if c["host"] not in HOSTS else ""
+
+
+def runs():
+    """The runs the kit started, oldest first."""
+    folder = ROOT / "ciruns"
+    return sorted((load(p) for p in folder.glob("*.json")), key=lambda r: r["time"]) if folder.is_dir() else []
+
+
+def month(cfg=None):
+    """(minutes on the machine this month, what they cost, the most that may be spent; 0: no ceiling)."""
+    c, mine = ci(cfg), [r for r in runs() if r["time"][:7] == now()[:7]]
+    minutes = sum(r.get("seconds", 0) for r in mine) / 60
+    return minutes, minutes * float(c["per_minute"]), float(c["month_most"])
+
+
+def month_line(cfg=None):
+    minutes, cost, most = month(cfg)
+    return f"{minutes:.0f} minutes on the CI machine this month" + (f", {cost:.2f}" if ci(cfg)["per_minute"] else ", without a price for one minute (checks.ci.per_minute)" if most else "") + (f" of at most {most:g}" if most else "")
+
+
+def known(cfg=None):
+    """True once a commit is recorded green on the machine and on a computer: from then on the machine decides alone."""
+    seen = {}
+    for r in checks_of():
+        if r["result"] == "pass" and r.get("tree"):
+            seen.setdefault(r["tree"], set()).add(bool(r.get("ci")))
+    return any(len(s) == 2 for s in seen.values())
+
+
+def here_green(commit, tree):
+    return any(r["result"] == "pass" and not r.get("ci") and (tree and r.get("tree") == tree or r["commit"] == commit) and r.get("command") != "quick" for r in checks_of())
+
+
+def new_machine(commit, tree):
+    """Why a result of the machine does not count yet, or ""."""
+    return "" if known() or here_green(commit, tree) else (
+        f"the CI machine is new to this project, and nobody has compared it: its first result counts beside a green run of the same commit on this computer. Run ../state/checks.sh full --here on commit {commit[:12]}, record it, then record this one")
+
+
+def recordable(a, facts, tree):
+    """Asked by team.py checked for a run on the machine: why its record cannot be written so, or ""."""
+    run = next((r for r in runs() if r["run"] == facts["ci"]), None)
+    if not run:
+        return f"no run {facts['ci']} was started by the kit from this team, so nobody can say what it showed"
+    said = run["result"] or "nothing yet"
+    if a.result != said:
+        return f"run {run['run']} on the CI machine gave {said}, not {a.result}: {run['url']}"
+    return "" if a.result == "void" else new_machine(a.commit, tree)
+
+
+on("ci-run", recordable)
+
+
+def say(text):
+    print(text, flush=True)
+
+
+def remote_of(code, repository):
+    """The name of the remote of this repository that is the one of the setting."""
+    for name in (git(code, "remote") or "").split():
+        url = re.sub(r"(\.git)?/*$", "", git(code, "remote", "get-url", name) or "")
+        if url.lower().endswith(("/" + repository.lower(), ":" + repository.lower())):
+            return name
+    return ""
+
+
+def bring(code, c, commit, branch):
+    """The commit on its own branch of the code host: pushed here with the owner's right, else by a person. Returns why it is not there, or ""."""
+    remote = remote_of(code, c["repository"])
+    if not remote:
+        return f"no remote of {code} is the repository {c['repository']}"
+    ref = f"refs/heads/{branch}"
+    line = f"git push {remote} {commit}:{ref}"
+    there = lambda: (git(code, "ls-remote", remote, ref) or "").split("\t")[0] == commit
+    if (c.get("may_push") or {}).get("prefix") == c["prefix"]:
+        if git(code, "push", "-q", remote, f"{commit}:{ref}", limit=120) is None and not there():
+            return f"the code host did not take the branch {branch}. The line that was tried: {line}"
+        return ""
+    say(f"NO RIGHT TO PUSH: nothing was pushed. The owner allows branches that begin with {c['prefix']} once: team.py ci {HUB} --may-push --owner-said \"<the owner's words>\". For this run a person types this one line in {abspath(code)}:\n  {line}")
+    until = time.time() + 60 * c["wait_minutes"]
+    while time.time() < until:
+        if there():
+            return ""
+        time.sleep(step())
+    return f"the branch {branch} did not come within {c['wait_minutes']} minutes"
+
+
+def step():
+    import os
+    return float(os.environ.get("KIT_CI_STEP") or 15)
+
+
+def note(role, record):
+    dump(f"ciruns/{record['run']}.json", {**record, "by": role})
+
+
+def wait_turn(h, c):
+    """Wait until fewer runs of the kit than checks.ci.parallel are on the machine. False when none became free in time."""
+    until, told = time.time() + 60 * c["wait_minutes"], False
+    while True:
+        busy = [r for r in h.runs(c["workflow"]) if r["state"] != "ended" and r["branch"].startswith(c["prefix"])]
+        if len(busy) < c["parallel"]:
+            return True
+        if time.time() > until:
+            return False
+        if not told:
+            say(f"waiting: {len(busy)} run(s) of the team are on the CI machine already (checks.ci.parallel = {c['parallel']}): {busy[0]['url']}")
+        told = True
+        time.sleep(step())
+
+
+def follow(h, c, run, began):
+    """Wait for the whole run, not for its first failure: (the run, its jobs, "" or why it is over without a result)."""
+    told, until, seen = "", began + 60 * c["limit_minutes"], None
+    while True:
+        try:
+            one, jobs = h.look(run), h.jobs(run)
+        except NoAnswer as why:   # a look that got no answer is no end: the clock decides
+            one, jobs = seen or ({"state": "queued", "result": ""}, [])
+            told = told if told == str(why) else say(f"no answer from the code host just now ({why}); looking again") or str(why)
+        seen = (one, jobs)
+        if one["state"] == "ended":
+            return one, jobs, ""
+        wrong = [j for j in jobs if j["machine"] and j["labels"] and c["label"] not in j["labels"]]
+        began_there = any(j["machine"] for j in jobs)
+        why = (f"job {wrong[0]['name']} runs on {wrong[0]['machine']}, a machine without the label {c['label']}" if wrong else
+               "no machine" if not began_there and time.time() - began > 60 * c["wait_minutes"] else f"it took more than checks.ci.limit_minutes = {c['limit_minutes']}" if time.time() > until else "")
+        if why:
+            try:
+                h.stop(run)
+            except NoAnswer as gone:
+                say(f"NOTE the run could not be ended ({gone}): end it by hand")
+            return one, jobs, why
+        words = f"{sum(j['state'] == 'ended' for j in jobs)} of {len(jobs)} jobs ended" + "".join(f", {j['name']} failed" for j in jobs if j["result"] == "fail")
+        if words != told:
+            say(f"  {int((time.time() - began) / 60)} min: {words}")
+            told = words
+        time.sleep(step())
+
+
+def judge(jobs):
+    """(PASSED, RED or VOID, why): a red step is a failure; a job that failed without one lost its machine."""
+    red = [j for j in jobs if j["result"] == "fail" and j["red"]]
+    odd = [j for j in jobs if j["result"] not in ("pass", "skipped") and j not in red]
+    if red:
+        return RED, ", ".join(j["name"] for j in red)
+    if odd:
+        words = {"cancelled": "was cancelled", "timeout": "was ended at a time limit", "fail": "ended without a step that failed: its machine went away"}
+        return VOID, "; ".join(f"job {j['name']} {words.get(j['result'], 'has no result')}" for j in odd[:5])
+    return (PASSED, "") if any(j["result"] == "pass" for j in jobs) else (VOID, "no job ran")
+
+
+def run_there(kind, commit, role, purpose=""):
+    """One check on the CI machine. Prints what checks.sh prints for a run here, and returns its exit code; NOBODY when no machine took it."""
+    cfg = settings()
+    c, code = ci(cfg), "."
+    c["workflow"] = c.get(f"workflow_{kind}") or c.get("workflow")
+    if lack(c):
+        raise Refused(lack(c))
+    _, cost, most = month(cfg)
+    if most and cost >= most:
+        raise Refused(f"NOT STARTED: {month_line(cfg)}. Nothing starts on the machine until the owner decides: " + (f"team.py owner {HUB} --ask \"...\"" if role == HUB else f"team.py send {role or '<role>'} --to {HUB} --type question --subject \"the month's money for the CI machine is used up\" --need \"the owner's word\"")
+                      + f". A new ceiling: team.py setting {HUB} --key checks.ci.month_most --value <money>. On this computer: checks.sh full --here")
+    h, branch = host(c), f"{c['prefix']}{commit[:12]}-{int(time.time())}"
+    left = next((r for r in reversed(runs()) if r["commit"] == commit and r["kind"] == kind and not r["result"]), None)   # the command that waited for it was stopped
+    try:
+        mine, began = h.look(left["run"]) if left else None, time.time()
+        if left:
+            say(f"GOING ON with the run of this commit that was started {left['time']} and has no result here yet")
+            branch = left["branch"]
+        elif not wait_turn(h, c):
+            say(f"NO PLACE on the CI machine within {c['wait_minutes']} minutes")
+            return NOBODY
+        else:
+            gone, began = bring(code, c, commit, branch), time.time()
+            if gone:
+                say(f"NOT A RESULT: {gone}. Nothing was started")
+                return VOID
+            h.start(c["workflow"], branch, {k: str(v) for k, v in {**(c.get("inputs") or {}), **({"jobs": c["jobs"]} if c.get("jobs") else {})}.items()})
+        while mine is None and time.time() - began < 60 * c["wait_minutes"]:
+            mine = next((r for r in h.runs(c["workflow"]) if r["branch"] == branch), None)
+            time.sleep(0 if mine else min(step(), 5))
+    except NoAnswer as why:
+        say(f"NO ANSWER from the code host: {why}")
+        return NOBODY
+    if mine is None:
+        say(f"NO ANSWER: the workflow {c['workflow']} was asked to start on {branch}, and no run of it came")
+        return NOBODY
+    say(f"STARTED {mine['url']} on commit {commit[:12]} (branch {branch}, machine with the label {c['label']}); waiting for the whole run")
+    record = {"run": mine["id"], "url": mine["url"], "branch": branch, "commit": commit, "kind": kind, "time": left["time"] if left else now(), "seconds": 0, "result": ""}
+    note(role, record)
+    one, jobs, over = follow(h, c, mine["id"], began)
+    spent = sum(j["seconds"] for j in jobs) or int(time.time() - began) * any(j["machine"] for j in jobs)
+    result, why = (VOID, over) if over else judge(jobs)
+    if one.get("commit") and one["commit"] != commit:
+        result, why = VOID, f"it ran on commit {one['commit'][:12]}, and {commit[:12]} was asked for"
+    machine = plain(", ".join(sorted({j["machine"] for j in jobs if j["machine"]})) or "none", 60)
+    for j in jobs:
+        say(f"{ {'pass': 'ok', 'fail': 'FAILED', 'skipped': 'DID NOT RUN', 'cancelled': 'CANCELLED', 'timeout': 'TIMED OUT'}.get(j['result'], 'NO RESULT')} {j['name']} {j['seconds']}s")
+    red = []
+    for j in [j for j in jobs if j["result"] == "fail"][:10]:
+        text = re.sub(r"\x1b\[[0-9;]*m", "", re.sub(r"(?m)^\d{4}-\d\d-\d\dT[\d:.]+Z ", "", h.log(j["id"])))
+        red += names_in(text)
+        say(f"\n--- {j['name']}: last 40 lines of output ---\n" + "\n".join(text.splitlines()[-40:]))
+    tree = tree_of(commit, code)
+    if result == RED and not known(cfg) and here_green(commit, tree):   # the first look at a machine: it is measured, not the code
+        needs = (cfg.get("checks") or {}).get("needs")
+        result, why = VOID, (f"SET-UP OR TIME LIMIT? The same commit is green on a computer, and red on this new machine: {', '.join(red[:20]) or why}. Look there for a missing program, a missing database, the main branch that was not fetched, or a time limit "
+                             f"that its processors do not reach" + (f". What the tests need (checks.needs): {needs}" if needs else f". Write down what the tests need: team.py setting {HUB} --key checks.needs --value '{{\"programs\": [...], \"database\": \"...\", \"branches\": [\"main\"]}}'"))
+    note(role, {**record, "seconds": spent, "result": {PASSED: "pass", RED: "fail"}.get(result, "void"), "machine": machine})
+    say(f"TIME {spent // 60} min {spent % 60} s on {machine}" + (f", {spent / 60 * float(c['per_minute']):.2f}" if c["per_minute"] else "") + f"; {month_line(cfg)}")
+    if over == "no machine":
+        say(f"NO MACHINE with the label {c['label']} took the run within {c['wait_minutes']} minutes: it is off, or it is full. The run was ended.")
+        return NOBODY
+    facts = "|".join([f"host={re.sub(r'[^A-Za-z0-9.-]', '-', machine)[:60]}", f"commit={commit}", f"ci={mine['id']}", f"url={mine['url']}", f"place=CI {plain(c['label'], 40)}"] + ["void=ci"] * (result == VOID) + [f"for={purpose}"] * bool(purpose)
+                     + ["failed=" + ";".join(plain(j["name"], 60) for j in jobs if j["result"] == "fail")] * (result == RED))
+    if result == VOID:
+        say(f"NOT A RESULT: {why}. It counts neither for nor against the task")
+    elif new_machine(commit, tree):
+        say(f"NOT COUNTED YET: {new_machine(commit, tree)}")
+    say(f"RUN on the CI machine {machine}, {mine['url']}. Give the facts of this run to its record: team.py checked <role> <task> --commit {commit} --result <pass|fail|void> --command \"{kind}\" --minutes {(spent + 59) // 60} --run \"{facts}\"")
+    return result
+
+
+def branches(code, c):
+    """[(branch, its commit there, the run of the kit it belongs to or None)] of the check branches on the code host."""
+    remote = remote_of(code, c.get("repository") or "-") if code else ""
+    mine = {r["branch"]: r for r in runs()}
+    listed = git(code, "ls-remote", "--heads", remote, f"refs/heads/{c['prefix']}*") if remote else ""
+    return remote, [(ref[len("refs/heads/"):], tip, mine.get(ref[len("refs/heads/"):])) for tip, ref in (l.split("\t") for l in (listed or "").splitlines())]
+
+
+def ended(run):
+    """Is this run over and written down: recorded for a task, or no result at all?"""
+    return run["result"] == "void" or bool(run["result"]) and any(r.get("ci") == run["run"] for r in checks_of())
+
+
+def cmd_ci(a):
+    """Where the heavy checks run, what the CI machine cost this month, and the check branches. With --where the coordinator changes it; nothing else has to be done to go back."""
+    cfg = settings()
+    c, code = ci(cfg), code_folder(a.root)
+    typed = {k: getattr(a, k) for k in ("repository", "workflow", "label", "month_most", "per_minute", "jobs") if getattr(a, k) is not None}
+    if (a.where or typed or a.may_push) and a.role != HUB:
+        raise Refused("Only the coordinator changes where the heavy checks run")
+    if a.may_push:
+        if len((a.owner_said or "").split()) < 1:
+            raise Refused(f"It is the owner's to allow: ask \"May this team push branches that begin with {c['prefix']}, and nothing more? They hold one commit each for a check, never the main branch and never with force.\", then: team.py ci {HUB} --may-push --owner-said \"<the answer>\"")
+        cfg.setdefault("checks", {}).setdefault("ci", {})["may_push"] = {"prefix": c["prefix"], "owner_said": a.owner_said, "time": now()}
+        save(cfg)
+        journal(a.role, "setting", key="checks.ci.may_push")
+        return print(f"RECORDED: checks.sh may push new branches that begin with {c['prefix']}. Pushes to the main branch and pushes with force stay refused. Taken back: team.py setting {HUB} --key checks.ci.may_push --value '{{}}'")
+    if a.where or typed:
+        checks = cfg.setdefault("checks", {})
+        if typed:
+            checks["ci"] = {**(checks.get("ci") or {}), **typed}
+        if a.where:
+            checks["where"] = a.where
+        if a.where in ("ci", "ci-then-local") and lack(ci(cfg)):
+            raise Refused(lack(ci(cfg)))
+        if ci(cfg)["month_most"] and not ci(cfg)["per_minute"]:
+            raise Refused("A ceiling for the month needs the price of one minute: --per-minute <money>; without it nobody can add up what the runs cost. A machine that costs the same whether it runs or not: --month-most 0")
+        save(cfg)
+        journal(a.role, "setting", key="checks.where")
+        emit("setting", a.role, ["checks", "where"])
+        c = ci(cfg)
+    if (a.clean or a.branches) and not (code and c.get("repository") and remote_of(code, c["repository"])):
+        raise Refused("The check branches are read through the working copy of the code, and " + ("the settings name no repository (checks.ci.repository)" if not c.get("repository") else f"no remote of {code} is {c['repository']}" if code else "no such copy was found here: --root <the folder of the code>"))
+    if a.clean:
+        remote, found = branches(code, c)
+        gone = [b for b, tip, r in found if r and r["commit"] == tip and ended(r)]
+        kept = [b for b in gone if git(code, "push", "-q", remote, f":refs/heads/{b}", limit=60) is None]
+        for b in gone:
+            print(f"DELETED {b}" if b not in kept else f"NOT DELETED {b}: the code host refused it. A person types: git push {remote} --delete {b}")
+        return print(f"{len(gone) - len(kept)} check branches of the kit whose run is recorded are deleted; {len(found) - len(gone) + len(kept)} stay.")
+    print(f"HEAVY CHECKS run {quoted(where('full', cfg))}" + "".join(f", {k} {quoted(where(k, cfg))}" for k in KINDS[1:] if where(k, cfg) != where("full", cfg)) + {"local": ": on this computer", "ci": ": on the CI machine alone", "ci-then-local": ": on the CI machine, and on this computer when it does not answer"}[where("full", cfg)])
+    if c.get("repository"):
+        print(f"CI {c['repository']}, workflow {c.get('workflow')}, machine {c.get('label')}. " + month_line(cfg) + ".")
+        if where("full", cfg) != "local" and not (c.get("may_push") or {}).get("prefix") == c["prefix"]:
+            print(f"The right to push {c['prefix']}* is not given yet. Ask the owner, then: team.py ci {HUB} --may-push --owner-said \"<the owner's words>\"")
+        for b, tip, r in branches(code, c)[1] if a.branches and code else []:
+            print(f"BRANCH {b} at {tip[:12]}: " + ("not made by the kit, so it is left alone" if not r else "recorded, team.py ci " + a.role + " --clean deletes it" if ended(r) else "its run is not recorded yet"))
+    for r in runs()[-5:]:
+        print(f"RAN {r['time']} {r['kind']} on {r['commit'][:12]}: {r['result'] or 'not ended'}, {r['seconds'] // 60} min, {r['url']}")
+
+
+def doctor_lines(out, cfg, code):
+    c, ways = ci(cfg), {k: where(k, cfg) for k in KINDS}
+    if set(ways.values()) == {"local"}:
+        return out("ok", "the heavy checks run on this computer (team.py ci coordinator --where ci sends them to a CI machine)")
+    out("ok", "the heavy checks run: " + ", ".join(f"{k} {w}" for k, w in ways.items()))
+    if lack(c):
+        return out("FAULT", lack(c))
+    h = host(c)
+    if h.signed_in():
+        return out("FAULT", f"the sign-in to the code host does not work for {c['repository']}: {h.signed_in()}. A person signs in on this computer once (gh auth login)")
+    out("ok", f"the sign-in works for {c['repository']}")
+    hand = h.by_hand(c["workflow"])
+    out({True: "ok", False: "FAULT"}.get(hand, "NOTE"), f"the workflow {c['workflow']} " + {True: "can be started by hand", False: "cannot be started by hand: it is not on the default branch of the code host, or it has no trigger workflow_dispatch"}.get(hand, "could not be read, so nobody knows whether it can be started by hand"))
+    labels = h.machines()
+    out("NOTE" if labels is None else "ok" if c["label"] in labels else "FAULT", f"the machine label {c['label']}: " + ("not checked, this sign-in may not list the machines" if labels is None else "a machine has it" if c["label"] in labels else f"no machine of the repository has it (there are: {', '.join(labels) or 'none'}; one of the organization or of the code host itself is not in that list)"))
+    out("ok" if (c.get("may_push") or {}).get("prefix") == c["prefix"] else "NOTE", f"branches that begin with {c['prefix']}: " + ("the owner allowed the push" if (c.get("may_push") or {}).get("prefix") == c["prefix"] else "the owner has not allowed the push yet, so a person pushes each one (team.py ci coordinator --may-push)"))
+    if c["month_most"] and not c["per_minute"]:
+        out("FAULT", "checks.ci.month_most is set and checks.ci.per_minute is not, so nobody can add up the cost")
+    remote, merge = remote_of(code, c["repository"]), cfg.get("merge") or {}
+    main, dev = merge.get("main") or "main", merge.get("dev") or "dev"
+    far = git(code, "rev-list", "--count", f"refs/remotes/{remote}/{main}..refs/remotes/{remote}/{dev}") if remote else None
+    if far and int(far) > 200:
+        out("NOTE", f"the branch {main} on the code host is {far} commits behind {dev}: a check that compares with {main} gives a wrong red on the machine")
+    missing = [p for p in ((cfg.get("checks") or {}).get("needs") or {}).get("programs") or [] if not which(p)]
+    if missing:
+        out("NOTE", f"programs of checks.needs that are not on this computer: {', '.join(missing)}")
+
+
+if __name__ == "__main__":   # asked by checks.sh: where <kind> | run <kind> <commit> <role> <for>
+    try:
+        if sys.argv[1] == "where":
+            print(where(sys.argv[2]))
+        else:
+            sys.exit(run_there(*sys.argv[2:6]))
+    except Refused as why:
+        sys.exit(print(f"REFUSED {why}", file=sys.stderr) or 2)
 ```
 
 ## `team_content.py`
@@ -15864,7 +16562,7 @@ from pathlib import Path
 from team_core import ROOT, Refused, card_of, dump, load, now, over, records, typed
 from team_land import git, repository
 from team_only import CannotTell, forget, half_gone, home_of, not_asked, only_here, take_away
-from team_settings import setting
+from team_settings import setting, settings
 
 PURPOSES = ("build", "review", "check", "helper")
 
@@ -15918,6 +16616,13 @@ def cmd_copy(a):
             "made": now(), "repository": str(home_of(code))}
     dump(f".copies/{path.name}.json", mark)
     print(f"COPY {path}\nCommit {commit[:12]}{', branch ' + a.branch if a.branch else ''}, for {a.purpose} on task {a.task}. It ends with your hand-over of the task: commit and push what is to stay.")
+    ready = str((settings().get("checks") or {}).get("prepare") or "").strip()
+    if ready:
+        print(f"READY it once, in its folder, for git holds no installed packages: {ready}")
+    else:
+        found = [n for n in ("package.json", "requirements.txt", "pyproject.toml", "Gemfile", "go.mod", "pom.xml", "build.gradle", "composer.json") if (path / n).exists()]
+        if found:
+            print(f"It holds no installed packages ({', '.join(found)} names them). Install them there as in your own folder. So that every copy says how: team.py setting coordinator --key checks.prepare --value \"<the command>\"")
 
 
 def why_kept(mark):
@@ -16117,7 +16822,7 @@ PROTOCOL = {
 }
 TYPES, RESULTS = list(PROTOCOL), ["done", "PASS", "NOT PASS"]
 HUB = "coordinator"
-HUB_FILES = {"check_arch.py", "check_safe.py", "team_checks.py", "team_local.py", "team_copies.py", "team_only.py", "team_shell.py", "project.md", "VERSION", "team_intake.py", "lessons.jsonl", "lessons-refused.jsonl", "decisions.jsonl", "config.json", "team.py", "team_core.py", "team_rules.py", "team_cards.py", "team_life.py", "team_sched.py", "team_land.py", "team_proof.py", "team_inbox.py", "team_depth.py", "team_speed.py", "team_chart.py", "team_plan.py", "team_flow.py", "team_loop.py", "team_view.py", "team_hist.py", "team_load.py", "team_queue.py", "team_rest.py", "team_start.py", "team_undo.py", "team_programs.py", "team_prove.py", "team_probes.py", "team_stand.py", "team_design.py", "team_place.py", "team_journey.py", "team_batch.py", "team_owed.py", "team_content.py", "test_outside.py", "test_busy.sh", "team_joined.py", "team_main.py", "team_ran.py", "team_short.py", "team_tests.py", "team_still.py", "team_effect.py", "team_permit.py", "team_top.py", "test_top.py", "test_prove.py", "team_train.py", "team_route.py", "team_even.py", "team_due.py", "team_awake.py", "team_brief.py", "team_send.py", "team_arch.py", "team_owner.py", "team_gate.py", "team_dash.py", "team_facts.py", "team_page.py", "team_check.py", "team_merge.py", "team_bulk.py", "team_doctor.py", "speed.sh", "CHECKSUMS", "import_plan.py", "import_read.py", "checks.sh", "gate.sh", "limits.sh", "test_tools.sh", "e2e.sh", "selftest.sh", "attack.sh", "states.py", "sync.sh", "run.sh", ".gitattributes", ".gitignore", "README.md", "team_agent.py", "team_board.py", "team_docs.py", "team_evid.py", "team_gap.py", "team_kept.py", "team_earlier.py", "team_ahead.py", "team_reach.py", "team_room.py", "team_project.py", "team_roles.py", "team_settings.py"}
+HUB_FILES = {"check_arch.py", "check_safe.py", "team_checks.py", "team_local.py", "team_copies.py", "team_only.py", "team_shell.py", "project.md", "VERSION", "team_intake.py", "lessons.jsonl", "lessons-refused.jsonl", "decisions.jsonl", "config.json", "team.py", "team_core.py", "team_rules.py", "team_cards.py", "team_life.py", "team_sched.py", "team_land.py", "team_proof.py", "team_inbox.py", "team_depth.py", "team_speed.py", "team_chart.py", "team_plan.py", "team_flow.py", "team_loop.py", "team_view.py", "team_hist.py", "team_load.py", "team_queue.py", "team_rest.py", "team_start.py", "team_undo.py", "team_programs.py", "team_prove.py", "team_probes.py", "team_stand.py", "team_design.py", "team_place.py", "team_journey.py", "team_batch.py", "team_owed.py", "team_content.py", "test_outside.py", "test_busy.sh", "team_joined.py", "team_main.py", "team_ran.py", "team_retract.py", "team_ci.py", "team_pace.py", "team_lists.py", "team_slots.py", "team_host.py", "team_fresh.py", "team_papers.py", "team_short.py", "team_tests.py", "team_still.py", "team_effect.py", "team_permit.py", "team_top.py", "test_top.py", "test_prove.py", "team_train.py", "team_route.py", "team_even.py", "team_due.py", "team_awake.py", "team_brief.py", "team_send.py", "team_arch.py", "team_owner.py", "team_gate.py", "team_dash.py", "team_facts.py", "team_page.py", "team_check.py", "team_merge.py", "team_bulk.py", "team_doctor.py", "speed.sh", "CHECKSUMS", "import_plan.py", "import_read.py", "checks.sh", "gate.sh", "limits.sh", "test_tools.sh", "e2e.sh", "selftest.sh", "attack.sh", "states.py", "sync.sh", "run.sh", ".gitattributes", ".gitignore", "README.md", "team_agent.py", "team_board.py", "team_docs.py", "team_evid.py", "team_gap.py", "team_kept.py", "team_earlier.py", "team_ahead.py", "team_reach.py", "team_room.py", "team_project.py", "team_roles.py", "team_settings.py"}
 STATUS_KEYS = ["role", "task", "step", "doing", "next", "blocked", "needs_coordinator", "updated"]
 CARD_KEYS = ["task", "title", "status", "step", "held_by", "next", "blocked", "updated"]
 STALE_AFTER = timedelta(hours=24)
@@ -16155,7 +16860,7 @@ def new_id(role):
 FORM = {"tasks": ("task", "title", "status", "step", "held_by"), "status": ("role", "doing"), "acceptance": ("task", "criteria"), "messages": ("id", "from", "to", "type"), "landed": ("task", "branch", "commit"),
         "checked": ("task", "result"), "proofs": ("id", "task", "role", "at", "result", "commit", "digest"), "designs": ("task", "by"), "docs": ("task", "files"), "qa": ("id", "time"),
         "approvals": ("task", "author", "approver", "commit"), "connections": ("name",), "models": ("role",), "acks": ("message", "role"), "reflections": ("id",), "notes": ("id",), "listchecks": ("task", "kind"),
-        "owner": ("id",), "arch": ("task",), "docchecks": ("task",)}
+        "owner": ("id",), "arch": ("task",), "docchecks": ("task",), "ciruns": ("run", "commit", "time", "result")}
 
 
 def misshaped(where, record):
@@ -16683,13 +17388,17 @@ def machine():
     """Each computer the recorded check runs name: load, processors, longest wait and the runs that were no result in the
     last day. From the records alone: the page never reads the computer or the queue itself."""
     import datetime
-    from team_checks import computers, used_line
+    from team_checks import computers
+    from team_slots import used_line
+    from team_ci import ci, month_line, runs
+    from team_pace import pace_line
+    there = (f'\n<p class="note">{esc(pace_line())}.</p>' if pace_line() else "") + (f'\n<p class="note">{esc(month_line())}.</p>' if runs() or ci().get("repository") else "")
     day = (datetime.datetime.utcnow() - datetime.timedelta(days=1)).strftime("%Y-%m-%d %H:%M UTC")
     rows = [[esc(host), f'{r["load"]:g}' if r.get("load") is not None else "not recorded", str(r.get("processors") or "not recorded"), f"{longest} s", str(void),
              f'{esc(r["by"])}, {when(r.get("time", ""))}'] for host, r, longest, void in computers(day)]
     return ('\n<h3>The computers the checks ran on</h3>' + table(["Computer", "Load at the newest run", "Processors", "Longest wait for a place", "Runs that were NOT A RESULT, last day", "Newest run"], rows, numbers=(1, 2, 3, 4))
             + (f'<p class="note">{esc(used_line())}.</p>' if used_line() else "") + '<p class="note">From the records of the check runs. A load above the processors means the computer was overloaded: '
-              'a time-out then is not a result and is run again.</p>') if rows else ""
+              'a time-out then is not a result and is run again.</p>') + there if rows else there
 
 
 def flow_part():
@@ -16729,7 +17438,7 @@ def build_dashboard(summary, cards, agents):
     own lines changed (a task, a verdict, a merge, a question, a decision), so a save that changes none of these commits no dashboard."""
     from team_arch import card_components, components, vision
     from team_owner import owner_questions, owner_texts, person_list
-    from team_evid import docs_missing
+    from team_papers import docs_missing
     from team_checks import disk_lines
     f, disk = gather(summary, cards, agents), disk_lines()
     cfg, known, comps = f["cfg"], {c["task"]: c for c in cards}, components()
@@ -17163,7 +17872,8 @@ from team_inbox import assign
 from team_depth import depth_of
 from team_settings import config, settings
 from team_gate import doc_problem
-from team_evid import docs_missing, docs_unmerged, same
+from team_evid import same
+from team_papers import docs_missing, docs_unmerged
 from team_land import git, repository, stamp, tip_of, whole
 
 
@@ -17286,7 +17996,7 @@ def cmd_doc(a):
         raise Refused(f"{a.file} does not exist on the development branch, so it cannot need no change. Write it and record it (--state updated --commit <sha>); a document this project "
                       f"does not want is taken off the list by the coordinator: team.py setting {HUB} --key required_docs.{a.file} --value none")
     path = ROOT / f"docs/{a.task}.json"
-    from team_evid import DOC_RULES
+    from team_papers import DOC_RULES
     record = load(path) if path.exists() else {"task": a.task, "files": {}, "rules": DOC_RULES}
     entry = {"state": a.state, "by": a.role, "commit": a.commit or "", "reason": a.reason or "", "time": now(), "at": stamp()}
     if a.state == "updated":
@@ -17307,14 +18017,11 @@ def cmd_docs_check(a):
         raise Refused(f"There is no card of task {a.task}")
     card = load(path)
     from team_life import REFRESH, stage_of
-    from team_evid import docs_missing
+    from team_papers import docs_missing, said_of
     if stage_of(card) != REFRESH:
         raise Refused(f"Task {a.task} is at '{stage_of(card)}'. The documents are checked when the card is Closed, at '{REFRESH}'")
     if docs_missing(a.task):
         raise Refused(f"The documents of task {a.task} are not all recorded yet: {docs_missing(a.task)}")
-    from team_evid import docs_merge_lack
-    if docs_merge_lack(a.task):
-        raise Refused(f"The documents are checked as they are merged, and {docs_merge_lack(a.task)}")
     docs = load(ROOT / f"docs/{a.task}.json").get("files", {}) if (ROOT / f"docs/{a.task}.json").exists() else {}
     light = depth_of(card) == "light"
     if a.role != card.get("reviewer") and not (light and a.role == "product-manager"):
@@ -17324,7 +18031,7 @@ def cmd_docs_check(a):
     if len((a.evidence or "").split()) < 3:
         raise Refused("Say what you checked: --evidence \"<every sentence that says something was run or works is backed by the verdict>\"")
     from team_core import dump, journal, now
-    dump(f"docchecks/{a.task}.json", {"task": a.task, "by": a.role, "evidence": a.evidence, "time": now()})
+    dump(f"docchecks/{a.task}.json", {"task": a.task, "by": a.role, "evidence": a.evidence, "time": now(), "files": said_of(docs)})
     journal(a.role, "docs-check", task=a.task)
     print(f"The documents of task {a.task} are recorded as checked by {a.role}.")
     emit("docs-checked", a.role, a.task)   # with the scheduler on, the card is Done by this record
@@ -17332,14 +18039,22 @@ def cmd_docs_check(a):
 
 def close_documents(role, task):
     """A task that closes sends every document owner its assign."""
-    from team_evid import docs_missing
+    from team_checks import checks_of
+    from team_effect import merged_as
+    from team_evid import verdicts
+    from team_papers import docs_missing
     from team_settings import config
+    record, passed = merged_as(task) or {}, next((m for m in reversed(verdicts(task)) if m.get("result") == "PASS"), {})
+    runs = [f"{r.get('command') or 'check'} {r['result']} on {r['commit'][:12]} by {r['by']}" for r in checks_of(task) if r["result"] != "void"][-4:]
+    body = (f"What is true of task {task}, so that no sentence is a guess. Merged as: {record.get('commit') or 'no merge record'}{' into ' + record['branch'] if record.get('branch') else ''}. "
+            f"Check runs: {'; '.join(runs) or 'none recorded'}. Verdict: {'PASS by ' + passed['from'] + ' on ' + str(passed.get('refs', {}).get('commit', ''))[:12] + ', ' + passed['id'] if passed else 'none'}. "
+            f"All of it: team.py history {task}")
     owners = {}
     for name in docs_missing(task):
         owners.setdefault(config()["required_docs"][name], []).append(name)
     for owner, names in sorted(owners.items()):
         if owner != role:
-            assign(role, owner, task, f"Documents for task {task}: record {names} with team.py doc", {"for": "documents"})
+            assign(role, owner, task, f"Documents for task {task}: record {names} with team.py doc", {"for": "documents"}, body=body)
     if owners:
         print(f"Documents assign written for {sorted(o for o in owners if o != role)}.")
 
@@ -17539,6 +18254,11 @@ def cmd_doctor(a):
     from team_probes import faults
     for fault in faults():
         out("FAULT", f"the questions of the traits (setting probes): {fault}")
+    from team_slots import suggestion
+    if suggestion():
+        out("NOTE", suggestion())
+    from team_ci import doctor_lines as ci_lines
+    ci_lines(out, cfg, code)
     from team_joined import doctor_lines
     doctor_lines(out)
     from team_main import doctor_lines as main_lines
@@ -17645,12 +18365,14 @@ standing(): while a task is left, somebody owes something, a person is asked, or
 import sys
 from types import SimpleNamespace
 
+import re
+
 from team_agent import agent_state, job_text, own_job, seen_now
 from team_core import HUB, ROOT, load, on, open_by_role, open_messages, over, records
 from team_depth import depth_of
 from team_design import design_step
 from team_docs import based_on, batches
-from team_evid import docs_checked, docs_merge_lack, docs_missing
+from team_papers import docs_checked, docs_merge_lack, docs_missing
 from team_life import CREATED, REFRESH, REPORT, SETTLE, at, in_work
 from team_loop import limit_note, owed
 from team_owner import person_lines, person_list, hold, waiting
@@ -17659,6 +18381,7 @@ from team_place import place_due
 from team_plan import summary
 from team_roles import merge_role
 from team_rest import paused, resting, rests
+from team_short import shorten
 from team_settings import config
 
 NO_WORK = ("read the project goal", "copies ")   # nobody is woken for these alone: the first is read with the first task, the other is tidied in a turn
@@ -17737,6 +18460,9 @@ def why_still(card, cards, messages, agents):
 on("standing", standing)
 
 
+GOES_ON = re.compile(r"(?i)(next: *)?(go(es)? on|going on|continue|carry on|(the )?next part|part \w+\b|then (I |the )?(do|write|build|part))\b")
+
+
 def due_lines(a, cards, agents, messages, waits=None, lists=None, awake=False):
     """What this role owes now, one line each. `waits` and `lists`: waiting() and lists_owed(), for a caller that asks for many roles. An agent that is blocked, or that waits for an answer, owes nothing but the reading of its messages."""
     from team_queue import lists_owed
@@ -17763,15 +18489,17 @@ def due_lines(a, cards, agents, messages, waits=None, lists=None, awake=False):
                       if c["held_by"] == a.role and in_work(c) and c["task"] not in held_tasks and not (at(c, REPORT) and design_step(c))]
             lines += [f"design: {step[1]}" for c in ordered if at(c, REPORT) for step in [design_step(c)] if step and step[0] == a.role]
             lines += (lists_owed(cards) if lists is None else lists).get(a.role, [])
+            go = status.get("next", "").strip()   # a role that ended its turn in the middle of its own work: nobody else knows of the next part
+            lines += [f"you said that you go on with your own work ({shorten(go, 160)}): do it now, or say what you wait for (team.py status {a.role} --doing waiting --blocked \"<what>\" --next \"<what you do then>\")"] * bool(GOES_ON.match(go) and not lines)
             mine = {name for name, owner in config()["required_docs"].items() if owner == a.role}
             owed_docs = [(c["task"], mine & set(docs_missing(c["task"]))) for c in ordered if at(c, REFRESH)] if mine else []
             bases = batches() if any(names for _, names in owed_docs) else {}
             lines += [f"documents of task {task}: record {sorted(names)} with team.py doc; {based_on(bases, names, task)}" for task, names in owed_docs if names]
             merges = a.role == merge_role()
             lines += place_due(a.role) + owed_lines(a.role) if merges else []
-            lines += [docs_merge_lack(c["task"]) for c in ordered if merges and at(c, REFRESH) and not docs_missing(c["task"]) and docs_merge_lack(c["task"])]
+            lines += [docs_merge_lack(c["task"]) for c in ordered if merges and at(c, REFRESH) and not docs_missing(c["task"]) and docs_merge_lack(c["task"]) and not docs_checked(c, None, messages)]
             lines += [f"documents of task {c['task']}: every one is recorded. Check them against the verdict, then: team.py docs-check {a.role} {c['task']} --evidence \"...\""
-                      for c in ordered if at(c, REFRESH) and not docs_missing(c["task"]) and not docs_merge_lack(c["task"]) and docs_checked(c, None, messages)
+                      for c in ordered if at(c, REFRESH) and not docs_missing(c["task"]) and docs_checked(c, None, messages)
                       and (c.get("reviewer") == a.role or a.role == "product-manager" and depth_of(c) == "light") and f"team.py docs-check {a.role} " in docs_checked(c, None, messages) + f" team.py docs-check {a.role} "]
     from team_copies import copies_due
     job, over_ = own_job(a.role)
@@ -18095,6 +18823,13 @@ def fits(old, new):
             and (old.get(mine), new.get(mine)) == (old["held_by"], new["held_by"]))
 
 
+def assign_back(role, card, verdict, reason):
+    """A PASS that is taken back opens the review of the card again: the named return of the table, and an assign when somebody else took it back."""
+    write(role, card, {**card, "step": VERIFY, "held_by": card["reviewer"], "next": f"the PASS was taken back ({shorten(reason, 200)}): verify again, or give NOT PASS with each defect"}, record=True)
+    if role != card["reviewer"]:
+        assign(role, card["reviewer"], card["task"], f"Verify task {card['task']} again: its PASS was taken back", {"for": "verify", "cites": verdict["id"], "commit": verdict["refs"].get("commit", "")}, body=reason)
+
+
 on("holder-fits", fits)
 on("even", even)
 on("urgent", urgent)
@@ -18107,7 +18842,7 @@ on("late", late)
 """The records that are evidence, read and never written here: the verdicts and reports of a task, its verified points,
 its documents and their check, the hash of its acceptance list and the amendments to it. The table of moves
 (team_life.py) asks these functions; so do the save check and the views."""
-from team_core import VERIFY, is_verdict, ROOT, lines_of, load, messages_of, over, records, replied, HUB, finished, cancelled, there
+from team_core import VERIFY, emit, is_verdict, ROOT, lines_of, load, messages_of, over, records, replied, HUB, finished, cancelled, there
 from team_depth import depth_of
 import hashlib
 import json
@@ -18144,56 +18879,12 @@ def list_fault(card):
             f"(team.py criterion product-manager {card['task']} --id <point> --text \"...\" --amend --reason \"...\")")
 
 
-def docs_checked(card, given=None, messages=None):
-    """A text when the documents of a closed task have no check by a role that did not write them."""
-    task, reviewer = card["task"], card.get("reviewer")
-    path = ROOT / f"docs/{task}.json"
-    writers = {e.get("by") for e in (load(path).get("files", {}) if path.exists() else {}).values()}
-    may = {reviewer} | ({"product-manager"} if depth_of(card) == "light" else set())
-    seen = ROOT / f"docchecks/{task}.json"
-    found = [load(seen).get("by")] if seen.exists() else []
-    found += [m["from"] for m in list(records("message") if messages is None else messages) + ([given] if given and given.get("type") == "handover" else []) if m.get("task") == task and m["type"] == "handover" and m.get("result") == "done" and (m.get("refs") or {}).get("doc")]
-    ok = [r for r in found if r in may and (r not in writers or r == "product-manager" and depth_of(card) == "light")]
-    return "" if ok else (f"the documents of task {task} are not checked by a role that did not write them: team.py docs-check {reviewer or '<the reviewer>'} {task} "
-                          "--evidence \"<every sentence that says something was run or works is backed by the verdict>\"")
-
-
 def own_review(old, new):
     """True when this change makes one role the builder and the reviewer of a card, whichever of the two it names, or gives the review to the builder."""
     if new["held_by"] != HUB and new.get("step") == VERIFY and new["held_by"] == builder_of(new) and (not old or (old["held_by"], old.get("step")) != (new["held_by"], VERIFY)):
         return True
     pair = lambda c: (c.get("reviewer"), c["held_by"] if c["held_by"] != HUB and str(c.get("step", ""))[:1] in ("1", "2", "3") else builder_of(c))
     return bool(new.get("reviewer")) and new.get("status") != "Specified" and not over(new) and len(set(pair(new))) == 1 and (not old or old.get("status") == "Specified" or pair(old) != pair(new))
-
-
-DOC_RULES = 2   # a documents record first written by this version: an updated document counts once its commit is merged
-
-
-def docs_unmerged(task):
-    """Commits of documents recorded as updated that no merge record of the task shows: not the commit or the head of
-    the code's merge (documents that went with the code), and not covered by a merge of the documents. Empty for a
-    record of an earlier version."""
-    path = ROOT / f"docs/{task}.json"
-    record = load(path) if path.exists() else {}
-    if record.get("rules", 0) < DOC_RULES:
-        return []
-    merged = [load(p) for p in sorted((ROOT / "landed").glob(f"{task}--*.json"))] if (ROOT / "landed").is_dir() else []
-    have = [c for m in merged for c in [m.get("commit"), m.get("head"), *m.get("covers", [])] if c]
-    return sorted({e["commit"] for e in record.get("files", {}).values() if e.get("state") == "updated" and e.get("commit") and not any(same(e["commit"], h) for h in have)})
-
-
-def docs_merge_lack(task):
-    """A text when a document of the task was updated at a commit that no merge record shows."""
-    from team_roles import merge_role
-    left = docs_unmerged(task)
-    return "" if not left else (f"the documents of task {task} are not merged: commit {', '.join(left)} is in no merge record. The merge is recorded: "
-                                + landed_form(merge_role(), task, documents=True))
-
-
-def docs_missing(task):
-    path = ROOT / f"docs/{task}.json"
-    done = load(path)["files"] if path.exists() else {}
-    return [name for name in config()["required_docs"] if name not in done]
 
 
 def same(one, two):
@@ -18288,7 +18979,7 @@ def unread_tests(task):
 
 def reported(task, builder):
     """The commit the builder named last on this task, or a later one of a PASS that adds the reviewer's own tests to it; or None."""
-    named = [m for m in thread(task) if (m["from"] == builder or m.get("own_tests")) and m.get("refs", {}).get("commit")]
+    named = [m for m in thread(task) if (m["from"] == builder and (m["type"] == "handover" or m.get("refs", {}).get("replaces")) or m.get("own_tests") or m["type"] == "assign" and m["refs"].get("for") == "difference") and m.get("refs", {}).get("commit")]   # a word on another commit is no report; one after a PASS is, and the reviewer got the difference to check
     return named[-1]["refs"]["commit"] if named else None
 
 
@@ -18328,6 +19019,15 @@ def batch_fail(card):
     return runs[-1] if runs and runs[-1]["result"] == "fail" and runs[-1].get("tasks") else None
 
 
+def retraction(card):
+    """The record that takes the last PASS of this card back, or None."""
+    from team_checks import taken_back
+    seen = verdicts(card["task"])
+    if not seen or seen[-1]["result"] != "PASS":
+        return None
+    return next((r for r in taken_back(card["task"]) if not r.get("strikes") and r["seq"] >= seen[-1].get("seq", 0)), None)
+
+
 def returned(card):
     """What brought the card back after its last verdict: (the number of the message it came after, the reason in words), or None.
     A NOT PASS, a failed check of the merge role, or a report that names another commit than the PASS."""
@@ -18339,6 +19039,9 @@ def returned(card):
         return last["seq"], f"{last['id']} says NOT PASS"
     if fail:
         return fail["seq"], (f"{fail['by']} looked at the same commit {fail['commit']} after the PASS and says no" if fail["command"] == "review" else f"the merge check failed for this task after the PASS ({fail['command']}, commit {fail['commit']})")
+    back = retraction(card)
+    if back:
+        return back["seq"], f"{back['by']} took the PASS back: {back.get('body', '')}"
     on = last.get("refs", {}).get("commit") or verified(task)
     moved = [m for m in thread(task) if m["type"] in ("handover", "info") and m["from"] in (builder_of(card), HUB) and m.get("seq", 0) > last.get("seq", 0)
              and m.get("refs", {}).get("commit") and on and not same(m["refs"]["commit"], on)]
@@ -18354,6 +19057,8 @@ def stale_pass(task):
     card = load(ROOT / f"tasks/{task}.json")
     if merge_fail(card):
         return f"Task {task} cannot be merged: {returned(card)[1]}. It goes back to its builder; a new commit is reported and reviewed first"
+    if retraction(card):
+        return f"Task {task} cannot be merged: {returned(card)[1]}. Its reviewer gives a new verdict first"
     pr = (seen[-1]["refs"].get("pr") if seen else None) or card.get("pr")
     head, commit = head_of(pr, messages) if pr else reported(task, builder_of(card)), verified(task)
     if head and commit and not same(head, commit):
@@ -18430,6 +19135,8 @@ def list_lacks(card, text=None):
     if text is None and points_lack(task):
         return ["a list whose every point can be checked: " + points_lack(task)]
     now_hash, checks = text or list_hash(task), list_records(task, "check")
+    if any(r.get("hash") == now_hash and r.get("change_of") and r.get("by") == card.get("reviewer") for r in list_records(task, "read")):   # a small change, read and answered for in one step (team_small)
+        return []
     mine = [r for r in checks if r.get("hash") == now_hash]
     said = lambda r: f"{r.get('result')} on {r.get('time')}, by {r.get('by')}: {shorten(str(r.get('evidence', '')), 160)}"
     lacks = [] if mine else ["a check of its acceptance list as it reads now (" + (f"the last check, {said(checks[-1])}, was of an earlier text; " if checks else "")
@@ -18451,6 +19158,8 @@ def list_steps(card):
     from team_roles import settle_role
     if not (ROOT / f"acceptance/{card['task']}.json").exists():
         return [(settle_role(), f"an acceptance list (team.py criterion {settle_role()} {card['task']} --id A1 --text ... --check ... --expect ...); then it is checked by another role, called final, and read by the reviewer")]
+    for text in filter(None, emit("small-change", card) if list_lacks(card) else []):
+        return [(card["reviewer"], text)]
     return [(checker_for(card) if x.startswith("a check of its acceptance list as it reads now") else card["reviewer"] if x.startswith("the reading") else settle_role(), x) for x in list_lacks(card)]
 
 
@@ -18614,7 +19323,7 @@ def challenges(summary, cards, agents, messages, verdicts, circle):
     """Everything in the way, as lines: kind, task, from, to, what, what is needed and from whom, since when, and
     whether the line comes from an agent's own status line (such a line never counts as a change of the project)."""
     from team_agent import FAIL_LIMIT, REPEAT_LIMIT, repeated_failures
-    from team_evid import docs_missing
+    from team_papers import docs_missing
     by_id, out = {c["task"]: c for c in cards}, []
     add = lambda kind, task, what, need, since="", sender="", to="", moving=False: out.append(
         {"kind": kind, "task": task, "from": sender, "to": to, "what": what, "need": need, "since": since, "moving": moving})
@@ -18816,8 +19525,9 @@ import sys
 import tempfile
 from pathlib import Path
 
-from team_core import HUB, ROOT, STEPS, Refused, load, now
+from team_core import HUB, ROOT, STEPS, Refused, emit, load, now
 from team_kept import trial, written
+from team_settings import settings
 from team_evid import builder_of, verdicts, thread
 
 REPORT, SETTLE = STEPS[2], STEPS[3]
@@ -19017,7 +19727,7 @@ def handover_rules(a, card):
             a.said_places = True
             lost = nowhere([a.task], commit_of(a))
             out.update({"ran_nowhere": lost} if lost else {})
-    if (a.result == "done" and card.get("builder") == a.role or a.result == "PASS" and card.get("reviewer") == a.role) and card.get("adds"):
+    if (a.result == "done" and card.get("builder") == a.role or a.result == "PASS" and card.get("reviewer") == a.role) and (card.get("adds") or settings().get("counters")):
         from team_land import added_only
         out["adds"] = added_only(card, commit_of(a))
     if a.result == "done" and builder_of(card) == a.role and card.get("kind") != "documents":
@@ -19029,10 +19739,30 @@ def handover_rules(a, card):
     return out
 
 
+def on_card(a, text):
+    """--follow-up "<card>: <text>": the finding is a point on the list of that card, when it has not started. True when it was put there."""
+    task, _, said = text.partition(": ")
+    path = ROOT / f"tasks/{task.strip()}.json"
+    if not said.strip() or re.search(r"\s", task.strip()) or not path.exists():
+        return False
+    other = load(path)
+    if other["status"] != "Specified" or task.strip() == a.task:
+        print(f"Task {other['task']} is {other['status']}, so its list takes no new point: the finding becomes a card of its own.")
+        return False
+    listed = load(ROOT / f"acceptance/{other['task']}.json") if (ROOT / f"acceptance/{other['task']}.json").exists() else {"task": other["task"], "criteria": []}
+    n = 1 + sum(str(c["id"]).startswith("F") for c in listed["criteria"])
+    for _ in emit("add-point", a, other["task"], {"id": f"F{n}", "text": said.strip(), "passes": False, "evidence": "", "checked_by": "", "commit": "", "from_review": a.task}, listed):
+        print(f"Point F{n} written on the list of task {other['task']}: {said.strip()} Its writer says how it is checked: team.py criterion product-manager {other['task']} --id F{n} --text \"...\" --check \"...\" --expect \"...\"")
+    return True
+
+
 def followup(a, record):
     """A finding outside the closed list becomes a card of its own, which the plan then owes a reviewer and an acceptance list."""
-    parent, n = load(ROOT / f"tasks/{a.task}.json"), 1
+    parent, n, own = load(ROOT / f"tasks/{a.task}.json"), 1, []
     for text in record.get("followup") or []:
+        if not on_card(a, text):
+            own.append(text)
+    for text in ["; ".join(f"({i}) {t}" for i, t in enumerate(own, 1)) if len(own) > 1 else own[0]] if own else []:   # several small ones of one verdict are one card
         while (ROOT / f"tasks/{a.task}-f{n}.json").exists():
             n += 1
         card = {"task": f"{a.task}-f{n}", "title": f"Follow-up of task {a.task}", "status": "Specified", "step": STEPS[0], "held_by": HUB,
@@ -19061,6 +19791,73 @@ def merge_text(card, commit):
     if card.get("person_step"):   # the merge waits for the person; the duty says for what
         person = f" This task needs a person first ({card['person_step']}): the merge waits for that." + person
     return f"Merge task {card['task']}: PASS on commit {commit}.{person} All passed work goes on one commit, which is checked before the branch moves: team.py candidate {merge_role()}. A merge made another way is recorded: {landed_form(merge_role(), card['task'], head=commit)}"
+```
+
+## `team_fresh.py`
+
+```python
+"""The records of the others, fetched and nothing else: team.py fetch. A refusal that may rest on a record nobody has fetched yet is asked once more on the records of now, and a
+run that waited for its place hears of an order that came meanwhile. Nothing here writes a record; git takes the shared copy in only when nothing of this folder is in its way."""
+import os
+import subprocess
+import sys
+
+from team_core import ROOT, open_by_role
+
+SHARED = "refs/remotes/origin/team-state"
+BUILT = ("BOARD.md", "board.json", "DASHBOARD.html")   # what the tool builds anew: never in the way
+NOT_AGAIN = ("check", "after-join", "replay", "unsaved", "landed", "turn", "turn-text", "publish", "fetch", "prove", "candidate")   # steps of a save, which fetches itself, and commands that run tests or write outside the state
+
+
+def git(*args):
+    from team_settings import LIMITS
+    try:
+        got = subprocess.run(["git", "-C", str(ROOT), *args], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=LIMITS["LIMIT_FETCH"], env={**os.environ, "LC_ALL": "C", "GIT_TERMINAL_PROMPT": "0"})
+    except (OSError, subprocess.TimeoutExpired) as why:
+        return print(f"NOTE git {args[0]} gave no answer ({type(why).__name__})", file=sys.stderr)
+    return got.stdout.decode("utf-8", "replace").strip() if got.returncode == 0 else None
+
+
+def pull():
+    """Take in what the others shared: "new" (records came in), "same" (this copy has them all), "stale" (records of this folder that are not shared are in the way) or "away" (no server answered)."""
+    if git("remote", "get-url", "origin") is None or git("fetch", "-q", "origin", f"+refs/heads/team-state:{SHARED}") is None:
+        return "away"
+    if git("merge-base", "--is-ancestor", SHARED, "HEAD") is not None:
+        return "same"
+    for name in BUILT:
+        if git("ls-files", "--error-unmatch", "--", name) is not None:
+            git("checkout", "-q", "--", name)
+    return "new" if git("merge", "-q", "--ff-only", SHARED) is not None else "stale"
+
+
+def once_more(args, words):
+    """After a refusal: when records of others came in that this copy did not hold, the same command is asked again on them, once. Returns a word for the refusal when they could not be taken in."""
+    if os.environ.get("KIT_ASKED_AGAIN") or not (ROOT / ".role").exists() or args.command in NOT_AGAIN or not (ROOT / ".git").exists():
+        return ""
+    found = pull()
+    if found == "new":
+        from team_core import UNDO
+        UNDO.back()
+        sys.stdout.flush()
+        print("FETCHED records of the others that this copy did not hold; the command is asked again on them.", file=sys.stderr, flush=True)
+        os.execve(sys.executable, [sys.executable, "-B", sys.argv[0], *words], {**os.environ, "KIT_ASKED_AGAIN": "1"})
+    return " (Records of others are on the server and not here, because yours are not shared yet: save first, then ask again.)" if found == "stale" else ""
+
+
+def cmd_fetch(a):
+    """Only fetch the records of the others. --orders: asked by checks.sh when a run has its place: the open orders for this role that came in since then, one line each, and exit 3."""
+    had = {m["id"] for m in open_by_role().get(a.role, [])}
+    found = pull()
+    if a.orders is None:
+        return print({"new": "FETCHED: the records of the others are here.", "same": "FETCHED: nothing new, this copy holds every shared record.",
+                      "stale": f"NOT TAKEN IN: records of this folder are not shared yet, and the new ones of the others wait for them. Save: ../state/sync.sh {a.role} \"<task and step>\"",
+                      "away": "NOT FETCHED: the shared copy cannot be reached. You read the last copy of this computer."}[found]) or int(found in ("stale", "away"))
+    from team_core import read_time
+    since = [m for m in open_by_role().get(a.role, []) if m["type"] in ("assign", "decision") and (m["id"] not in had or read_time(m["time"]) is not None and read_time(m["time"]).timestamp() >= a.orders - 60)]
+    for m in since:
+        print(f"ORDER {m['id']} from {m['from']}, task {m['task']}: {m['subject']}")
+    if since:
+        sys.exit(3)
 ```
 
 ## `team_gap.py`
@@ -19582,7 +20379,7 @@ def main_seen(a):
 def landed_documents(a):
     """Record that the documents of a closed task were merged: every commit a document was recorded at is covered by it."""
     from team_core import journal, now
-    from team_evid import docs_missing, docs_unmerged
+    from team_papers import docs_missing, docs_unmerged
     from team_life import REFRESH, stage_of
     from team_land import git, stamp
     card = card_of(a.task)
@@ -19679,6 +20476,120 @@ def stages_passed(task, lines=None):
         left.remove(nxt)
         out += passed(nxt["was"], nxt["stage"])
         at = nxt["stage"]
+```
+
+## `team_host.py`
+
+```python
+"""The code host as the checks see it, behind one small interface. A host is a class with these methods; HOSTS names it by the word of the setting checks.ci.host, and nothing
+else in the kit knows which one it is. Each asks with the sign-in that is on the computer already: no key is read, kept or printed here.
+  signed_in()                 "" when the sign-in works, else why not
+  start(workflow, branch, inputs)   start this workflow on this branch
+  runs(workflow)              the newest runs of it: [{"id", "branch", "commit", "state", "result", "url"}]; state: queued | running | ended
+  look(run)                   one run, the same fields
+  jobs(run)                   its jobs: [{"id", "name", "state", "result", "machine", "labels", "seconds", "red"}]; red: the steps that failed
+  log(job)                    what the job printed, or ""
+  stop(run)                   end a run that this kit started
+  by_hand(workflow)           True, False, or None when nobody can tell: may it be started by hand?
+  machines()                  the labels of the machines that are known, or None when this sign-in may not read them
+result: pass | fail | cancelled | timeout | other. A question that got no answer raises NoAnswer; nothing is guessed."""
+import base64
+import json
+import subprocess
+from datetime import datetime
+
+from team_short import shorten
+
+
+class NoAnswer(Exception):
+    pass
+
+
+def seconds(start, end):
+    try:
+        read = lambda text: datetime.fromisoformat(text.replace("Z", "+00:00"))
+        return max(0, int((read(end) - read(start)).total_seconds()))
+    except (AttributeError, ValueError) as why:   # a job that never began has no times
+        return len(str(why)) * 0
+
+
+class GitHub:
+    """GitHub Actions, asked by its own program gh."""
+    RESULT = {"success": "pass", "failure": "fail", "cancelled": "cancelled", "timed_out": "timeout", "skipped": "skipped", "neutral": "pass"}
+
+    def __init__(self, repository):
+        self.at = f"repos/{repository}"
+
+    def ask(self, path, *more, given=None, plain=False):
+        try:
+            got = subprocess.run(["gh", "api", f"{self.at}{path}", *more], input=given, stdin=None if given is not None else subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
+        except FileNotFoundError:
+            raise NoAnswer("the program gh is not on this computer")
+        except subprocess.TimeoutExpired:
+            raise NoAnswer("the code host gave no answer in 60 seconds")
+        text = got.stdout.decode("utf-8", "replace")
+        if got.returncode:
+            raise NoAnswer(" ".join(got.stderr.decode("utf-8", "replace").split())[-300:] or f"gh ended with exit code {got.returncode}")
+        try:
+            return text if plain else json.loads(text) if text.strip() else {}
+        except ValueError:
+            raise NoAnswer("the code host answered with something that is no record")
+
+    def signed_in(self):
+        try:
+            return "" if self.ask("").get("full_name") else "the code host does not know the repository"
+        except NoAnswer as why:
+            return str(why)
+
+    def start(self, workflow, branch, inputs):
+        self.ask(f"/actions/workflows/{workflow}/dispatches", "-X", "POST", "--input", "-", given=json.dumps({"ref": branch, "inputs": inputs}).encode())
+
+    def one(self, r):
+        return {"id": str(r["id"]), "branch": r.get("head_branch") or "", "commit": r.get("head_sha") or "", "url": r.get("html_url") or "", "result": self.RESULT.get(r.get("conclusion"), "other") if r.get("conclusion") else "",
+                "state": "ended" if r.get("status") == "completed" else "running" if r.get("status") == "in_progress" else "queued"}
+
+    def runs(self, workflow):
+        return [self.one(r) for r in self.ask(f"/actions/workflows/{workflow}/runs?per_page=50").get("workflow_runs", [])]
+
+    def look(self, run):
+        return self.one(self.ask(f"/actions/runs/{run}"))
+
+    def jobs(self, run):
+        out, page = [], 1
+        while True:
+            found = self.ask(f"/actions/runs/{run}/jobs?per_page=100&page={page}").get("jobs", [])
+            for j in found:
+                one = self.one({**j, "id": j["id"]})
+                out.append({"id": str(j["id"]), "name": j.get("name") or "a job without a name", "state": one["state"], "result": one["result"], "machine": j.get("runner_name") or "", "labels": j.get("labels") or [],
+                            "seconds": seconds(j.get("started_at"), j.get("completed_at")), "red": [s.get("name") or "" for s in j.get("steps") or [] if s.get("conclusion") == "failure"]})
+            if len(found) < 100:
+                return out
+            page += 1
+
+    def log(self, job):
+        try:
+            return self.ask(f"/actions/jobs/{job}/logs", plain=True)
+        except NoAnswer as why:
+            return f"(its log could not be read: {why})"
+
+    def stop(self, run):
+        self.ask(f"/actions/runs/{run}/cancel", "-X", "POST")
+
+    def by_hand(self, workflow):
+        try:
+            text = base64.b64decode(self.ask(f"/contents/.github/workflows/{workflow}").get("content", "")).decode("utf-8", "replace")   # as the default branch holds it: only there it can be started
+        except NoAnswer as why:
+            return False if "404" in str(why) else None
+        return "workflow_dispatch" in text
+
+    def machines(self):
+        try:
+            return sorted({label["name"] for m in self.ask("/actions/runners?per_page=100").get("runners", []) for label in m.get("labels", [])})
+        except NoAnswer as why:
+            return print(f"NOTE the machines of the code host cannot be listed with this sign-in ({shorten(str(why), 120)})")
+
+
+HOSTS = {"github": GitHub}
 ```
 
 ## `team_inbox.py`
@@ -20145,7 +21056,7 @@ taken back on that branch, which the files say and not the words of a commit; no
 since, which is a question and no lack; off it by a decision or by a later task; or decided off it and still there."""
 import re
 
-from team_core import HUB, ROOT, load, on, records
+from team_core import HUB, ROOT, Refused, load, on, records
 from team_depth import PROVEN
 from team_effect import allowed, command, without
 from team_content import BACK, REPLACED, THERE, UNKNOWN, UNSURE, at_hand, fates, owners
@@ -20204,6 +21115,13 @@ def branch_tip(root):
     return git(root, "rev-parse", "--verify", "-q", f"refs/remotes/origin/{dev}^{{commit}}") or f"refs/heads/{dev}"
 
 
+def one_commit(task, code, commit):
+    """Refuse to guess: the folder `code` stands on newer work of this task than its report, so a fault could be planted in either."""
+    stands, full = git(code, "rev-parse", "--verify", "-q", "HEAD^{commit}"), git(code, "rev-parse", "--verify", "-q", commit + "^{commit}")
+    if stands and full and stands != full and git(code, "merge-base", "--is-ancestor", full, stands) is not None and git(code, "merge-base", "--is-ancestor", stands, branch_tip(code)) is None:
+        raise Refused(f"{code} stands on commit {stands[:12]}, and task {task} was reported at {full[:12]}, an older one. Say which one the fault is planted in: --commit {stands[:12]} or --commit {full[:12]}")
+
+
 def newer_commit(card, commit):
     """Why a verdict on this commit speaks of old work: the branch that holds it goes on after it. "" when it is the end of a branch, when the
     development branch holds it already, and where nothing can be asked (shared_lack says so)."""
@@ -20223,7 +21141,7 @@ def newer_commit(card, commit):
     head, name = min(ends, key=lambda e: (after(e[0]), e[1]))
     return (f"a newer commit exists: the branch {name} is at {head[:12]}, {after(head)} after {full[:12]}. Judge the change instead: read git diff {full[:12]} {head[:12]} and verify each point on {head[:12]}, once its builder "
             f"named it. Ask for that: team.py send {card['held_by']} --to {HUB} --type question --task {card['task']} --subject \"the branch went on after the report\" --need \"{builder_of(card)} names {head[:12]}: "
-            f"team.py send {builder_of(card)} --to {HUB} --type info --task {card['task']} --subject 'the branch goes on' --ref commit={head[:12]}\"")
+            f"team.py send {builder_of(card)} --to {HUB} --type info --task {card['task']} --subject 'the branch goes on' --ref replaces={full[:12]} --ref commit={head[:12]}\"")
 
 
 def accepted(dev):
@@ -20676,14 +21594,15 @@ def shared_lack(commit, root=None):
         print(f"NOTE the server did not answer, so nobody can say now whether commit {commit} is shared; the join asks again.")
         return ""
     return (f"commit {commit} is on no branch of the shared repository, so nobody else can read, check or join it. The one who made it shares it first: git push -u {'origin' if 'origin' in remote else remote[0]} {full()[:12]}:refs/heads/<its branch>"
-            if full() else f"the repository has no commit {commit}. Name one that is there (git rev-parse HEAD), and share it first (git push -u origin HEAD)")
+            if full() else f"the repository has no commit {commit} (it was looked for in {root}). When that is not the folder of the code, name it: --root <folder>. Else name a commit that is there (git rev-parse HEAD), and share it first (git push -u origin HEAD)")
 
 
 def added_only(card, commit):
     """The promise of a card that only adds lines to a file (field `adds`), checked in git: no line that was there on the
     development branch is changed or gone at this commit. Gives what the record says; "" when the card promises nothing."""
     from team_arch import base_of
-    paths, root = card.get("adds") or [], repository(None)
+    from team_settings import settings
+    paths, root = [*(card.get("adds") or []), *[p for p in settings().get("counters") or {} if p not in (card.get("holds") or []) + (card.get("adds") or [])]], repository(None)
     if not paths:
         return ""
     base = base_of(root, commit)[0] if root and commit and git(root, "rev-parse", "--verify", "-q", commit + "^{commit}") else None
@@ -20691,7 +21610,7 @@ def added_only(card, commit):
         print(f"NOTE whether task {card['task']} only adds lines to {', '.join(paths)} was not checked: no repository at hand holds the commit and the development branch.")
         return "not checked"
     for path in [p for p in (whole(root, "diff", "--name-only", "-z", "--no-renames", base, commit, "--", *paths) or "").split("\0") if p]:
-        gone = lines_gone(whole(root, "show", f"{base}:{path}"), whole(root, "show", f"{commit}:{path}"))
+        gone = lines_gone(*(outside_rule(path, whole(root, "show", f"{at}:{path}")) for at in (base, commit)))
         if gone:
             raise Refused(f"Task {card['task']} only adds lines to {path}, and commit {commit[:12]} changes or removes {gone} (against {base[:12]}). "
                           f"Take that change out, or have the file moved to --holds: team.py card coordinator {card['task']} --holds \"<what it holds>,{path}\" --adds \"<the others, or none>\"")
@@ -20722,6 +21641,13 @@ def own_tests(a, card, given):
         raise Refused(f"From {was[:12]} to {now[:12]} tests of the builder are changed or removed: {', '.join(broken)}. A reviewer only adds: take that out, and put your test in a file of its own or below the lines that are there. "
                       "A test of the builder that is wrong is a defect and goes back to its builder")
     return {"own_tests": tests, "own_tests_on": was}
+
+
+def outside_rule(path, text):
+    """The text of a file without the lines that every task may change by the rule of the project (setting counters)."""
+    from team_settings import settings
+    rule = (settings().get("counters") or {}).get(path)
+    return text if not rule or not text else "".join(line for line in text.splitlines(True) if not re.search(rule, line))
 
 
 def lines_gone(was, now):
@@ -21035,14 +21961,14 @@ MOVES = [
      "a PASS gives the card to the merger; a NOT PASS gives it back to its builder"),
     (CLOSE, REFRESH, "close", "a PASS on one commit, the record of the merge of that task (team.py landed), every task of --passes-after Done, and tests the reviewer wrote itself read by the builder; where the base moved and the project names a full check, one recorded pass of it on the merged tree",
      "merger (the coordinator when the project has none)", "team.py landed <role> NN --branch <branch> --commit <id> --head <id>", "the merge record closes the card and sends each document owner its duty"),
-    (REFRESH, SELECT, "done", "every required document is recorded, each commit a document was updated at is merged (the code's merge, or team.py landed ... --for documents), and the documents are checked by a role that did not write them (team.py docs-check); the tool rebuilds the dashboard and runs the scheduler",
+    (REFRESH, SELECT, "done", "every required document is recorded, the documents are checked by a role that did not write them (team.py docs-check), and then each commit a document was updated at is merged (the code's merge, or team.py landed ... --for documents); the tool rebuilds the dashboard and runs the scheduler",
      "document owners, then the reviewer", "team.py doc <role> NN --file <document> --state updated|no-change ... ; team.py docs-check <reviewer> NN --evidence ...",
      "the last document record asks the reviewer to check them; its hand-over makes the card Done"),
     # the named returns
     (VERIFY, REPORT, "not pass", "a verdict NOT PASS of the card's reviewer", "reviewer", "team.py finish <reviewer> --task NN --result \"NOT PASS\" --defect \"<class>: ...\"", "gives the card back to its builder"),
     (REPORT, VERIFY, "fix", "the builder's hand-over after a NOT PASS, which answers every defect (--fixed); Settle is passed because the defect list is closed",
      "builder", "team.py finish <builder> --task NN --result done --ref commit=<head> --fixed ...", "gives the card to its reviewer again"),
-    (CLOSE, VERIFY, "late push", "a report of the builder that names another commit than the one the PASS stands on", "builder", "team.py finish <builder> --task NN --result done --ref commit=<new head> ...",
+    (CLOSE, VERIFY, "late push", "a report of the builder that names another commit than the one the PASS stands on, or the PASS taken back before its merge", "builder, or the reviewer", "team.py finish <builder> --task NN --result done --ref commit=<new head> ... ; team.py retract <reviewer> NN --reason \"...\"",
      "gives the card back to its reviewer"),
     (CLOSE, REPORT, "merge fail", "a failed check that the merge role recorded for this task alone, after the last PASS (team.py checked; a batch that failed is split first, a void run says nothing)", "merger (the coordinator when the project has none)",
      "team.py checked <role> NN --commit <id> --result fail --command ... --minutes N --body \"<its last lines>\"", "gives the card back to its builder with the command, the load, the minutes and the last lines of that run"),
@@ -21293,7 +22219,8 @@ def evidence(name, card, given=None):
                                      or any(m.get("seq", 0) > seen[-1].get("seq", 0) for m in found))
         return "" if ok else "no hand-over of the builder that answers the defects of a NOT PASS (--fixed)"
     if name == "late push":
-        return "" if late_push(task, builder, given if given.get("refs") or given.get("commit") else None) or given.get("commit") else "no report of the builder that names another commit than the PASS"
+        from team_evid import retraction
+        return "" if retraction(card) or late_push(task, builder, given if given.get("refs") or given.get("commit") else None) or given.get("commit") else "no report of the builder that names another commit than the PASS"
     if name == "merge fail":
         from team_evid import batch_fail, merge_fails
         return "" if merge_fails(card) else ("no failed check of the merge role for this task alone" + (
@@ -21313,10 +22240,8 @@ def evidence(name, card, given=None):
             return unread_tests(task)
         return "" if merged else "no record of the merge: " + landed_form(merge_role(), task)
     if name == "done":
-        from team_evid import docs_missing
-        from team_depth import strict
-        from team_evid import docs_checked, docs_merge_lack
-        return f"no document record for {docs_missing(task)}" if docs_missing(task) else docs_merge_lack(task) or (docs_checked(card, given) if strict(card) else "")
+        from team_papers import docs_missing, docs_checked, docs_merge_lack
+        return f"no document record for {docs_missing(task)}" if docs_missing(task) else docs_checked(card, given) or docs_merge_lack(task)
     return ""
 
 
@@ -21393,6 +22318,161 @@ def check(old, new, role, given=None, owner_said=None, by=None, reason=None):
     if entry["move"] == "fix":
         entry["why"] = "Settle is passed: the reviewer checks the answers to its own closed defect list"
     return entry
+```
+
+## `team_lists.py`
+
+```python
+"""The life of an acceptance list before the start: its check, the final word, its reading by the reviewer (listchecks/). And the short way for a small change of a list that went the whole
+way already: one step in place of three. Its reviewer sees the difference and answers for it (team.py list-read <reviewer> NN --change
+--evidence ...); that record stands for the check, the final word and the reading of the text as it is now. Before the start only; a started list changes by an amendment, as before."""
+from pathlib import Path
+
+from team_cards import criteria_of, save_list
+from team_core import HUB, ROOT, Refused, card_of, dump, emit, journal, new_id, now, on, quoted, records
+from team_evid import counted, list_hash, list_of, list_records, points_lack
+from team_short import shorten
+
+MOST = 2   # points that may differ from the last text that went the whole way
+
+
+def points(task):
+    """{id: what the point says} of the list as it is now, with all that a check reads."""
+    return {c["id"]: {k: c.get(k, "") for k in ("text", "check", "expect", "level")} for c in list_of(task)["criteria"] if not c.get("moved")}
+
+
+def differ(was, new):
+    return {k: (was.get(k), new.get(k)) for k in sorted({*was, *new}) if was.get(k) != new.get(k)}
+
+
+def whole_way(task):
+    """The reading of a text that was checked with a pass, called final and read, with the points it had: of several the one nearest to the text of now, and of equal ones the last that was read. None when there is none."""
+    passed = {r["hash"] for r in list_records(task, "check") if r.get("result") == "pass"} & {r["hash"] for r in list_records(task, "final")}
+    order = [e.get("hash") for e in records("journal") if e.get("event") == "list-read" and e.get("task") == task]   # a time holds minutes only; a journal is written in order
+    last = {text: n for n, text in enumerate(order)}
+    return min((r for r in list_records(task, "read") if r.get("points") and r["hash"] in passed), key=lambda r: (len(differ(r["points"], points(task))), -last.get(r["hash"], -1)), default=None)
+
+
+def small_change(card):
+    """{id: (what the point said, what it says now)} when the short way is open for this list; else {}."""
+    task, base = card["task"], whole_way(card["task"]) if card["status"] == "Specified" else None
+    if not base or base["hash"] == list_hash(task) or points_lack(task):
+        return {}
+    found = differ(base["points"], points(task))
+    return found if len(found) <= MOST and all(n for _, n in found.values()) else {}   # a point that went is no small change
+
+
+def step(card):
+    """The one step that is left on the short way, in words; "" where it is not open."""
+    if not small_change(card) or list_of(card["task"]).get("by") == card.get("reviewer") or not card.get("reviewer"):
+        return ""
+    return (f"the reading of a small change of its acceptance list ({', '.join(small_change(card))}): team.py list-read {card['reviewer']} {card['task']} --change --evidence \"<what you checked about it>\". "
+            "It stands for the check, the final word and the reading")
+
+
+def read_change(a, card):
+    found, base = small_change(card), whole_way(card["task"])
+    if a.role != card.get("reviewer") or list_of(a.task).get("by") == a.role:
+        raise Refused(f"A small change of the list of task {a.task} is read by its reviewer ({card.get('reviewer') or 'none yet'}), who did not write it")
+    if not found:
+        raise Refused(f"The short way is not open for the list of task {a.task}: " + ("no earlier text of it was checked, final and read by this version" if not base else
+                      "it is the text that was read" if base["hash"] == list_hash(a.task) else f"more than {MOST} points differ from the text that was read, one went, or one cannot be checked as it is written")
+                      + ". The whole way: list-check, list-final, list-read")
+    for one, (was, new) in found.items():
+        print(f"POINT {one}\n  was: " + (" | ".join(v for v in was.values() if v) if was else "not there") + "\n  now: " + " | ".join(v for v in new.values() if v))
+    if len((a.evidence or "").split()) < 3:
+        raise Refused(f"Say what you checked about this change: team.py list-read {a.role} {a.task} --change --evidence \"<it can be checked, it fits the others, and what you found>\"")
+    dump(f"listchecks/{a.task}--{a.role}--read-{list_hash(a.task)}.json", {"task": a.task, "kind": "read", "hash": list_hash(a.task), "by": a.role, "time": now(), "change_of": base["hash"], "evidence": a.evidence})
+    journal(a.role, "list-read", task=a.task, hash=list_hash(a.task))
+    print(f"Recorded: the small change of the acceptance list of task {a.task} is checked and read in one step.")
+
+
+
+def cmd_list(a):
+    """The life of an acceptance list before the assign: its check (list-check), the word that it is final (list-final), the
+    reading by the card's reviewer (list-read). Each record names the text it is about by its hash, so any change of the text clears it."""
+    from team_evid import checker_for, counted, list_hash, list_records, points_lack
+    from team_roles import kind_of
+    kind, card = a.command[5:], card_of(a.task)
+    if getattr(a, "change", None):
+        return read_change(a, card) or emit("schedule", a.role) and None
+    if not criteria_of(a.task)["criteria"]:
+        raise Refused(f"Task {a.task} has no acceptance list yet (team.py criterion)")
+    named = [" ".join(f.split()) for f in getattr(a, "fault", None) or []]
+    if named:
+        if a.role == card.get("builder") or min(len(f.split()) for f in named) < 3:
+            raise Refused(f"The faults that the builder of task {a.task} plants are named by another role, each in three words or more: what is broken, and where")
+        dump(f"listchecks/{a.task}--{a.role}--faults-{new_id(a.role)}.json", {"task": a.task, "kind": "faults", "by": a.role, "faults": named, "time": now()})
+        journal(a.role, "list-faults", task=a.task)
+        print(f"Recorded: {a.role} chose {len(named)} fault{'s' if len(named) > 1 else ''} for the builder of task {a.task} to plant (team.py prove ... --chosen-by {a.role}).")
+        if card["status"] != "Specified" or a.role != card.get("reviewer"):
+            return None   # the reading was before the start, or is another role's
+    text, begun = list_hash(a.task), card["status"] != "Specified"
+    if begun and (kind != "read" or a.traits_add):
+        raise Refused(f"Task {a.task} has started: its list is frozen, and a change is an amendment (team.py criterion product-manager {a.task} ... --amend --reason ...)")
+    record = {"task": a.task, "kind": kind, "hash": text, "by": a.role, "time": now()}
+    if kind == "read":
+        if a.role != card.get("reviewer"):
+            raise Refused(f"The reviewer named on the card of task {a.task} ({card.get('reviewer') or 'none yet'}) reads its list before the assign; another role's reading does not count. When {a.role} is to review it, the coordinator names it first: team.py card {HUB} {a.task} --reviewer {a.role}")
+        listed = criteria_of(a.task)
+        if a.traits_add:
+            from team_depth import final_traits
+            save_list(a.task, listed["criteria"], **{**{k: v for k, v in listed.items() if k not in ("task", "criteria")},
+                                                     **final_traits(card, listed, ",".join(dict.fromkeys([*(listed.get("traits") or []), *[t.strip() for t in a.traits_add.split(",")]])))})
+        for one, question in criteria_of(a.task).get("probes") or []:
+            print(f"PROBE {one}: {question}")
+        print(f"Recorded: {a.role} has read the acceptance list of task {a.task} as it reads now." + (" The task has started, so the list stays as it is." if begun else " A change of the text needs a new reading."))
+        dump(f"listchecks/{a.task}--{a.role}--{kind}-{text}.json", {**record, **({} if begun else {"points": points(a.task)})})
+        journal(a.role, "list-" + kind, task=a.task, hash=text)
+        return emit("schedule", a.role) and None   # the last evidence of the start: the scheduler, when it is on, starts what can start
+    elif a.role not in (HUB, "product-manager") and not (kind == "check" and kind_of(a.role) == "reviewer"):
+        raise Refused("The product manager calls an acceptance list final (the coordinator where the project has no product manager); "
+                      "its check is recorded by the coordinator, a reviewer or the product manager, never by the role that wrote the list")
+    elif kind == "check":
+        if criteria_of(a.task).get("by") == a.role:
+            raise Refused(f"{a.role} wrote the last change of the acceptance list of task {a.task}, and a list is checked by a role that did not write it: "
+                          f"team.py list-check {checker_for(card)} {a.task} --result pass|fail --evidence \"...\"")
+        if a.result not in ("pass", "fail") or len((a.evidence or "").split()) < 3:
+            raise Refused(f"A check names its result and what was checked: team.py list-check {a.role} {a.task} --result pass|fail --evidence \"<who checked it, and what was found>\"")
+        record.update(result=a.result, evidence=a.evidence)
+        print(f"Check of the acceptance list of task {a.task} recorded: {a.result}." + ("" if a.result == "pass" else " The list is not final and the task is not assigned until a check of the corrected text passes."))
+    else:
+        if points_lack(a.task):
+            raise Refused(f"The acceptance list of task {a.task} is not final: {points_lack(a.task)}")
+        last = [r for r in list_records(a.task, "check") if r.get("hash") == text][-1:]
+        if not last or last[0].get("result") != "pass":
+            raise Refused(f"The acceptance list of task {a.task} is not final: " + (f"its last check failed on {last[0].get('time')} ({last[0].get('by')}: {shorten(str(last[0].get('evidence')), 160)}). "
+                          "Correct the list and check it again" if last else "the text as it reads now has no check (a change of the text clears an earlier pass). "
+                          f"Check it: team.py list-check {checker_for(card)} {a.task} --result pass|fail --evidence \"...\""))
+        from team_depth import final_traits
+        listed = criteria_of(a.task)
+        found = final_traits(card, listed, a.traits)
+        if found:
+            save_list(a.task, listed["criteria"], **{**{k: v for k, v in listed.items() if k not in ("task", "criteria")}, **found})
+            print(f"Traits: {', '.join(found['traits']) or 'none, ' + found['traits_none']}." + "".join(f"\nPROBE {one}: {question}" for one, question in found["probes"]))
+        from team_check import proved_elsewhere, unnamed
+        for point, other, its, commit in proved_elsewhere(a.task, counted(a.task)):
+            print(f"NOTE point {point} is proven already: task {other}, point {its}, on commit {commit}. When it asks nothing new, it is checked there and not built again: "
+                  f"team.py criterion product-manager {a.task} --id {point} --moved-to {other} --reason \"proven there\"")
+        from team_land import repository
+        root = repository(None)
+        for path, point in unnamed(card, counted(a.task), {c["task"]: c for c in records("card")}, lambda p: bool(root) and (Path(root) / p).exists()):
+            print(f"NOTE point {point} names {path}, and the card of task {a.task} neither holds it nor adds to it. When the task changes it: team.py card {HUB} {a.task} "
+                  f"--holds {quoted(','.join([*(card.get('holds') or []), path]))} (--adds where it only adds lines). When it only reads it, nothing is to do")
+        print(f"The acceptance list of task {a.task} is final. Its reviewer reads it before the assign: team.py list-read {card.get('reviewer') or '<reviewer>'} {a.task}")
+    dump(f"listchecks/{a.task}--{a.role}--{kind}-{text}.json", record)
+    journal(a.role, "list-" + kind, task=a.task, hash=text, **({"result": a.result} if kind == "check" else {}))
+    emit("schedule", a.role)   # any of the three records can be the last evidence of the start
+
+
+def add_point(a, task, point, listed):
+    """A finding of a review becomes a point on the list of a card that has not started: its text says where it came from."""
+    save_list(task, [*listed["criteria"], point], **{k: v for k, v in listed.items() if k not in ("task", "criteria")})
+    return True
+
+
+on("small-change", step)
+on("add-point", add_point)
 ```
 
 ## `team_load.py`
@@ -21858,7 +22938,7 @@ from team_settings import auto, config, limit_split, limit_tasks, setting, wake_
 from team_short import shorten
 from team_plan import clip, summary
 from team_check import BIG_PLAN
-from team_evid import docs_missing
+from team_papers import docs_missing
 from team_gap import agreement_lacks, plan_problems
 from team_local import cycle_marks, save_cycle_marks, save_still, still_named
 from team_agent import FAIL_LIMIT, REPEAT_LIMIT, age, agent_state, repeated_failures, seen_now, silent, unanswered
@@ -22120,12 +23200,13 @@ def cmd_cycle(a):
         for line in outlook(cards):
             print(line)
         from team_speed import wait_line
-        from team_checks import queue_lines, used_line
+        from team_pace import pace_line
+        from team_slots import queue_lines, suggestion, used_line
         from team_place import place_note
         from team_joined import lines as joined_lines, now_missing
         from team_joined import branch_names
         from team_train import pays_line
-        for line in queue_lines() + [line for line in (used_line(), pays_line(cards), place_note()) if line] + joined_lines(now_missing(), branch_names()[0])[:8]:
+        for line in queue_lines() + [line for line in (pace_line(cards), suggestion(), used_line(), pays_line(cards), place_note()) if line] + joined_lines(now_missing(), branch_names()[0])[:8]:
             print(line)
         for line in reach_lines(cards):
             print(line)
@@ -23224,6 +24305,82 @@ def cmd_pause(a):
         emit("schedule", a.role)
 ```
 
+## `team_pace.py`
+
+```python
+"""How fast the team is, from the records alone: tasks finished today and in the last days, the middle time of each of the eight steps, the time that runs waited for a place, and the
+step where most cards stand now. One line on the page and in the cycle of the coordinator, and team.py pace. Nothing here writes a record."""
+from datetime import datetime, timedelta, timezone
+from statistics import median
+
+from team_checks import checks_of, waited
+from team_core import STEPS, aged, finished, read_time, records
+from team_hist import events, in_order
+from team_life import stage_of
+
+DAYS = 7
+
+
+def when(line):
+    return read_time(line.get("time", ""))
+
+
+def stays(lines):
+    """[(the step, the minutes a card stood there, when it left)] from the journal lines of one card."""
+    out, here, since = [], None, None
+    for line in in_order(lines):
+        at, step = when(line), line.get("step")
+        if at is None or step not in STEPS:
+            continue
+        if step != here:
+            if here is not None:
+                out.append((here, max(0, (at - since).total_seconds() / 60), at))
+            here, since = step, at
+    return out
+
+
+def pace(cards=None):
+    """The numbers: done today, hours of today so far, done in each of the last days, {step: middle minutes}, minutes waited for a place in the last day, (step, cards) where most stand."""
+    cards, clock = list(records("card")) if cards is None else cards, datetime.now(timezone.utc)
+    since, done, times = clock - timedelta(days=DAYS), {}, {}
+    ended = {c["task"] for c in cards if finished(c)}
+    for task, lines in events().items():
+        for step, minutes, left in stays(lines):
+            if left >= since:
+                times.setdefault(step, []).append(minutes)
+        last = next((when(x) for x in in_order(lines) if finished(x)), None)
+        if task in ended and last and last >= since:
+            done[last.date()] = done.get(last.date(), 0) + 1
+    runs = {(r.get("by"), r.get("run") or r.get("time")): waited(r) or 0 for r in checks_of() if r.get("at", 0) > clock.timestamp() - 86400}
+    now_at = {}
+    for c in cards:
+        if c["status"] in ("In progress", "In review", "Closed"):
+            now_at[stage_of(c)] = now_at.get(stage_of(c), 0) + 1
+    most = max(now_at.items(), key=lambda s: (s[1], s[0])) if now_at else None
+    return {"today": done.get(clock.date(), 0), "hours": max(1, clock.hour + clock.minute / 60), "days": [done.get((clock - timedelta(days=n)).date(), 0) for n in range(DAYS)],
+            "steps": {s: median(times[s]) for s in STEPS if times.get(s)}, "waited": sum(runs.values()) / 60, "most": most}
+
+
+def pace_line(cards=None):
+    """One line; "" while nothing is finished and nothing is in work."""
+    p = pace(cards)
+    if not p["steps"] and not p["most"]:
+        return ""
+    steps = ", ".join(f"{s.split()[0]}: {aged(round(m))}" for s, m in p["steps"].items())
+    return (f"SPEED: {p['today']} tasks done today ({p['today'] / p['hours']:.1f} an hour), {sum(p['days'])} in the last {DAYS} days ({sum(p['days']) / DAYS / 24:.2f} an hour)"
+            + (f". Middle minutes of each step: {steps}" if steps else "") + f". Runs waited {aged(round(p['waited']))} minutes for a place in the last day"
+            + (f". Most open tasks stand at '{p['most'][0]}' now ({p['most'][1]})" if p["most"] else ""))
+
+
+def cmd_pace(a):
+    """How fast the team is: tasks done, the middle time of each step, and where the cards wait now."""
+    p = pace()
+    print(pace_line() or "SPEED: nothing is finished and nothing is in work yet.")
+    print("DONE on each day, today first: " + ", ".join(map(str, p["days"])))
+    for step, minutes in p["steps"].items():
+        print(f"STEP {step}: {aged(round(minutes))} minutes in the middle")
+```
+
 ## `team_page.py`
 
 ```python
@@ -23361,6 +24518,66 @@ def page(title, head, sections, foot, script="", reload=0, folded=()):
             f"<title>{esc(title)}</title>\n<style>{CSS}</style></head>\n<body><nav class=\"nav\">{nav}</nav>\n<div class=\"page\">\n"
             f"<header>{head}</header>\n" + "".join(section(i, t, b, i in folded) for i, t, b in sections)
             + f'<footer class="foot">{foot}</footer>\n</div>{script}</body></html>')
+```
+
+## `team_papers.py`
+
+```python
+"""The documents of a closed task as evidence: which are recorded, who checked them, and whether each commit of them is merged. Read here and never written
+(team_docs writes docs/ and docchecks/). The order is: recorded, checked by a role that did not write them, merged."""
+from team_core import ROOT, load, records
+from team_depth import depth_of
+from team_evid import same
+from team_settings import config, landed_form
+
+DOC_RULES = 2   # a documents record first written by this version: an updated document counts once its commit is merged
+
+
+def said_of(files):
+    """What a check of the documents looked at: each document with the commit it was recorded at."""
+    return {name: e.get("commit") or e.get("state", "") for name, e in files.items()}
+
+
+def docs_checked(card, given=None, messages=None):
+    """A text when the documents of a closed task have no check by a role that did not write them."""
+    task, reviewer = card["task"], card.get("reviewer")
+    path = ROOT / f"docs/{task}.json"
+    writers = {e.get("by") for e in (load(path).get("files", {}) if path.exists() else {}).values()}
+    may = {reviewer} | ({"product-manager"} if depth_of(card) == "light" else set())
+    seen = ROOT / f"docchecks/{task}.json"
+    mark, files = load(seen) if seen.exists() else {}, load(path).get("files", {}) if path.exists() else {}
+    found = [mark.get("by")] if mark and mark.get("files", said_of(files)) == said_of(files) else []   # a document that was recorded again after the check was not checked
+    found += [m["from"] for m in list(records("message") if messages is None else messages) + ([given] if given and given.get("type") == "handover" else []) if m.get("task") == task and m["type"] == "handover" and m.get("result") == "done" and (m.get("refs") or {}).get("doc")]
+    ok = [r for r in found if r in may and (r not in writers or r == "product-manager" and depth_of(card) == "light")]
+    return "" if ok else (f"the documents of task {task} are not checked by a role that did not write them: team.py docs-check {reviewer or '<the reviewer>'} {task} "
+                          "--evidence \"<every sentence that says something was run or works is backed by the verdict>\"")
+
+
+def docs_unmerged(task):
+    """Commits of documents recorded as updated that no merge record of the task shows: not the commit or the head of
+    the code's merge (documents that went with the code), and not covered by a merge of the documents. Empty for a
+    record of an earlier version."""
+    path = ROOT / f"docs/{task}.json"
+    record = load(path) if path.exists() else {}
+    if record.get("rules", 0) < DOC_RULES:
+        return []
+    merged = [load(p) for p in sorted((ROOT / "landed").glob(f"{task}--*.json"))] if (ROOT / "landed").is_dir() else []
+    have = [c for m in merged for c in [m.get("commit"), m.get("head"), *m.get("covers", [])] if c]
+    return sorted({e["commit"] for e in record.get("files", {}).values() if e.get("state") == "updated" and e.get("commit") and not any(same(e["commit"], h) for h in have)})
+
+
+def docs_merge_lack(task):
+    """A text when a document of the task was updated at a commit that no merge record shows."""
+    from team_roles import merge_role
+    left = docs_unmerged(task)
+    return "" if not left else (f"the documents of task {task} are not merged: commit {', '.join(left)} is in no merge record. The merge is recorded: "
+                                + landed_form(merge_role(), task, documents=True))
+
+
+def docs_missing(task):
+    path = ROOT / f"docs/{task}.json"
+    done = load(path)["files"] if path.exists() else {}
+    return [name for name in config()["required_docs"] if name not in done]
 ```
 
 ## `team_permit.py`
@@ -23652,7 +24869,8 @@ from team_core import HUB, Refused, records, over, finished, cancelled
 from team_roles import kind_of
 from team_gate import close_problem
 from team_settings import config
-from team_evid import docs_missing, own_review
+from team_evid import own_review
+from team_papers import docs_missing
 from team_check import ACTIVE, card_index, holds_up, holds_up_text
 from team_queue import by_chain, chain_behind
 from team_start import WHOLE, memo_of, reasons, start_lacks, wait_reason
@@ -24389,6 +25607,18 @@ def session_of(pid):
     with contextlib.suppress(ProcessLookupError):   # it ended just now
         return os.getsid(pid)
     return 0
+
+
+INDEXERS = ("mds", "mds_stores", "mdworker", "mdworker_shared", "fseventsd", "updatedb", "tracker-miner-fs", "tracker-miner-fs-3", "tracker-extract-3", "localsearch-3", "baloo_file", "baloo_file_extractor")
+
+
+def indexes(pid):
+    """Is this the search program of the computer, which looks into every new folder and leaves by itself? Nobody has to stop it."""
+    try:
+        said = subprocess.run(["ps", "-o", "comm=", "-p", str(pid)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=5, universal_newlines=True).stdout
+    except (OSError, subprocess.TimeoutExpired) as why:
+        return print(f"NOTE ps gave no answer ({type(why).__name__})")
+    return said.strip().rsplit("/", 1)[-1] in INDEXERS
 ```
 
 ## `team_project.py`
@@ -24552,7 +25782,7 @@ def waived(card):
 def gaps(card):
     """What the records lack for the stage this card is at: the evidence of every stage before it."""
     from team_evid import builder_of, unread_tests, verdicts, verified
-    from team_evid import docs_missing
+    from team_papers import docs_missing
     if cancelled(card):   # the last place outside the row of stages: it stands on its decision, or on the owner's word
         return [] if decision_of(card) or any(m["to"] == CANCELLED for m in owner_moves(card["task"])) else ["it is cancelled, and no decision on it is recorded"]
     if stage_of(card) not in STAGES:
@@ -24809,13 +26039,14 @@ from team_checks import probe, proofs_of
 from team_copies import cmd_copy, folder, marked
 from team_core import ROOT, UNDO, Refused, card_of, dump, load, new_id, now, put, typed
 from team_evid import builder_of, reported
+from team_room import Room
 from team_only import OWN, CannotTell, forget, programs_in, take_away
-from team_ran import FAILED, NEVER, NOBODY, PASSED, Unseen, near_limit, passed_in, proved, unnamed
-from team_programs import STOP, Stopped, asks, session_of
+from team_ran import FAILED, NEVER, NOBODY, PASSED, Unseen, near_limit, stopped_by, passed_in, proved, unnamed
+from team_joined import one_commit
+from team_programs import STOP, Stopped, asks, indexes, session_of
 from team_project import SECRET_TEXT
 from team_roles import code_folder, commit_id
 from team_stand import chosen_faults
-from team_room import Room
 from team_settings import no_tests, settings
 from team_short import shorten
 
@@ -24878,7 +26109,7 @@ class Copy:
                     os.kill(p, word)
             while any(session_of(p) == session for p in ours) and time.time() < until:
                 time.sleep(0.1)
-        left = programs_in(self.path)
+        left = [p for p in programs_in(self.path) if not indexes(p)]
         if left:
             print(f"NOTE a program that the tool did not start, or that left its session, works in {self.path} (process {', '.join(map(str, left[:3]))}). Look at it, and stop it by hand")
 
@@ -24984,7 +26215,7 @@ class Copy:
         tests = [f for f in files if f not in no_tests(files)]
         if tests or not files:
             why = f"{tests[0]}, which is a test (setting checks.test_paths)" if tests else f"no file of commit {self.commit[:12]}"
-            raise Refused(f"{none} changes {why}. {AGAIN}A fault lies in the product, and the test has to see it. {form}")
+            raise Refused(f"{none} changes {why}. {AGAIN}A fault lies in the product, and the test has to see it. " + (f"Take the tests and their data out of the patch: git diff -- . {' '.join(typed(':(exclude)' + t) for t in tests[:4])} > <file>. The run uses them as they are in the commit" if tests and len(tests) < len(files) else form))
         diff = self.git("diff", "--cached", "--no-renames", "--no-color", "--no-ext-diff", "--no-textconv", "--binary", "--src-prefix=a/", "--dst-prefix=b/", self.commit).stdout
         lines = [b"@@" if x.startswith(b"@@") else x for x in diff.split(b"\n") if x and not x.startswith((b"index ", b" "))]
         return files, hashlib.sha256(b"\n".join(lines)).hexdigest()
@@ -25014,6 +26245,8 @@ class Copy:
         if gone and not one["void"]:
             one["void"] = f"the command itself changed {gone[0]}, so what ran is not what was planted. Is that file generated? Plant the fault in the file it is made from"
         said, one["failed"], why = proved(one["code"], one["text"], one["failed"], clean["passed"]) if not one["void"] else ("", None, one["void"])
+        if said == NEVER and one["code"] and stopped_by(settings(), one["text"], clean["text"]):
+            said, one["failed"] = FAILED, [f"the installation, before any test: {stopped_by(settings(), one['text'], clean['text'])}"]
         one["void"] = why if said in ("", NEVER) else ""
         return {**one, "failed": [x[:200] for x in (one["failed"] or [])[:20]] or None, "result": {PASSED: "survived", FAILED: "caught"}.get(said, "") if not one["void"] else ""}
 
@@ -25051,7 +26284,7 @@ class Copy:
 
 def make_copy(a, commit, code):
     """(a new copy of this commit, the lock on its mark: the system lets it go when this program ends, however it ends). Before that the
-    copies of proofs go that were killed too hard to end them. One proof at a time does this: a copy whose mark has no lock yet is no left one."""
+    copies of proofs go that were killed too hard to end them. One proof at a time does this."""
     (ROOT / ".copies").mkdir(exist_ok=True)
     door = os.open(str(ROOT / ".copies"), os.O_RDONLY)
     try:
@@ -25094,18 +26327,17 @@ def asked(a, card, code):
         raise Refused(f"{secret} looks like it holds a key or a password. {AGAIN}Plant the fault in lines that hold none, and let the test read it where it lies")
     commit_id(a.red_on, "--red-on")
     commit = commit_id(a.commit) or (Copy({"path": str(code), "commit": ""}).full_id("HEAD") if a.role == builder and code else reported(a.task, builder))
+    one_commit(a.task, code, commit) if code and commit and not a.commit and a.role != builder else None   # nobody guesses
     if not commit:
         raise Refused(f"Task {a.task} has no reported commit yet: name the one to prove with --commit <sha>")
     return commit, [(Path(n).name, Path(n).read_bytes()) for n in a.fault or []]
 
 
-def changes(patch):
-    """The files a patch names, as it names them."""
+def changes(patch):   # the files a patch names, as it names them
     return sorted({os.fsdecode(x).split("\t")[0].split("/", 1)[-1] for x in re.findall(rb"(?m)^\+\+\+ (.*)\n@@ -", patch)} - {"dev/null"}) or ["no file"]
 
 
-def carry(a):
-    """Asked by a save that lost against another one: the proofs this command wrote are taken over from the kept commit. The runs were made; they are not made again."""
+def carry(a):   # asked by a save that lost against another one: the runs were made, so the proofs are taken over from the kept commit
     for path in a.words:
         done = subprocess.run(["git", "-C", str(ROOT), "show", f"{a.kept}:{path}"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         if done.returncode or not re.fullmatch(r"proofs/[\w.-]+\.json", path):
@@ -25182,8 +26414,7 @@ def write(a, card, commit, tree, old, p, clean, one):
               "look whether the command reads the code of the copy and not an installed one"))
     if same and a.role != builder_of(card):
         print(f"REPEATED: {same['role']} planted the same fault ({same['id']}). It does not count as a proof of your own: plant one that nobody planted")
-    if (ROOT / ".proof-red").exists():
-        (ROOT / ".proof-red").unlink()
+    (ROOT / ".proof-red").unlink(missing_ok=True)
     print(f"Proof {name} recorded.")
 ```
 
@@ -25668,6 +26899,14 @@ def doctor_lines(out, cfg, root=None):
         f"nobody can read from the output of the check commands which test passed and which failed, so no planted fault counts as caught: {SETTING}")
 
 
+def stopped_by(cfg, text, before):
+    """The line with which the product's own installation refused to go on with the fault (checks.install_words), when the run without the fault has none; else "". Only
+    the project can say which line that is: a build that merely broke is seen by no test."""
+    words = str((cfg.get("checks") or {}).get("install_words") or "").strip()
+    found = next((line.strip()[:200] for line in text.splitlines() if words and re.search(words, line)), "")
+    return "" if not found or any(re.search(words, line) for line in before.splitlines()) else found
+
+
 def near_limit(cfg, named, took, text):
     """Can the load of a computer have made this run red? Only when it came near a limit of time: its own, by its length against the limit of one test
     (`named`, what checks.limit_probe printed) or of the command, or one inside it, which its text names."""
@@ -25901,6 +27140,55 @@ def usage_stop():
     return f"{usage_line()}: from {setting('usage_finish_at')}% on nothing new starts. Land what is finished" if used and used["percent"] >= setting("usage_finish_at") else ""
 ```
 
+## `team_retract.py`
+
+```python
+"""What is taken back: a PASS that is not merged yet, and a proof that was made on the wrong commit. Each is one record of the role that takes it back (checked/, written by
+team_checks), with the reason; what it takes back stays readable and counts for nothing. A merged PASS is not taken back: a new task repairs what is merged."""
+from team_checks import RETRACT, proofs_of, write_run
+from team_core import HUB, ROOT, Refused, card_of
+from team_evid import retraction, same, verdicts
+from team_life import CLOSE, VERIFY, stage_of
+from team_even import assign_back
+
+FORM = "team.py retract <role> NN --reason \"<what was found after the PASS>\", or --proof <id> --reason \"<why>\""
+
+
+def cmd_retract(a):
+    """Take back a PASS before its merge, or a proof of one's own that was made on the wrong commit."""
+    card = card_of(a.task)
+    if len((a.reason or "").split()) < 3:
+        raise Refused(f"What is taken back says why, in three words or more: {FORM}")
+    if a.proof:
+        return take_proof(a, card)
+    seen = verdicts(a.task)
+    if any((ROOT / "landed").glob(f"{a.task}--*.json")):
+        raise Refused(f"Task {a.task} is merged, so its PASS stays. What is wrong with it is repaired by a new task: tell the coordinator (team.py send {a.role} --to {HUB} --type blocker --task {a.task} --subject \"...\" --need \"...\")")
+    if not seen or seen[-1]["result"] != "PASS" or retraction(card):
+        raise Refused(f"Task {a.task} has no PASS that counts, so there is nothing to take back. Its records: team.py history {a.task}")
+    if a.role not in (card.get("reviewer"), HUB):
+        raise Refused(f"The PASS of task {a.task} is taken back by its reviewer, {card.get('reviewer')}, or by the coordinator. A second look that found a defect is recorded so: "
+                      f"team.py checked {a.role} {a.task} --commit {seen[-1]['refs'].get('commit', '<commit>')} --command review --result fail --minutes 0 --body \"<each defect>\"")
+    write_run(a.role, [a.task], seen[-1]["refs"].get("commit") or "none", "", "void", RETRACT, 0, {}, a.reason)
+    print(f"The PASS {seen[-1]['id']} of task {a.task} is taken back: it cannot be merged. Its builder may push and report again, and its reviewer gives a new verdict.")
+    if stage_of(card) == CLOSE:
+        assign_back(a.role, card, seen[-1], a.reason)
+        print(f"Task {a.task} is back at '{VERIFY}' with {card['reviewer']}.")
+
+
+def take_proof(a, card):
+    mine = {p["id"]: p for p in proofs_of(a.task)}
+    one = mine.get(a.proof)
+    if not one or one["role"] != a.role:
+        raise Refused(f"{a.proof} is no proof of {a.role} on task {a.task} that counts. Yours: {', '.join(p for p, r in mine.items() if r['role'] == a.role) or 'none'}")
+    again = [p for p in mine.values() if p["id"] != one["id"] and p["digest"] == one["digest"] and p["role"] == a.role and p["at"] > one["at"] and not same(p["commit"], one["commit"])]
+    if not again:   # a fault that survived is not made to go away: the same one was tried again on the right commit
+        raise Refused(f"A proof is taken back when the same fault was tried again on another commit, and for {a.proof} there is no later one. Run it on the right commit first: "
+                      f"team.py prove {a.role} {a.task} --commit <the right one> ..., then this again")
+    write_run(a.role, [a.task], one["commit"], "", "void", RETRACT, 0, {"strikes": one["id"]}, a.reason)
+    print(f"Proof {one['id']} is void: it was made on commit {one['commit'][:12]}, and {again[-1]['id']} on {again[-1]['commit'][:12]} counts.")
+```
+
 ## `team_roles.py`
 
 ```python
@@ -25942,6 +27230,13 @@ def stored_role():
     return stored or named, named if stored and named and named != stored else ""
 
 
+def ci_prefix(cfg):
+    """[the beginning of the branches that carry a commit to the CI machine, did the owner allow that push], or [] where no check runs there."""
+    ci = (cfg.get("checks") or {}).get("ci") or {}
+    prefix = ci.get("prefix") or "check/"
+    return [prefix, (ci.get("may_push") or {}).get("prefix") == prefix] if ci.get("repository") else []
+
+
 def hook_facts(role):
     """What the hooks need to know, read in one place: the kind of the role, the names of the protected branches and the
     never list. A config.json that cannot be read raises: the guard then refuses, it never guesses."""
@@ -25961,7 +27256,7 @@ def hook_facts(role):
     serial = [str(v).strip().rstrip("=") for v in checks.get("serial_vars", []) if str(v).strip().rstrip("=")] if isinstance(checks.get("serial_vars", []), list) else []
     for pattern in never + heavy:
         re.compile(pattern)
-    return {"role": role, "kind": kind_of(role, cfg), "main": merge.get("main") or "main", "dev": merge.get("dev") or "dev", "never": never,
+    return {"role": role, "kind": kind_of(role, cfg), "main": merge.get("main") or "main", "dev": merge.get("dev") or "dev", "never": never, "checks_on": ci_prefix(cfg),
             "heavy": heavy, "light": light, "serial_vars": serial, "private": [p for p in cfg.get("private", []) if isinstance(p, str) and p.strip()] if isinstance(cfg.get("private", []), list) else []}
 
 
@@ -26242,7 +27537,8 @@ from team_cards import write_card
 from team_check import blockers, card_index
 from team_core import HUB, ROOT, Refused, dump, emit, load, now, on, over, post, records
 from team_inbox import assign
-from team_evid import batch_fail, builder_of, docs_checked, docs_merge_lack, docs_missing, merge_fail, same, thread, unread_tests, verdicts, verified, waits_for
+from team_evid import batch_fail, builder_of, merge_fail, same, thread, unread_tests, verdicts, verified, waits_for
+from team_papers import docs_checked, docs_merge_lack, docs_missing
 from team_depth import depth_of
 from team_flow import is_fix, merge_text
 from team_life import CLOSE, PICKUP, REFRESH, REPORT, SCHEDULER, SELECT, SETTLE, TABLE, VERIFY, check as life_check, in_work, missing, open_numbers, open_questions, stage_of
@@ -26408,18 +27704,17 @@ def from_close(card, task, builder, reviewer, said, given):
 
 
 def from_refresh(card, task, builder, reviewer, said, given):
-    from team_depth import strict
     who, last = merge_role(), said[-1] if said else None
     if docs_missing(task):
         return Hand(f"documents are not recorded yet: {', '.join(docs_missing(task))}", "")
+    if docs_checked(card, given):
+        return Hop("", {**card, "held_by": reviewer, "next": "check the recorded documents (team.py docs-check): then they are merged, and the card becomes Done"}, reviewer, "documents-check", last,
+                   f"Check the documents of task {task} against the verdict, then record it: team.py docs-check {reviewer} {task} --evidence \"<what you compared>\"", "")
     if docs_merge_lack(task):
         if who == HUB:
             return Hand(docs_merge_lack(task).split(". The merge")[0], docs_merge_lack(task).split("The merge is recorded: ")[-1])
         return Hop("", {**card, "held_by": who, "next": "merge the documents, then record it: team.py landed ... --for documents"}, who, "documents-merge", last,
                    f"Merge the documents of task {task}, then record it: " + docs_merge_lack(task).split("The merge is recorded: ")[-1], "")
-    if strict(card) and docs_checked(card, given):
-        return Hop("", {**card, "held_by": reviewer, "next": "check the recorded documents (team.py docs-check): the card becomes Done"}, reviewer, "documents-check", last,
-                   f"Check the documents of task {task} against the verdict, then record it: team.py docs-check {reviewer} {task} --evidence \"<what you compared>\"", "")
     return Hop("done", {**card, "status": "Done", "step": SELECT, "held_by": HUB, "next": "none"}, HUB, "", last, "", "")
 
 
@@ -26462,7 +27757,7 @@ def handed_over(role, card, given):
         steps, keeps = [REPORT], True
     elif at == REPORT and not is_fix(card, role, last):
         steps = [SETTLE]
-    elif at == VERIFY and given["result"] != "NOT PASS":
+    elif at == VERIFY and given["result"] != "NOT PASS" and role != builder_of(card):
         steps = [CLOSE]
     new = {**card, "held_by": role if keeps else HUB, "next": "build, then report with team.py finish" if keeps else f"the standard move after '{card['step']}': team.py route {HUB} {card['task']}"}
     new.update({"step": steps[0]} if steps else {}, **({"status": "In review"} if steps == [CLOSE] else {}))
@@ -26519,8 +27814,11 @@ def with_hub(cards):
 
 def late_hops(role):
     """The standard moves of cards that waited with the coordinator longer than the setting wait_limit_minutes: any role's
-    run makes them, also when schedule = coordinator. What needs a decision stays with the coordinator, which owes it by name."""
+    run makes them. With schedule = coordinator the tool moves no card by itself: the coordinator is woken for what it owes.
+    What needs a decision stays with the coordinator too."""
     from team_speed import minutes
+    if not auto():
+        return []
     made = []
     for card in [c for c in with_hub(records("card")) if c["held_by"] == HUB and minutes(c.get("updated", "")) > setting("wait_limit_minutes")]:
         try:
@@ -26658,7 +27956,7 @@ def committed(paths, base="HEAD"):
 def direct_duty(task, what):
     """An assign the tool writes for the role that acts: the documents of a task whose merge is recorded, and the
     check of the documents once every one of them is recorded."""
-    from team_evid import docs_missing
+    from team_papers import docs_missing
     if what == "build":   # the start the scheduler made inside this role's command: the card it names has started
         card = ROOT / f"tasks/{task}.json"
         return card.exists() and load(card).get("status") != "Specified"
@@ -26667,7 +27965,7 @@ def direct_duty(task, what):
     if what == "documents":
         return any(ROOT.glob(f"landed/{task}--*.json"))
     if what == "documents-merge":   # every document is recorded and one was updated at a commit no merge record holds
-        from team_evid import docs_merge_lack
+        from team_papers import docs_merge_lack
         return (ROOT / f"docs/{task}.json").exists() and not docs_missing(task) and bool(docs_merge_lack(task))
     return what == "documents-check" and (ROOT / f"docs/{task}.json").exists() and not docs_missing(task)
 
@@ -26747,6 +28045,9 @@ def check_one(path, role, before):
         return None if role in (HUB, "product-manager", card.get("reviewer")) and record.get("by") == role else "only the task's reviewer records an approval, with team.py approval"
     if folder == "models":   # the model a chat runs on, written by its own session-start hook
         return None if role == HUB or (record.get("role") == role and path == f"models/{role}.json") else f"{role} records only its own model"
+    if folder == "ciruns":   # a run on the CI machine: written by the role that started it, and ended once
+        was = json.loads(before) if before else {}
+        return None if record.get("by") == role and path == f"ciruns/{record.get('run')}.json" and (not was or not was.get("result") and all(was[k] == record.get(k) for k in ("run", "commit", "branch", "by"))) else "a run on the CI machine is written by checks.sh for the role that started it, and its result is never changed"
     if folder in ("turns", "wakes"):   # whether the chat of a role is in a turn, and whom its saves woke: written by its own save
         return None if path == f"{folder}/{role}.json" else f"{role} records only its own turns and wakes"
     if folder == "connections":
@@ -26759,7 +28060,8 @@ def check_one(path, role, before):
             f"the merge record names {record.get('by')} as its author and is saved by {role}: a record names the role that writes it"
     if folder in ("docchecks", "checked", "listchecks"):
         mine = record.get("by") == role and (folder == "docchecks" and path == f"docchecks/{record.get('task')}.json" or folder != "docchecks" and f"--{role}--" in path)
-        return None if mine and (before is None or folder != "docchecks") else f"the record names {record.get('by')} as its author and is saved by {role}, or a check of documents was changed"
+        anew = before is not None and folder == "docchecks" and json.loads(before).get("files") != record.get("files")   # the documents were recorded again after it
+        return None if mine and (before is None or anew or folder != "docchecks") else f"the record names {record.get('by')} as its author and is saved by {role}, or a check of documents was changed"
     if folder == "designs":
         name = f"{record.get('design')}--{role}" if "design" in record else f"{record.get('task')}--{record.get('number')}"
         return None if before is None and record.get("by") == role and path == f"designs/{name}.json" else "a design and its reading are written once, by team.py, for the role that names itself in them"
@@ -26807,6 +28109,8 @@ def check_one(path, role, before):
                     return f"only the role that owns the acceptance list moves point {point['id']} to another task"
                 if to and (point["passes"] or not any(p["id"] == to.get("id") and words(p["text"]) == words(point["text"]) for p in list_of(to.get("to"))["criteria"])):
                     return f"point {point['id']} says that it moved to task {to.get('to')}, and that list does not hold it: team.py criterion ... --moved-to writes both"
+            if was["text"] is None and point.get("from_review") and card.get("status") == "Specified" and not point["passes"]:
+                continue   # a finding of a review, put on a list that has not started (team_flow.on_card)
             if point["text"] != was["text"] and role not in (HUB, "product-manager"):
                 return f"only the product manager changes the text of point {point['id']}"
         return None if set(old) <= {c["id"] for c in record["criteria"]} else "an acceptance point is never removed"
@@ -26972,7 +28276,7 @@ from pathlib import Path
 from team_ahead import rest_of
 from team_arch import pass_problem
 from team_core import HUB, ROOT, Refused, card_of, load, now, post, records, send_fault, twice, there
-from team_evid import builder_of, counted, reported, same
+from team_evid import builder_of, counted, reported, retraction, same
 from team_flow import followup, handover_rules, subject_check
 from team_inbox import assign, cmd_reflect, put_ack, put_status, refs_of
 from team_intake import connection_record
@@ -27000,7 +28304,8 @@ def evidence():
 
 def handover_check(a, card):
     """Refuse a hand-over that cannot stand, before anything is written."""
-    if card["held_by"] != a.role:
+    again = a.role == builder_of(card) and a.result == "done" and stage_of(card) == VERIFY and retraction(card)   # its PASS was taken back: the builder may answer that with a new commit
+    if card["held_by"] != a.role and not again:
         raise Refused(f"Task {a.task} is held by {card['held_by']}, so {a.role} cannot hand it over. To report other work on it: "
                       f"team.py send {a.role} --to coordinator --type info --task {a.task} --subject \"<what is ready>\" --ref doc=<path> (or --ref pr=<number> --ref commit=<sha>)"
                       + (f". A second reader that found a defect gives the verdict itself, once the coordinator names it the reviewer of the card: team.py card {HUB} {a.task} --reviewer {a.role} --held-by {a.role}" if a.result == "NOT PASS" and stage_of(card) == VERIFY else ""))
@@ -27090,8 +28395,8 @@ def after_info(a):
     if a.ref:
         return ""
     talk = [m for m in records("message") if m["type"] == "info" and {m["from"], m["to"]} == {a.role, a.to} and m["task"] == a.task and fresh(m["time"])]
-    theirs = next((k for k in range(len(talk) - 1, -1, -1) if talk[k]["from"] == a.to), 0)
-    return talk[theirs]["id"] if any(m["from"] == a.role for m in talk[:theirs]) else ""
+    theirs = next((m["id"] for m in reversed(talk) if m["from"] == a.to), "")
+    return theirs if any(m["from"] == a.role and m["id"][:16] <= theirs[:16] for m in talk) else ""   # an id begins with its second: of two in one second nobody knows the first, and this one is a third either way
 
 
 def permitted(a):
@@ -27251,6 +28556,12 @@ def settings():
     return load(f"{ROOT}/config.json") if there("config.json") else {}
 
 
+def numbers(path, newer=""):
+    """The places of each class of heavy work as this file names them, or as the settings of the shared copy do (`newer`, their text) when another folder changed them. 0: the default of gate.sh."""
+    checks = (json.loads(newer) if newer else load(path)).get("checks") or {}
+    return " ".join(str(v if type(v) is int and v >= 0 else 0) for v in (checks.get(k, 0) for k in ("parallel", "light", "database_parallel", "short_parallel", "workers")))
+
+
 def landed_form(by, task="NN", branch="", commit="<merge commit>", head="<the commit of the PASS>", documents=False):
     """The command that records a merge, with every option this project's record needs: the one place that prints it, so what is
     printed is accepted once its <...> are filled in. `branch`: the development branch when none is named."""
@@ -27306,6 +28617,7 @@ SETTINGS = {
     "small_size": (200, whole(1), "a card of depth light whose size is under this many lines is a small card"),
     "heavy": ([], lambda v: isinstance(v, list) and all(isinstance(x, str) and x.strip() and pattern(x) for x in v),
               "patterns a heavy command begins with; such a command takes a place in the queue of the computer: the guard refuses one typed bare and names checks.sh run -- <command>; the full check commands are heavy without being listed"),
+    "counters": ({}, lambda v: isinstance(v, dict) and all(isinstance(x, str) and x.strip() and pattern(x) for x in v.values()), "files that every task may change by a rule, for example a shared list with a number: counters.<path> = a pattern of the lines that may change or go. Such a file is held by no card against another"),
     "schedule_order": ({}, lambda v: isinstance(v, dict), "for a lane, the order in which its cards start: schedule_order.<lane> = \"id,id\""),
     "wait_limit_minutes": (30, whole(1), "after this many minutes with the coordinator, any role's run of the scheduler makes the routine hop itself"),
     "idle_minutes": (45, whole(1), "after this many minutes without a turn and without a record, a role that holds a task in work is an owed action of the coordinator"),
@@ -27339,7 +28651,7 @@ SETTINGS = {
         ("merge", {}, "the names of the branches: merge.dev, merge.main"), ("profile", "standard", "the kind of project, for the plan checks"),
         ("accounts", {}, "the accounts that write and that review: accounts.builders, accounts.reviewers"),
         ("required_docs", STANDARD_DOCS, "the documents every task records, and the role that records each"),
-        ("business_docs", [], "documents for people, checked for plain language"), ("checks", {}, f"the check commands and their runs: checks.quick.<name>, checks.full.<name>, checks.time_limit_seconds ({CHECK_SECONDS}), checks.parallel (heavy runs at once on one computer; 1), checks.light (quick checks and light runs at once; processors / 6), "
+        ("business_docs", [], "documents for people, checked for plain language"), ("checks", {}, f"the check commands and their runs: checks.quick.<name>, checks.full.<name>, checks.time_limit_seconds ({CHECK_SECONDS}), checks.parallel (heavy runs at once on one computer; 1), checks.database_parallel (runs against a database at once; 1), checks.short_parallel (short runs at once; as checks.light) and checks.short_seconds (a command that ended within this time the last time is short; 120), checks.light (quick checks and light runs at once; processors / 6), "
          "checks.workers (workers one heavy command may start, given to it as KIT_WORKERS; two thirds of the processors, divided by the places), checks.slow_fraction (0.6: a command over this share of the limit is named slow), "
          "checks.full_by (the kinds of role that run the full check: reviewer, merger, qa), checks.full_at (review: a PASS stands on a full run of its commit; train: on the quick one, and the full check is made once for all passed work before it is merged; review), "
          "checks.join (named commands that run first on work that was joined: generated files, types, and the tests of the rules that hold for the whole repository), checks.changed_tests (a command that runs the test files named after it: before the full check it gets every one that the joined work adds or changes), checks.full_wait_minutes (30: waiting full runs together over this, and the cycle names train), "
@@ -27353,6 +28665,12 @@ SETTINGS = {
          "checks.place (a command that prints the project's own words for the computer it runs on, kept with each full run), "
          "checks.skips_probe (a command that gets the output of a full run as $1 and prints the name of each skipped test on a line of its own), "
          "checks.journeys (a user's ways through the product: {name: {paths, run}}; a joined commit that changes one of the paths needs a recorded pass of that command before the branch moves), "
+         "checks.guards (short tests that look at the whole repository, by name: they run in every quick check and on joined work), "
+         "checks.ties ({name: {paths, run}}: when a changed file is one of the paths, the quick check runs that command too: a changed query, the tests that install an older database), "
+         "checks.install_words (a regular expression for the line with which the product's own installation refuses to go on: a planted fault that it stops before any test runs counts as caught, by that line), "
+         "checks.where (local, ci or ci-then-local: where the heavy checks run; checks.where_full, checks.where_database and checks.where_long go before it for one kind; team.py ci sets it), "
+         "checks.ci (the machine: repository, workflow, workflow_database, workflow_long, label, prefix check/, parallel 1, jobs, inputs, wait_minutes 15, limit_minutes 60, per_minute, month_most, host github), "
+         "checks.needs (what the tests need on every machine: {programs, database, branches}; the name of the file that holds an example password, never the password), "
          "checks.places (a list of words, each a place a joined commit is checked on before it goes to the main branch: a run counts when the place in its record holds the word), "
          "checks.preflight (a list: the project's own commands that touch something the product may guard; team.py preflight prints them)"),
         ("roles", {}, "the roles of the team (team.py role)"), ("project", {}, "the project record (team.py project)"),
@@ -27448,19 +28766,21 @@ def setting_check(key, value):
         raise Refused('checks.full_by is a list of kinds of role: --value \'["reviewer", "merger", "qa"]\'')
     if key == "checks.test_paths" and not (isinstance(value, list) and value and all(isinstance(v, str) and v.strip("*/. ") for v in value)):
         raise Refused('checks.test_paths is a list of folders and patterns: --value \'["tests/", "test_*.py"]\'')
-    words = {"work.needs_from": ("done", "review"), "work.reach": ("note", "must")}
+    words = {**{f"checks.where{k}": ("local", "ci", "ci-then-local") for k in ("", "_full", "_database", "_long")}, "work.needs_from": ("done", "review"), "work.reach": ("note", "must")}
     if key in words and value not in words[key]:
         raise Refused(f"{key} is {' or '.join(words[key])}, not {value}")
     if top == "work" and key not in words and (key.split(".")[1:] not in (["open_max"], ["still_hours"], ["batch_most"], ["batch_minutes"]) or not whole(1)(value)):
         raise Refused(f"work.open_max, work.still_hours, work.batch_most and work.batch_minutes are whole numbers, 1 or more; {key} = '{value}' is none of that")
-    if key == "checks.journeys" and not (isinstance(value, dict) and all(isinstance(v, dict) and isinstance(v.get("run"), str) and v["run"].strip() and isinstance(v.get("paths"), list) and v["paths"]
+    if key == "checks.guards" and not (isinstance(value, dict) and all(isinstance(v, str) and v.strip() for v in value.values())):
+        raise Refused('checks.guards names short tests that look at the whole repository, each with its command: --value \'{"rules": "<command>"}\'')
+    if key in ("checks.journeys", "checks.ties") and not (isinstance(value, dict) and all(isinstance(v, dict) and isinstance(v.get("run"), str) and v["run"].strip() and isinstance(v.get("paths"), list) and v["paths"]
                                                                          and all(isinstance(p, str) and p.strip() for p in v["paths"]) for v in value.values())):
-        raise Refused('checks.journeys names each way of a user through the product, the files that can break it and the command that walks it: --value \'{"checkout": {"paths": ["src/pay/", "src/cart.py"], "run": "<command>"}}\'')
+        raise Refused(('checks.ties names each kind of file and the command that has to run when one changes: --value \'{"queries": {"paths": ["db/", "*.sql"], "run": "<command>"}}\'') if key == "checks.ties" else 'checks.journeys names each way of a user through the product, the files that can break it and the command that walks it: --value \'{"checkout": {"paths": ["src/pay/", "src/cart.py"], "run": "<command>"}}\'')
     if key == "checks.clean_first" and not isinstance(value, bool):
         raise Refused(f"checks.clean_first is true or false, not {value}")
     if key == "checks.full_at" and value not in ("review", "train"):
         raise Refused(f"checks.full_at is review or train, not {value}")
-    if key.startswith("checks.") and key.split(".")[1] in ("parallel", "light", "time_limit_seconds", "full_wait_minutes") and not whole(1)(value):
+    if key.startswith("checks.") and key.split(".")[1] in ("parallel", "light", "database_parallel", "short_parallel", "short_seconds", "time_limit_seconds", "full_wait_minutes") and not whole(1)(value):
         raise Refused(f"{key} is a whole number, 1 or more. '{value}' is not")
 
 
@@ -27492,7 +28812,7 @@ def cmd_setting(a):
     cfg = settings()
     node = cfg
     parts = a.key.split(".")
-    if parts[0] in ("required_docs",) and len(parts) > 1:   # the rest of the key is a file name, and a file name holds dots
+    if parts[0] in ("required_docs", "counters") and len(parts) > 1:   # the rest of the key is a file name, and a file name holds dots
         parts = [parts[0], a.key.split(".", 1)[1]]
     for part in parts[:-1]:
         node = node.setdefault(part, {})
@@ -27912,6 +29232,121 @@ if __name__ == "__main__":
         print(shorten(line.rstrip("\n"), int(sys.argv[1])))
 ```
 
+## `team_slots.py`
+
+```python
+"""The queue of this computer, as the tool reads it (gate.sh keeps it): who runs, who waits, how much of the hour it was in use, and how many heavy runs at once this computer can carry.
+Nothing here writes a record; checks.sh asks here for the numbers of the settings, at its start and again while a run waits."""
+import os
+import subprocess
+import sys
+import time
+from statistics import median
+
+from team_checks import checks_of
+from team_core import HUB, ROOT, aged
+from team_fresh import SHARED, git
+from team_settings import CHECK_SECONDS, numbers, settings
+
+
+def computer():
+    """(processors, memory in GB, the load of the last minute) of this computer; 0 for what it does not tell. KIT_GATE_PROCS, KIT_MEMORY_GB and KIT_CHECKS_LOAD stand in for them in a test."""
+    count = int(os.environ.get("KIT_GATE_PROCS") or os.cpu_count() or 0)
+    names = getattr(os, "sysconf_names", {})
+    memory = float(os.environ.get("KIT_MEMORY_GB") or (os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") / 2 ** 30 if "SC_PHYS_PAGES" in names and "SC_PAGE_SIZE" in names else 0))
+    load = os.environ.get("KIT_CHECKS_LOAD") or (os.getloadavg()[0] if hasattr(os, "getloadavg") else 0)
+    return count, memory, float(load)
+
+
+def carries():
+    """How many heavy runs at once this computer can carry: six processors and six GB of memory for each, never less than one."""
+    count, memory, _ = computer()
+    return max(1, min(count // 6, int(memory // 6) if memory else count // 6))
+
+
+def suggestion():
+    """One line when the settings name no number and this computer carries more than the one heavy run at a time that then counts; else ""."""
+    if (settings().get("checks") or {}).get("parallel") or carries() < 2:
+        return ""
+    count, memory, _ = computer()
+    return f"QUEUE: one heavy run at a time is allowed, and this computer ({count} processors, {memory:.0f} GB) carries {carries()}: team.py setting {HUB} --key checks.parallel --value {carries()}"
+
+
+def room_line(rows):
+    """Runs wait although the computer has room: say it to the coordinator, with the command."""
+    waits = [r for r in rows if r[0] == "wait" and r[1] in ("heavy", "data") and r[4] >= 300]
+    count, _, load = computer()
+    if not waits or not count or load > count / 2:
+        return []
+    key = "checks.parallel" if any(r[1] == "heavy" for r in waits) else "checks.database_parallel"
+    now = (settings().get("checks") or {}).get(key.split(".")[1]) or 1
+    return [f"QUEUE: {len(waits)} heavy run(s) wait, the longest for {aged(max(r[4] for r in waits) // 60)} min, and the computer has room (load {load:g} of {count} processors): team.py setting {HUB} --key {key} --value {now + 1}, then save. The runs that wait read it by themselves"]
+
+
+def queue_state():
+    """What the gate of this computer knows of the runs on it: [(place or wait, class, role, what, seconds)]. The gate alone reads its folder."""
+    gate = ROOT / "checks.sh"
+    if not gate.exists():
+        return []
+    try:
+        got = subprocess.run(["bash", str(gate), "queue", "--lines"], capture_output=True, text=True, timeout=10, stdin=subprocess.DEVNULL)
+    except (OSError, subprocess.TimeoutExpired) as why:
+        print(f"NOTE who has a place in the queue of this computer cannot be read ({type(why).__name__}): ../state/checks.sh queue")
+        return []
+    rows = [line.split("|") for line in got.stdout.splitlines() if line.count("|") == 4]
+    return [(*r[:4], int(r[4])) for r in rows]
+
+
+def queue_lines():
+    """One line for a run that has its place for more than twice as long as such a run usually takes (the median of the recorded
+    runs of that command; where there is none, the time limit). Silent otherwise."""
+    rows, out = queue_state(), []
+    waits = sum(r[0] == "wait" for r in rows)
+    for kind, _, role, what, seconds in rows:
+        if kind != "place":
+            continue
+        took = [r["minutes"] * 60 for r in checks_of() if r.get("command") == what and r["result"] != "void" and r.get("minutes")]
+        usual = median(took) if took else (settings().get("checks") or {}).get("time_limit_seconds", CHECK_SECONDS)
+        if seconds > 2 * usual:
+            out.append(f"QUEUE: {role} has the place for {aged(seconds // 60)} min ({what}), usual {max(1, round(usual / 60))}; {waits} wait. Look at that run: it may hang. ../state/checks.sh queue shows all")
+    return out + room_line(rows)
+
+
+def queue_used(minutes=60):
+    """How many of the last minutes the queue was in use, from the records of the full runs: a run recorded for several tasks counts
+    once, and runs side by side count as one. The number of the busiest computer. (minutes, its name)"""
+    end, spans = time.time(), {}
+    for r in checks_of():
+        if r.get("command") != "quick" and r.get("minutes") and r.get("at", 0) > end - minutes * 60:
+            spans.setdefault(r.get("host") or "", {})[r.get("run") or r["at"]] = (max(r["at"] - r["minutes"] * 60, end - minutes * 60), r["at"])
+    best = (0, "")
+    for host, runs in spans.items():
+        used, till = 0, 0
+        for start, stop in sorted(runs.values()):
+            used, till = used + max(0, stop - max(start, till)), max(till, stop)
+        best = max(best, (round(used / 60), host))
+    return best
+
+
+def used_line():
+    """The use of the queue for the cycle and the page; "" where no full run was recorded in the last hour."""
+    used, host = queue_used()
+    return "" if not used else (f"QUEUE used {aged(used)} of the last 60 minutes" + (f" on {host}" if host else "")
+                                + (": more work in progress brings nothing until this falls" if used >= 50 else ""))
+
+
+def shared_settings():
+    """The text of the settings in the shared copy when another folder changed them since this one saved, else ""."""
+    if not (ROOT / ".git").exists() or not git("remote", "get-url", "origin") or git("fetch", "-q", "origin", f"+refs/heads/team-state:{SHARED}") is None:
+        return ""
+    shared = git("show", f"{SHARED}:config.json")
+    return shared if shared and shared != git("show", "HEAD:config.json") else ""
+
+
+if __name__ == "__main__":   # asked by checks.sh while a run waits: numbers <config.json> [own]
+    print(numbers(sys.argv[2], shared_settings() if sys.argv[3:] == ["own"] else ""))
+```
+
 ## `team_speed.py`
 
 ```python
@@ -27958,7 +29393,8 @@ def wait_line(cards=None, messages=None):
     over = waits[0][0] > setting("wait_limit_minutes")
     return (f"WAITS FOR THE COORDINATOR: {len(waits)} records, the oldest for {aged(waits[0][0])} minutes ({waits[0][1]})."
             + (f" That is over the limit of {setting('wait_limit_minutes')} minutes: the next run of the scheduler by any role makes the routine hops itself; "
-               "what needs a decision stays with the coordinator." if over else ""))
+               "what needs a decision stays with the coordinator." if over and setting("schedule") == "auto" else
+               f" That is over the limit of {setting('wait_limit_minutes')} minutes. The scheduler is off, so nothing moves by itself: team.py route {HUB} <task>." if over else ""))
 
 
 def longest_wait(messages):
@@ -28154,11 +29590,23 @@ def by_tool(card):
     return ((card.get("rules") or 0) >= PROVEN or card.get("status") == "Specified") and card.get("kind") != "documents" and applies(card, "faults") and bool(checks.get("quick") or checks.get("full"))
 
 
+def unchanged(proof, commit, root):
+    """Does a proof of an earlier commit hold on this one? When the later commit holds the earlier one, and neither the files that the fault is in nor those that the command of its test names have changed."""
+    from team_land import git
+    if not root or git(root, "merge-base", "--is-ancestor", proof["commit"], commit) is None:
+        return False
+    named = {n for w in proof.get("command") or [] for n in (w.split("::")[0], w.replace(".", "/") + ".py")}   # tests/test_one.py::case, or tests.test_one
+    tests = {n for n in named if git(root, "cat-file", "-t", f"{commit}:{n}") == "blob"}
+    return bool(tests and proof.get("files")) and git(root, "diff", "--quiet", proof["commit"], commit, "--", *proof["files"], *sorted(tests)) is not None
+
+
 def proofs(card, role, commit):
-    """The last result of each fault this role planted on this commit: (caught, still surviving, caught but planted by the builder before)."""
+    """The last result of each fault this role planted on this commit, or on an earlier one that did not differ in what the proof is about: (caught, still surviving, caught but planted by the builder before)."""
+    from team_land import repository
+    root = repository(None)
     every, last = proofs_of(card["task"]), {}
     for p in every:
-        if p["role"] == role and same(p["commit"], commit):
+        if p["role"] == role and (same(p["commit"], commit) or unchanged(p, commit, root)):
             last[p["digest"]] = p
     theirs = {p["digest"] for p in every if p["role"] == builder_of(card)} if role != builder_of(card) else set()
     caught = [p for p in last.values() if p["result"] == "caught"]
@@ -28170,6 +29618,10 @@ def chosen_faults(task):
     out = {}
     for r in list_records(task, "faults"):
         out.setdefault(r.get("by"), []).extend(r.get("faults") or [])
+    listed = list_of(task)
+    for c in listed["criteria"]:   # a fault that a point of the acceptance list names, by the role that wrote the list
+        if c.get("fault") and listed.get("by"):
+            out.setdefault(listed["by"], []).append(f"{c['fault']} (point {c['id']})")
     return out
 
 
@@ -28596,7 +30048,9 @@ def typed_answers(typed, root, commit):
             raise Refused(f"A test that is gone is named so: {GONE}. '{text[:80]}' is not of that form")
         what, how, why = m.group(1).strip(), m.group(2), " ".join(m.group(3).split())
         if how == "replaced by" and not any(covers(why, n) for n in inventory(root, commit)):
-            raise Refused(f"'{why}' is no test of commit {commit[:12]}, so nothing replaces {what}. Name one that is there, or say --gone {quoted(what + '=taken away because <why>')}")
+            there = sorted(inventory(root, commit))
+            near = [n for n in there if why.rsplit("::", 1)[-1].rsplit("/", 1)[-1] in n] or [n for n in there if n.split("::")[0] == what.split("::")[0]] or there
+            raise Refused(f"'{why}' is no test of commit {commit[:12]}, so nothing replaces {what}. A test is named as the tool lists it, <file>::<name>" + (f", here for example {near[0]}" if near else "") + f". Name one that is there, or say --gone {quoted(what + '=taken away because <why>')}")
         out[what] = f"{how} {why}"
     return out
 
@@ -28684,6 +30138,22 @@ def holds_test(path, text):
     if any(name.endswith(end) and form.search(text) for end, form in SCRIPTS.items()) or name.endswith(".py") and called and SAYS.search(text):
         return True
     return bool(BEGINS.search(text)) and name != "conftest.py" if name.endswith(FORMED) else not name.endswith(DATA) and called
+
+
+def tied(cfg, code):
+    """{name: command} of checks.ties whose files this branch, or the folder as it is, changes against the development branch: a kind of change that breaks something its own tests do not see."""
+    from team_settings import matches
+    ties, dev = (cfg.get("checks") or {}).get("ties") or {}, (cfg.get("merge") or {}).get("dev") or "dev"
+    if not ties:
+        return {}
+    ask = lambda *args: subprocess.run(["git", "-C", str(code), *args], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    files = ask("status", "--porcelain", "-z", "--untracked-files=all").stdout.decode("utf-8", "surrogateescape").split("\0")
+    files = [f[3:] for f in files if len(f) > 3]
+    got = next((g for g in (ask("diff", "--name-only", "-z", "--no-renames", f"{base}...HEAD") for base in (f"refs/remotes/origin/{dev}", f"refs/heads/{dev}")) if not g.returncode), None)
+    if got is None:   # nobody can say what changed: every tie holds
+        return {name: t["run"] for name, t in ties.items()}
+    files += [f for f in got.stdout.decode("utf-8", "surrogateescape").split("\0") if f]
+    return {name: t["run"] for name, t in ties.items() if any(matches(f, p) or f.startswith(p.rstrip("/") + "/") for f in files for p in t["paths"])}
 
 
 def touched_command(cfg, code):
@@ -29742,6 +31212,9 @@ def cmd_takeover(a):
     journal(a.role, "takeover")
 
 
+SHOW_MOST = 3600   # characters of the cards that show prints
+
+
 def cmd_show(a):
     """Where am I: status, cards held, open messages, lessons, what others reflected on my tasks."""
     status_path = ROOT / f"status/{a.role}.json"
@@ -29753,16 +31226,20 @@ def cmd_show(a):
     from team_stand import probe_lines
     from team_evid import waits_for
     from team_inbox import rule_applies
-    extra = lambda c: {"step": stage_of(c), "depth": depth_of(c), "duties": duties(c) + probe_lines(c) + [f"rule L{i + 1}: {short(l.get('text', ''), 120)}" for i, l in enumerate(records("lesson")) if rule_applies(l, c)],
+    some = lambda lines: lines[:6] + [f"... and {len(lines) - 6} more rules: team.py brief {a.role} --rules"] * (len(lines) > 6)
+    extra = lambda c: {"step": stage_of(c), "depth": depth_of(c), "duties": duties(c) + probe_lines(c) + some([f"rule L{i + 1}: {short(l.get('text', ''), 120)}" for i, l in enumerate(records("lesson")) if rule_applies(l, c)]),
                        **({"closes_after": waits_for(c)} if waits_for(c) else {})}
     shown = [{**c, **extra(c)} if isinstance(c, dict) and "status" in c else c for c in shown]   # Created, or the step in work; the depth and its duties
+    most = next((n for n in range(1, len(shown)) if len(json.dumps(shown[:n + 1])) > SHOW_MOST), len(shown))   # what a chat can read at one look: the first card always, the others while there is room
+    if most < len(shown):
+        shown, rest = shown[:most], held_cards(a.role, most)[2]
     out = {"role": a.role, "status": load(status_path) if status_path.exists() else None, "cards_held": shown,
            **({"cards_held_not_shown": rest} if rest else {}),
-           "inbox": inbox[:20] if rest else inbox,
-           **({"inbox_not_shown": len(inbox) - 20} if rest and len(inbox) > 20 else {}),
+           "inbox": [{**m, **({"body": short(m["body"], 600)} if len(m.get("body") or "") > 600 else {})} for m in inbox[:5]],   # a message in full: team.py inbox
+           **({"inbox_not_shown": f"{len(inbox) - 5} more: team.py inbox {a.role}"} if len(inbox) > 5 else {}),
            "last_events": [{k: short(v, 200) for k, v in e.items()} for e in records("journal") if e["role"] == a.role][-5:],
-           "newest_lessons": list(records("lesson"))[-10:],
-           "reflections_on_my_tasks": [r for r in records("reflection") if r["task"] in tasks or a.role == HUB and r.get("lesson")][-10:]}
+           "newest_lessons": [{**l, "text": short(l.get("text", ""), 200)} for l in list(records("lesson"))[-5:]],
+           "reflections_on_my_tasks": [r for r in records("reflection") if r["task"] in tasks or a.role == HUB and r.get("lesson")][-5:]}
     print(json.dumps(out, indent=2, ensure_ascii=False))
 ```
 
@@ -29776,6 +31253,12 @@ def cmd_show(a):
 #   fails       prints the result of a case that did not hold: FAIL, or BUSY. BUSY means not judged: this computer has more to do than it has processors, and either
 #               something did not happen in a quarter of an hour, or the records of the test are over half an hour old, and the tool itself asks after old records.
 set -u
+# The repositories of the tests live for minutes. Git's own clean-up in the background would pack one while a case copies it, and the copy fails; and a key that signs the
+# commits of the person at this computer has nothing to do here. Said by the environment, so that every git of the run reads it, and only this run.
+if [ -z "${KIT_TEST_GIT:-}" ]; then
+  G=${GIT_CONFIG_COUNT:-0}; for KV in gc.auto=0 maintenance.auto=false commit.gpgsign=false; do export "GIT_CONFIG_KEY_$G=${KV%%=*}" "GIT_CONFIG_VALUE_$G=${KV#*=}"; G=$((G + 1)); done
+  export GIT_CONFIG_COUNT="$G" KIT_TEST_GIT=1
+fi
 BUSY=0; LATE=""; BORN="${KIT_TEST_BORN:-$(date +%s)}"   # BORN: when the records that the cases work on were made
 ROOMY="$TMP/roomy/limits.sh"; mkdir -p "$TMP/roomy"; sed 's/^\(LIMIT_[A-Z_]*=[0-9]*\)/\10/' "$(dirname "${BASH_SOURCE[0]}")/limits.sh" > "$ROOMY"
 until_true() { local T=$SECONDS; LATE=""; until eval "$1" >/dev/null 2>&1; do [ $((SECONDS - T)) -lt "${KIT_TEST_PATIENCE:-900}" ] || { LATE=1; return 1; }; sleep 0.2; done; }
@@ -30027,7 +31510,7 @@ def test_file(new):
     p = new()
     p.refused("nothing was planted", "tests/test_calc.py, which is a test", fault=[p.patch("t", "True, False", "True, True", "tests/test_calc.py")])
     both = p.write(p.top / "both", Path(p.patch("f", "n < 10", "n > 10")).read_text() + Path(p.patch("t", "True, False", "True, True", "tests/test_calc.py")).read_text())
-    p.refused("nothing was planted", "which is a test", fault=[str(both)])
+    p.refused("nothing was planted", "which is a test", "git diff -- . ':(exclude)tests/test_calc.py'", fault=[str(both)])
 
 
 @case
@@ -30461,13 +31944,71 @@ def other_bytes(new):
     equal(base64.b64decode(p.records()[0]["patch_base64"]), (p.top / "f").read_bytes())
 
 
+def counted(p, commit, role="reviewer-1"):
+    """How many proofs of this role count on this commit, asked as a hand-over asks it."""
+    code = ("import sys, json; sys.path.insert(0, sys.argv[1]); from team_stand import proofs\n"
+            "print(len(proofs(json.load(open(sys.argv[1] + '/tasks/01.json')), sys.argv[2], sys.argv[3])[0]))")
+    return int(subprocess.run([sys.executable, "-B", "-c", code, str(p.state), role, commit], cwd=str(p.code), stdout=subprocess.PIPE, check=True, universal_newlines=True).stdout)
+
+
+@case
+def counts_on_later_work(new):
+    """A proof counts on a later commit while the files of its fault and of its test are the same, and no longer."""
+    p = new()
+    p.prove(fault=[p.patch("f", "n < 10", "n > 10")])
+    p.write(p.code / "README.md", "words")
+    words = p.commit("a word more")
+    equal([counted(p, p.new), counted(p, words), counted(p, p.old)], [1, 1, 0])
+    p.write(p.code / "tests/test_calc.py", TEST + "\n# another line\n")
+    equal(counted(p, p.commit("the test changed")), 0)
+
+
+@case
+def fault_of_the_list(new):
+    """A fault that a point of the acceptance list names counts as named, by the role that wrote the list, never for that role itself."""
+    p = new()
+    os.unlink(str(p.state / "listchecks/01--reviewer-1--faults-x.json"))
+    f = p.patch("f", "n < 10", "n > 10")
+    p.refused("named by another role", role="builder-1", fault=[f], chosen_by="product-manager")
+    p.write(p.state / "acceptance/01.json", json.dumps({"task": "01", "by": "product-manager", "criteria": [{"id": "A1", "text": "small is under ten", "fault": "ten counts as small"}]}))
+    code, out = p.prove(role="builder-1", fault=[f], chosen_by="product-manager")
+    equal([code, [r["chosen_by"] for r in p.records()]], [0, ["product-manager"]])
+
+
+@case
+def stopped_by_the_installation(new):
+    """A fault that the product's own installation refuses is caught, and the record says by what; without the setting it is no result."""
+    p = new(install_words="^INSTALL REFUSED")
+    f = p.patch("f", "n < 10", "n > 10")
+    run = ["sh", "-c", 'grep -q "n < 10" src/calc.py || { echo "INSTALL REFUSED: a rule of the installation is broken"; exit 3; }; exec "$@"', "x", *UNIT]
+    code, out = p.prove(fault=[f], command=run)
+    equal([code, [r["result"] for r in p.records()]], [0, ["caught"]])
+    assert "INSTALL REFUSED" in p.records()[0]["failed"][0], p.records()[0]["failed"]
+    p.settings()
+    shutil.rmtree(str(p.state / "proofs"))
+    p.refused("NOT A PROOF", fault=[f], command=run)
+
+
+@case
+def newer_than_the_report(new):
+    """The folder stands on newer work than the report: the tool asks which commit is meant, and guesses neither."""
+    p = new()
+    sh("git", "-C", p.code, "checkout", "-q", "-b", "work")
+    p.write(p.code / "README.md", "words")
+    head = p.commit("newer")
+    f = p.patch("f", "n < 10", "n > 10")
+    p.refused("Say which one", head[:12], fault=[f])
+    p.prove(fault=[f], commit=head)
+    equal([r["commit"] for r in p.records()], [head])
+
+
 @case
 def the_code_itself(new):
     text = MODULE.read_text()
     assert len(text.splitlines()) < 400, len(text.splitlines())
     tree = ast.parse(text)
     used = {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom) and n.module.startswith(("team", "import_"))}
-    assert used <= {"team_core", "team_settings", "team_programs", "team_copies", "team_only", "team_checks", "team_roles", "team_evid", "team_project", "team_ran", "team_room", "team_stand", "team_short"}, used
+    assert used <= {"team_core", "team_settings", "team_programs", "team_copies", "team_only", "team_checks", "team_roles", "team_evid", "team_joined", "team_project", "team_ran", "team_room", "team_stand", "team_short"}, used
     silent = [n.lineno for n in ast.walk(tree) if isinstance(n, ast.ExceptHandler) and not any(isinstance(x, (ast.Raise, ast.Call)) for b in n.body for x in ast.walk(b))]
     equal(silent, [])
     kinds = {n.args[0].values[0].value.split("/")[0] for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "id", "") in ("dump", "put", "append") and isinstance(n.args[0], ast.JoinedStr)}
@@ -30680,7 +32221,7 @@ check "a folder with one file for each task is read: markdown with front matter,
 check "two fields the tool does not know are both on the card, with their values" json tasks/T-10.json "d['extra']['must_not']==['delete a row','change the key'] and d['extra']['undo']=='revert, then migrate back' and d['needs']==['03']"
 check "the project's own field name was mapped, and a folded YAML text is one line" eval 'json tasks/T-10.json "d[\"goal\"].startswith(\"The list shows\")" && json tasks/T-11.json "d[\"goal\"]==\"the second thing works\" and d[\"uses\"]==[] and d[\"extra\"][\"steps\"]==[{\"name\": \"one\", \"run\": \"it\"}]"'
 check "a file without an id takes it from its name; a line that cannot be read is named with file and line" eval 'has "NOT MAPPED later/T-11.yaml: line 9: not a .name: value. line" && has "^3 tasks read, [0-9]+ fields mapped, 5 fields kept as extra, 1 lines not read\.$"'
-OUT=$(cd "$S" && python3 team.py history T-10 2>&1 && python3 team.py show coordinator 2>&1); RC=$?
+OUT=$(cd "$S" && python3 team.py history T-10 2>&1 && python3 -c "import team, team_view; from types import SimpleNamespace; team_view.SHOW_MOST = 10 ** 6; team_view.cmd_show(SimpleNamespace(role='coordinator'))" 2>&1); RC=$?   # this role holds many cards, and show prints as many as a chat can read at one look: here all of them
 check "show and history print the kept fields" eval 'has "EXTRA undo: revert, then migrate back" && has "\"must_not\": \["'
 printf 'tasks:\n  - id: "40"\n    title: Forty\n    needs: [03, 04]\n  - id: 41\n    title: Forty one\n' > "$TMP/plans/list.yml"
 imp coordinator ../plans/list.yml --dry-run
@@ -31082,11 +32623,11 @@ sleep 1.5; chk queue
 check "M17: checks.sh queue says who has the place, with what and since when, and who waits" eval 'code 0 && has "^PLACE heavy: builder-1, full, for [0-9]+ s" && has "^WAITS heavy: builder-2, run, for [0-9]+ s"'
 kill -KILL "$Q1"; pkill -KILL -P "$Q1" 2>/dev/null; wait "$Q2"
 check "M17: ... the line of the run that waits names the run it waits for" grep -q "^waiting: .*builder-1 has it (full, for [0-9]* s)" "$TMP/w2.out"
-chk queue; check "M17: ... a run that was killed is off the list, and nothing of it is left" eval 'code 0 && has "^QUEUE empty" && [ -z "$(ls "$KIT_GATE_DIR")" ]'
+chk queue; check "M17: ... a run that was killed is off the list, and nothing of it is left" eval 'code 0 && has "^QUEUE empty" && [ -z "$(ls "$KIT_GATE_DIR" | grep -v "^took-")" ]'
 cfg '{"checks": {"parallel": 1, "time_limit_seconds": 2, "full": {"good": "true"}}}'; rm -f "$TMP/code/late"
 OUT="$(cd "$TMP/code" && timed 15 "$BASH_BIN" "$S/checks.sh" run config.json -- "$BASH_BIN" -c '(sleep 5; touch late) & echo begun; sleep 60' 2>&1)"; RC=$?
 check "M17: a named run ends at the time limit of the checks: the exit code and the line say time limit, not a result" eval 'code 124 && has "^begun" && has "^TIME LIMIT: .*2 s.*NOT A RESULT.*--limit"'
-sleep 5; check "M17: ... with everything it had started, and its place is free" eval '[ ! -e "$TMP/code/late" ] && [ -z "$(ls "$KIT_GATE_DIR")" ]'
+sleep 5; check "M17: ... with everything it had started, and its place is free" eval '[ ! -e "$TMP/code/late" ] && [ -z "$(ls "$KIT_GATE_DIR" | grep -v "^took-")" ]'
 chk run --limit 20 config.json -- sleep 3
 check "M17: a longer run names its own limit" eval 'code 0 && has "^RUN ended with exit code 0"'
 chk run --limit soon config.json -- true; check "M17: ... a limit that is no number is wrong use, exit 2" code 2
@@ -31410,6 +32951,14 @@ if __name__ == "__main__":
 | Any agent | `team.py note <role> --task NN --text "..."` | A fact left on a task for the next agent |
 | Any agent | `team.py takeover <role>` | Nothing; everything a new chat needs to continue a role |
 | Any agent | `team.py code "<words>" [--root .]` | Nothing; lines of code that hold every word |
+| Any agent | `team.py pace` | Nothing; how fast the team is: tasks done, the middle time of each step, where the cards stand |
+| Any agent | `team.py fetch <role>` | Nothing; brings the records of the others |
+| Any agent | `team.py ci <role> [--branches]` | Nothing; where the heavy tests run, the month's minutes and cost, the last runs |
+| Coordinator | `team.py ci coordinator --where local\|ci\|ci-then-local [--repository <owner/name> --workflow <file> --label <label> --month-most <money> --per-minute <money> --jobs N]` | Where the heavy tests run |
+| Coordinator | `team.py ci coordinator --may-push --owner-said "..."`, `team.py ci coordinator --clean` | The owner's right for branches that begin with `check/`; takes away those whose run is recorded |
+| Reviewer of the task, or the coordinator | `team.py retract <role> NN --reason "..."` | A PASS that is not merged yet is taken back, and the card goes to its review again |
+| The role that ran it | `team.py retract <role> NN --proof <id> --reason "..."` | A proof tried on the wrong commit is void |
+| Reviewer of the task | `team.py list-read <role> NN --change --evidence "..."` | One step for a small change of a list that was read already |
 | Any agent | `team.py metrics` | Nothing; rounds, turns and pass rate from the records |
 | Any agent | `team.py arch <role> --root <code>` | Nothing; where the code breaks the architecture. Exit 3 when it does |
 | Reviewer of the task | `team.py arch <role> --root <code> --task NN --commit <sha>` | The architecture check for the task; needed for a PASS |
@@ -31524,12 +33073,12 @@ if __name__ == "__main__":
 | Coordinator | `team.py schedule coordinator` | Runs the scheduler by hand: every builder with room gets the next ready card of its lane |
 | `sync.sh` of the merge role; without a code host, of the coordinator | `team.py landed <role> --from-git` | A merge record on the main branch for each task that it holds already, marked `read from git` with what shows it: the commit, the number of its request, the same files (a squash) or the same changes (a rebase). `DELIVERY NOT KNOWN NN` where none of them can tell: the page then says "not known" and names the command that records it. What the branch lost again (a revert, a branch set back) is marked as gone and counts nowhere. It claims no word of the owner and moves no card |
 | Coordinator | `team.py landed coordinator --seen <tip>` | That the coordinator has read the line `THE BRANCH <name> MOVED` of its brief, which names the tip. A move that comes later is said again |
-| Merger, or the coordinator | `team.py landed <role> NN --branch <branch> --commit <sha> --for documents [--pr N] [--root <code folder>]` | The merge of the documents of a closed task. Needed when a document was recorded as updated at a commit that the code's merge record does not name; the documents check and Done wait for it |
+| Merger, or the coordinator | `team.py landed <role> NN --branch <branch> --commit <sha> --for documents [--pr N] [--root <code folder>]` | The merge of the documents of a closed task, after their check. Needed when a document was recorded as updated at a commit that the code's merge record does not name; Done waits for it |
 | Merger, or the coordinator | `team.py landed <role> NN --branch <branch> --commit <sha> --head <sha> [--root <code folder>]` | The merge record with the head that was merged. Refused before the PASS, and when the head is not the verdict's commit and gives another tree on the base. Commits are named by their hexadecimal id (7 to 40 characters). With a code folder the tool resolves both names and prints the two tree ids; without one the record says `checked: names only` |
 | Coordinator (setup runs it) | `team.py baseline coordinator` | One journal line for each card that has none, with the step the card is at. From then on a hand change to that card is a fault |
 | Coordinator | `team.py earlier coordinator --merged all --reason "<why>"`, `team.py earlier coordinator --answered all --reason "<why>"` (or ids in place of `all`) | What an earlier version of the tool left open is settled: tasks that it finished count as on the main branch, and its questions as answered. Without an option it prints both lists. Nothing that this version wrote can be named |
 | `sync.sh` | `team.py check <role> [--joined]` | Nothing; refuses a save that holds another role's file, a record that names another author, or a card that is not where a move of the table with its evidence puts it. `--joined` is the same check on the state after a pull |
-| The card's reviewer (at depth light also the product manager) | `team.py docs-check <role> NN --evidence "<what you compared>"` | That the recorded documents of a closed task were checked by a role that wrote none of them. The card cannot be Done without it; with the scheduler on this record makes it Done |
+| The card's reviewer (at depth light also the product manager) | `team.py docs-check <role> NN --evidence "<what you compared>"` | That the recorded documents of a closed task were checked by a role that wrote none of them. The card cannot be Done without it; it comes before the documents are merged |
 | Any agent | `team.py settings` | Nothing; every setting this version reads, with its value and whether it is the default. One table in the tool holds them all; `doctor` and `setup.sh --verify` call any other key unknown |
 | Any agent, and every hook | `team.py setting --get <name>` | Nothing; one value, with the default of the table when it is not set (for example `hold_limit`, `merge.dev`, `never`) |
 | Coordinator | `team.py setting coordinator --key never --value '["<pattern>", ...]'` | The never list: patterns of shell commands that the guard hook refuses for every role. The default list holds the plain commands that rent, start or stop a server or spend money. A list of patterns cannot see every such command; the rule itself stays with every agent |
@@ -31543,7 +33092,7 @@ if __name__ == "__main__":
 | Coordinator | `team.py card coordinator NN --reach "<command, page or call>"`, or `--reach "not yet: <task>"` | How a user reaches what the task builds, or the open task that will connect it. That task gets no PASS without an entry of its own; until it is Done the cycle names the part and the goal is not met |
 | The role that ran it | `team.py checked <role> NN[,NN] --commit <sha> --result pass\|fail\|void --command "<command>" --minutes N --run "<facts of the RUN line>"` | One run of a check on a commit, with load, wait and computer. A run made without `checks.sh` has no facts: `--run` may then be left out, but where the project names its checks such a run is refused as a pass or a fail; `void` is a run that was no result; one run may name several tasks; a second pass of one check on one tree is refused. `team.py checked --show NN` prints the runs of a task. A `fail` of the merge role for one task alone, with `--body "<last lines>"`, gives its card back to its builder; a failed run for several tasks returns none and is split |
 | Any role but the builder | `team.py checked <role> NN --commit <sha> --command review --minutes N --result fail --body "<each defect>"` | A second look at a commit that has a PASS and that says no: the PASS is gone, and the task goes back to its builder. After the merge the coordinator gets the defects as a blocker |
-| The save (`sync.sh`), when the records of the others are in | `team.py after-join <role>`, then `team.py publish <role>` | The standard moves and starts that are possible now, and `wakes/<role>.json`: whom this save woke. It prints `WAKE <role>` for each role that owes something and is in no turn, or `WAKE none`. `publish` runs the owner's command on `DASHBOARD.html` when the page changed (settings `publish.command`, `publish.url`) and prints `PUBLISHED <address>` or `NOT PUBLISHED: <why>`; it keeps the local mark `.published` |
+| The save (`sync.sh`), when the records of the others are in | `team.py after-join <role>`, then `team.py publish <role>` | The standard moves and starts that are possible now, and `wakes/<role>.json`: whom this save woke. It prints `WAKE <role>` for each role that owes something and is in no turn, or `WAKE none`. For a chat of its own kind a role is told to wake the coordinator, whose save names that chat. `publish` runs the owner's command on `DASHBOARD.html` when the page changed (settings `publish.command`, `publish.url`) and prints `PUBLISHED <address>` or `NOT PUBLISHED: <why>`; it keeps the local mark `.published` |
 | The save (`sync.sh`), when it lost against a record of another agent | `team.py replay <role> --kept <commit>` | The records of your commands since the last save, made again on the state of the others; prints `REPLAYED n, REFUSED m: <command>: <why>` |
 | Any agent | `team.py unsaved <role>`, `team.py unsaved <role> --drop <n> --reason "<why>"` | Nothing, or a journal line: the commands whose records are not shared. A refused one is `NOT SAVED` in the brief and holds the end of the turn until it is repeated in a form that is allowed, or dropped. The log `.unsaved` is on this computer only; `--saved` is used by `sync.sh` |
 | Coordinator, product manager | `team.py card <role> NN --after <task,task>` | Order only: the tasks this one comes after. Nothing waits for them; a need is `--needs`. `team.py plan` lists the suspicious needs, those that alone keep a card waiting first, and prints how deep the plan is: the longest chain, how many can start, how many lie within five steps |
@@ -31562,7 +33111,7 @@ if __name__ == "__main__":
 | Any agent | `team.py helper <role> NN` | Nothing; the paragraph for the top of the brief of a helper, made from the settings |
 | Coordinator, on the owner's word | `team.py setting coordinator --key private --value '["/path/to/folder"]'` | Folders of this computer that no role reads. The guard refuses a read or a search there; `setup.sh --role <role>`, run again, adds a deny rule for each to the settings of a role's folder. `build_folders` lists the names of folders whose ignored files are made again by a build (they keep no copy) |
 | The hooks of a turn | `team.py turn <role> --start`, `team.py turn <role> --end [--holds N --reason "<the last reason>"]` | `turns/<role>.json`: how many turns of this chat ended, and whether one is open. After as many holds as `hold_limit` allows also one `info` message to the coordinator, for a role that is not the coordinator |
-| Coordinator | `team.py setting coordinator --key wait_limit_minutes --value 30` | After this many minutes with the coordinator any role's run makes the routine move. Also `idle_minutes` (45: without a turn and a record for so long, a role that holds a task is owed to the coordinator), `rules_max` (25), `depth_default` (standard), `checks.parallel` (1), `checks.light`, `checks.workers`, `disk_floor_gb` (10) |
+| Coordinator | `team.py setting coordinator --key wait_limit_minutes --value 30` | With the scheduler on: after this many minutes with the coordinator any role's run makes the routine move. With it off nothing moves by itself. Also `idle_minutes` (45: without a turn and a record for so long, a role that holds a task is owed to the coordinator), `rules_max` (25), `depth_default` (standard), `checks.parallel` (1), `checks.light`, `checks.workers`, `disk_floor_gb` (10) |
 | Coordinator | `team.py setting coordinator --key checks.prepare --value "<command>"` | The project's own command that makes a fresh copy ready to run (it links or installs what git does not hold). It runs in the top folder of the copy, more than once; `KIT_CODE` is the code folder of the role. Without it a proof ends with "the clean run was not green" in every project whose tests need installed packages |
 | Coordinator | `--key checks.fails_probe`, `--key checks.passes_probe`, `--key checks.list_probe`, `--key checks.journeys`, `--key checks.skips_probe`, `--key checks.place`, `--key checks.places`, `--key checks.clean_first` | Commands that name the failed, the passed and the skipped tests of a run; `checks.list_probe` lists the tests of one part of the full check without running them, one name on a line and nothing else (no summary line of the test tool): it is started once for each part, with the name of the part as `$1` and in `KIT_CHECK_NAME` and its command in `KIT_CHECK_COMMAND`, and each quick run joins these lists; one that prints words for this computer; the places a joined commit is checked on before it goes to the main branch; and whether a full check refuses to start beside left-over files |
 | Coordinator | `team.py setting coordinator --key risk.money --value '["pay/", "component:billing", "trait:limit"]'` | What makes a card deep, whatever depth was typed: also `risk.data`, `risk.machine`, `risk.access`. It is worked out when the card starts. Also `rethink_after` (3): after so many verdicts NOT PASS the builder writes a new design |
@@ -31580,6 +33129,42 @@ if __name__ == "__main__":
 **Good to know.** A card can be written incomplete while it is Created; the dashboard shows "Created, incomplete: missing ...", and it cannot leave Created until it is complete. A folder holds one role: `TEAM_ROLE` that names another role is refused. A task id is letters, digits, dot and dash, at most 32 characters. With the scheduler on or off there is no separate accept step at Close: the reviewer's PASS with every acceptance point verified on one commit is the acceptance.
 
 # Part 4: what is proven and what is not
+
+## Proven by a run of 3.2
+
+Every suite was run on the sources of 3.2 on 29 December 2026, on Linux only (4 processors, Python 3.13, git 2.43, bash 5).
+
+| What | Result |
+|---|---|
+| `selftest.sh` | `670 cases, 0 failed.` |
+| `test-hooks.sh` | `431 cases, 0 failed.` |
+| `e2e.sh`, all four forms | passed |
+| `test_tools.sh`, with `speed.sh` and `test_prove.py` | `208 cases, 0 failed` |
+| `test-probes.py`, `test-bound.sh` | `170 cases, 0 failed.`, `13 cases, 0 failed.` |
+| `check_arch.py`, `check_safe.py`, `check-skills.sh --kit` | `22 rules, 0 broken.`, `22 scripts, 0 faults.`, `9 skill files, 0 faults.` |
+| `attack.sh` | `2162 cases, 0 failed.` |
+| `test-install.sh`, with the upgrades from 2.0, 3.0, 3.1 and 3.1.1, and back | `272 cases, 0 failed.` |
+
+The new cases are in `attack.sh` parts 46 to 50, `test_prove.py` and the install trials `where` and `rel311`. Run on the sources of 3.1.1, 113 of the 148 of the cases of these parts fail; the others hold what must not change. Points of the list that 3.1.1 had repaired already have their tests in parts 39 to 45.
+
+**A real CI machine, once.** `checks.sh full` sent one commit of a private repository to a branch of its own, started the workflow on a machine of the owner by its label, waited in its queue behind other work, and brought back the result, the name of the machine and the time (one job, 5 seconds). The command that waited was stopped on the way; the next one went on with the same run. Without the owner's yes it had pushed nothing and printed the line to type. The run was recorded beside a green run of the same commit on a computer. Not seen there: a red run, a run of a long test suite, and the deletion of the branch, which the sign-in of that computer was not allowed to do. Those were run with a stand-in for the code host.
+
+**Speed**, on an invented project with 2,000 cards and 9,000 messages, on a computer with 4 processors:
+
+| | 3.1.1 | 3.2 |
+|---|---|---|
+| Ten chats save at once, the last one is through after | 20.8 s | 11.4 to 12.1 s (wanted: under 10) |
+| One save alone | 1.6 to 1.9 s | 1.8 to 2.2 s |
+| A hand-over tried with `--dry-run` | 0.3 s | 0.3 s |
+| `brief` | 0.4 s | 0.5 s |
+| `show` of a builder | 31 KB | 4 KB |
+| The daily look of the doctor (0.6 s here) | in every chat | once for the team |
+
+One check for a group (point 15) was one record already in 3.1.1. A proof with two or three runs waits for one place in place of one for each run. `team.py fetch` answers in 0.2 seconds on this project with a server on the same computer. `brief` of the coordinator takes about a second in both versions with 1,700 cards.
+
+**Tests of 3.1.1 that changed, and why:** the late move of cards (`attack.sh` 72 and M1) runs with the scheduler on, because with it off no card moves by itself any more; documents are checked before their merge (C15a in two suites, the order in `e2e.sh`); a save of a builder names no other builder (R8 and R12 in `test-hooks.sh` save as a reviewer); an upgraded card that was Closed becomes Done only after the check of its documents (install trial `up31`); `show` is asked for all cards where a test looks for one of many; two cases of the queue leave out the small files in which a computer remembers how long a command took.
+
+**A run on a Mac** of `attack.sh` 3.1.1 found that a part of the suite can break off while the suite reports 0 failed. Now a part that does not come to its end is a failure, and git packs no repository of the tests in the background.
 
 ## Proven by a run of 3.1.1
 
@@ -31658,7 +33243,9 @@ Speed limits live in one suite, `speed.sh`, which is run alone on a quiet comput
 - The guard with settings it cannot read was run with a `config.json` cut in the middle and with a state folder without the tool; other ways a settings file can be wrong were not run.
 - The state "stalled" after 6 and 24 hours was run by setting the time in a record by hand, not by waiting.
 - The lock for full checks on one computer was run with stand-in commands and a load given to the test, not with real test suites of several roles at once.
-- No team of real chats has run 3.1.1. Two teams ran 3.1. The rules that 3.1.1 adds were run by scripts only.
+- No team of real chats has run 3.2. Two teams ran 3.1. The rules that 3.1.1 and 3.2 add were run by scripts only.
+- Nothing of 3.2 ran on a Mac or on Windows. On a Mac `test-hooks.sh` of 3.1.1 passed (431 cases) and `attack.sh` of 3.1.1 had no failed case, but about 11 of its cases were not run (see above).
+- A CI machine with a real, long test suite, a database run there, several runs side by side, and the price of a month.
 - The scheduler and the table of moves were run by scripts with a stand-in for the agent command. How the teams that ran 3.1 used `schedule = auto` was not measured.
 - The merge record with `--root`: run on a small repository made by the test, with merge commits. A squash merge gives another tree than the verdict's commit only when the base moved; that case was run once, in the test of the second change to one component.
 - A late push with the scheduler on is found from the report that names the new commit. A push that nobody reports is stopped by the guard only in a chat that runs the kit's hooks.

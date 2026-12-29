@@ -108,7 +108,7 @@ def challenges(summary, cards, agents, messages, verdicts, circle):
     """Everything in the way, as lines: kind, task, from, to, what, what is needed and from whom, since when, and
     whether the line comes from an agent's own status line (such a line never counts as a change of the project)."""
     from team_agent import FAIL_LIMIT, REPEAT_LIMIT, repeated_failures
-    from team_evid import docs_missing
+    from team_papers import docs_missing
     by_id, out = {c["task"]: c for c in cards}, []
     add = lambda kind, task, what, need, since="", sender="", to="", moving=False: out.append(
         {"kind": kind, "task": task, "from": sender, "to": to, "what": what, "need": need, "since": since, "moving": moving})

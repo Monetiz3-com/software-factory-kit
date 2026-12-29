@@ -11,8 +11,9 @@ import sys
 import tempfile
 from pathlib import Path
 
-from team_core import HUB, ROOT, STEPS, Refused, load, now
+from team_core import HUB, ROOT, STEPS, Refused, emit, load, now
 from team_kept import trial, written
+from team_settings import settings
 from team_evid import builder_of, verdicts, thread
 
 REPORT, SETTLE = STEPS[2], STEPS[3]
@@ -212,7 +213,7 @@ def handover_rules(a, card):
             a.said_places = True
             lost = nowhere([a.task], commit_of(a))
             out.update({"ran_nowhere": lost} if lost else {})
-    if (a.result == "done" and card.get("builder") == a.role or a.result == "PASS" and card.get("reviewer") == a.role) and card.get("adds"):
+    if (a.result == "done" and card.get("builder") == a.role or a.result == "PASS" and card.get("reviewer") == a.role) and (card.get("adds") or settings().get("counters")):
         from team_land import added_only
         out["adds"] = added_only(card, commit_of(a))
     if a.result == "done" and builder_of(card) == a.role and card.get("kind") != "documents":
@@ -224,10 +225,30 @@ def handover_rules(a, card):
     return out
 
 
+def on_card(a, text):
+    """--follow-up "<card>: <text>": the finding is a point on the list of that card, when it has not started. True when it was put there."""
+    task, _, said = text.partition(": ")
+    path = ROOT / f"tasks/{task.strip()}.json"
+    if not said.strip() or re.search(r"\s", task.strip()) or not path.exists():
+        return False
+    other = load(path)
+    if other["status"] != "Specified" or task.strip() == a.task:
+        print(f"Task {other['task']} is {other['status']}, so its list takes no new point: the finding becomes a card of its own.")
+        return False
+    listed = load(ROOT / f"acceptance/{other['task']}.json") if (ROOT / f"acceptance/{other['task']}.json").exists() else {"task": other["task"], "criteria": []}
+    n = 1 + sum(str(c["id"]).startswith("F") for c in listed["criteria"])
+    for _ in emit("add-point", a, other["task"], {"id": f"F{n}", "text": said.strip(), "passes": False, "evidence": "", "checked_by": "", "commit": "", "from_review": a.task}, listed):
+        print(f"Point F{n} written on the list of task {other['task']}: {said.strip()} Its writer says how it is checked: team.py criterion product-manager {other['task']} --id F{n} --text \"...\" --check \"...\" --expect \"...\"")
+    return True
+
+
 def followup(a, record):
     """A finding outside the closed list becomes a card of its own, which the plan then owes a reviewer and an acceptance list."""
-    parent, n = load(ROOT / f"tasks/{a.task}.json"), 1
+    parent, n, own = load(ROOT / f"tasks/{a.task}.json"), 1, []
     for text in record.get("followup") or []:
+        if not on_card(a, text):
+            own.append(text)
+    for text in ["; ".join(f"({i}) {t}" for i, t in enumerate(own, 1)) if len(own) > 1 else own[0]] if own else []:   # several small ones of one verdict are one card
         while (ROOT / f"tasks/{a.task}-f{n}.json").exists():
             n += 1
         card = {"task": f"{a.task}-f{n}", "title": f"Follow-up of task {a.task}", "status": "Specified", "step": STEPS[0], "held_by": HUB,

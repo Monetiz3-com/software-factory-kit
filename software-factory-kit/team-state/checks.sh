@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Run the project's independent checks at the same time, each with a time limit.
-# Usage: checks.sh quick|full [config.json] [--for merge]
+# Usage: checks.sh quick|full [config.json] [--for merge] [--here]   --here: on this computer, also when the setting checks.where sends it to a CI machine
 #        checks.sh run [--light] [--limit <seconds>] [config.json] -- <command>  any heavy command: it takes a place in the same
 #                                                            queue. --light: a short command, in the places of the quick checks.
 #                                                            --limit: its time limit, when it needs longer than the checks may
+#                                                            --kind database|long: which kind it is, for checks.where_database and
+#                                                            checks.where_long: there the workflow of that kind runs in its place
 #        checks.sh join [config.json]                        the short commands of checks.join (generated files, types), for work that
 #                                                            was joined; full --for merge runs them first and stops when one fails
 #        checks.sh queue                                     who has a place on this computer, who waits, and since when
@@ -18,14 +20,15 @@
 # limit with everything it had started: no result either. Else run ends with the exit code of its command.
 # Every run takes a place on the computer (gate.sh), so that several chats on it do not make each other's checks time out: a
 # full one of checks.parallel places (default 1), a quick one of checks.light (default: processors / 6, at least 1). The runs
-# wait in the order they came; the merger's run (--for merge) goes to the head. KIT_WORKERS tells each command how many
+# wait in the order they came, each class in a line of its own; a run --kind database takes one of checks.database_parallel places
+# (default 1), and a command that ended within checks.short_seconds (default 120) the last time does not wait behind long ones; the merger's run (--for merge) goes to the head. KIT_WORKERS tells each command how many
 # workers it may start (checks.workers; default: two thirds of the processors, divided by the places). The RUN line holds the
 # facts of the run for the record: team.py checked ... --run <facts> (load, processors, wait, host, disk, commit, slow commands, re-runs).
 set -u   # an unset variable stops the script; it never becomes an empty name
 case "$0" in */*) HERE="${0%/*}" ;; *) HERE=. ;; esac; HERE="$(cd "$HERE" && pwd -P)"   # the state folder: this script lies in it
 . "$HERE/gate.sh" || { echo "checks.sh needs gate.sh beside it" >&2; exit 2; }   # the queue of this computer
-MODE="${1:-}"; CONFIG="$HERE/config.json"; OWN=1; FOR=""; CLASS=heavy; MAX=""; HEAVY=()
-usage() { echo "Usage: checks.sh quick|full|join [config.json] [--for merge]   or   checks.sh run [--light] [--limit <seconds>] [config.json] -- <command>   or   checks.sh queue" >&2; exit 2; }
+MODE="${1:-}"; CONFIG="$HERE/config.json"; OWN=1; FOR=""; CLASS=heavy; MAX=""; KIND=""; HEREONLY=""; HEAVY=()
+usage() { echo "Usage: checks.sh quick|full|join [config.json] [--for merge] [--here]   or   checks.sh run [--light] [--kind database|long] [--here] [--limit <seconds>] [config.json] -- <command>   or   checks.sh queue" >&2; exit 2; }
 if [ "$MODE" = queue ] && [ $# -le 2 ]; then   # a view: --lines gives it as the tool reads it
   [ "${2:-}" != --lines ] || { gate_state; exit 0; }
   [ $# -eq 1 ] || usage
@@ -36,6 +39,8 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --light) [ "$MODE" = run ] || usage; CLASS=light; shift ;;
     --limit) [ "$MODE" = run ] && [ $# -ge 2 ] || usage; MAX="$2"; shift 2; case "$MAX" in ''|*[!0-9]*|0*) usage ;; esac ;;
+    --here) HEREONLY=1; shift ;;
+    --kind) [ "$MODE" = run ] && [ $# -ge 2 ] || usage; case "$2" in database|long) KIND="$2" ;; *) usage ;; esac; shift 2 ;;
     --for) [ $# -ge 2 ] || usage; FOR="$2"; shift 2 ;;
     --) shift; while [ $# -gt 0 ]; do HEAVY[${#HEAVY[@]}]="$1"; shift; done ;;
     *) CONFIG="$1"; OWN=""; shift ;;
@@ -98,6 +103,10 @@ try:
         group.update({"the changed tests": line} if line else {})
         if others and not line:
             print("NO TEST in the files of the tests that this join touches (" + ", ".join(others[:8]) + "): the full check runs the tests that use them", file=sys.stderr)
+    if sys.argv[2] in ("quick", "join"):   # the short tests that look at the whole repository, and those that the changed files are tied to
+        from team_tests import tied
+        group.update({"guard " + n: c for n, c in (checks.get("guards") or {}).items()})
+        group.update({"tied to " + n: c for n, c in tied(whole, ".").items()} if sys.argv[2] == "quick" else {})
     limit, places = checks.get("time_limit_seconds", CHECK_SECONDS), checks.get("parallel", 0)
     light, floor = checks.get("light", 0), whole.get("disk_floor_gb", 10)
     assert type(places) is int and places >= 0, "parallel must be a whole number above 0"
@@ -113,12 +122,15 @@ try:
         "every check needs a command"
 except Exception as why:
     sys.exit("cannot read %s: %s" % (sys.argv[1], why))
-out = [str(limit), str(places), str(light), str(workers), str(floor), str(slow), probe, "|".join(" ".join(n.split()) for n in flaky), clean] + [part for name, command in group.items() for part in (" ".join(name.split()), command)]
+short = [checks.get("database_parallel", 0), checks.get("short_parallel", 0), checks.get("short_seconds", 120)]
+assert all(type(v) is int and v >= 0 for v in short), "database_parallel, short_parallel and short_seconds are whole numbers"
+out = [str(v) for v in short] + [str(limit), str(places), str(light), str(workers), str(floor), str(slow), probe, "|".join(" ".join(n.split()) for n in flaky), clean] + [part for name, command in group.items() for part in (" ".join(name.split()), command)]
 sys.stdout.buffer.write("".join(p + "\0" for p in out).encode())
 ' "$CONFIG" "$MODE" "$HERE" > "$TMP/list" || exit 2
 
 N=0; NAMES=(); COMMANDS=()
 {
+  IFS= read -r -d '' GATE_DATA; IFS= read -r -d '' GATE_SHORT; IFS= read -r -d '' GATE_SHORT_MOST
   IFS= read -r -d '' LIMIT; IFS= read -r -d '' PLACES; IFS= read -r -d '' GATE_LIGHT; IFS= read -r -d '' WORKERS; IFS= read -r -d '' GATE_FLOOR_GB
   IFS= read -r -d '' SLOW; IFS= read -r -d '' PROBE; IFS= read -r -d '' FLAKY; IFS= read -r -d '' CLEAN
   while IFS= read -r -d '' name && IFS= read -r -d '' command; do
@@ -136,7 +148,43 @@ GATE_PLACES="$PLACES"; GATE_WORKERS="$WORKERS"; GATE_FIRST="$FOR"; GATE_WHAT="$M
 case "$MODE" in quick|join) CLASS=light ;; esac
 ROLE="$(gate_role)"   # the tool knows whose the full check is; inside a run that somebody started for a named reason nobody asks
 if [ "$MODE" = full ] && [ -n "$ROLE" ] && [ -z "${KIT_GATE_HELD:-}" ] && [ -r "$GATE_HOME/team.py" ]; then python3 "$GATE_HOME/team.py" checked "$ROLE" --may full >&2 || exit 2; fi
-gate_enter "$CLASS" || exit $?
+# there <kind> <why>: this check on the CI machine, when the setting sends it there (team_ci.py). It takes no place of this computer. It returns only when the run goes on here.
+there() {
+  local WAY RC HEAD; WAY="$(python3 "$HERE/team_ci.py" where "$1" 2>/dev/null)" || WAY=local
+  [ "${WAY:-local}" != local ] || return 0
+  HEAD="$(copy_git rev-parse -q --verify HEAD)"; [ -n "$HEAD" ] || { echo "NOT STARTED: this folder is no working copy of git, and the CI machine gets a commit" >&2; exit 2; }
+  [ -z "$(changed)" ] || { echo "NOT STARTED: the CI machine gets the commit ${HEAD:0:12}, and files here are in no commit: $(changed | head -3 | tr '\n' ' '). Commit what belongs to it, or run it here: --here" >&2; exit 2; }
+  python3 "$HERE/team_ci.py" run "$1" "$HEAD" "$ROLE" "$FOR"; RC=$?
+  [ "$RC" -eq 9 ] || exit "$RC"
+  [ "$WAY" = ci-then-local ] || { echo "NOT A RESULT: checks.where = $WAY, so nothing runs on this computer in its place (ci-then-local does that, and --here for one run)."; exit 5; }
+  echo "ON THIS COMPUTER: the CI machine did not take the run, so it runs here."
+}
+[ "$HEREONLY" = 1 ] || [ -n "${KIT_GATE_HELD:-}" ] || [ -z "$OWN" ] || case "$MODE:$KIND" in
+  full:) if [ "$FOR" = merge ]; then "$BASH" "$HERE/checks.sh" join; RC=$?; case "$RC" in 0|4) ;; *) echo "JOIN FAILED: the full check was not started."; exit "$RC" ;; esac; fi; there full ;;
+  run:?*) there "$KIND" ;;
+esac
+[ "$KIND" != database ] || CLASS=data
+[ "$MODE" != run ] || { WAS="$CLASS"; CLASS="$(gate_kind "$(gate_took "${HEAVY[*]}")" "$CLASS")"
+  case "$WAS:$CLASS" in light:heavy) echo "HEAVY: this command took $(gate_took "${HEAVY[*]}") s here the last time, so it takes the place of a heavy run (checks.short_seconds)" ;; heavy:short) echo "SHORT: this command took $(gate_took "${HEAVY[*]}") s here the last time, so it does not wait behind the long ones" ;; esac; }
+gate_again() {   # <seconds waited>: read the places anew: this file when it changed, every 20 s also what the others shared
+  local P L D S W; [ $(($1 % 20)) -eq 0 ] || [ "$CONFIG" -nt "$TMP/list" ] || return 0
+  touch "$TMP/list"; read -r P L D S W <<< "$(python3 -B "$HERE/team_slots.py" numbers "$CONFIG" ${OWN:+own} 2>/dev/null)"
+  case "${W:-x}$P$L$D$S" in *[!0-9]*) return 0 ;; esac
+  GATE_PLACES="$P"; GATE_LIGHT="$L"; GATE_DATA="$D"; GATE_SHORT="$S"; GATE_WORKERS="$W"
+}
+ASKED="$(date +%s)"; gate_enter "$CLASS" || exit $?
+if [ -n "$ROLE" ] && [ "$GATE_WAITED" -ge "${KIT_ORDER_AFTER:-20}" ] && [ -r "$GATE_HOME/team_fresh.py" ]; then   # it waited: an order may have come that makes this run idle work
+  ORDERS="$(python3 "$GATE_HOME/team.py" fetch "$ROLE" --orders "$ASKED" 2>/dev/null)"
+  if [ $? -eq 3 ]; then printf '%s\n' "$ORDERS"; echo "NOT STARTED: this came in for $ROLE while the run waited for its place. Read it (team.py inbox $ROLE), acknowledge it, then start the run that is still wanted."; exit 5; fi
+fi
+TESTED=""; CHANGED=""; [ "$MODE" != run ] || [ -z "$TOP" ] || { TESTED="$(copy_git rev-parse -q --verify HEAD)"; CHANGED="$(changed)"; }
+facts_of() {   # <exit code> [time]: the RUN line of a command of run, with the same facts as a check, for its record
+  local NOW COUNT="" LOAD WORD; [ -n "$TESTED" ] || return 0; [ -z "${KIT_GATE_HELD:-}" ] || [ "$GATE_PLACE" != "" ] || return 0
+  NOW="$(changed)"; [ "$(copy_git rev-parse -q --verify HEAD)" = "$TESTED" ] || NOW="the commit itself"; [ -n "$CHANGED" ] || CHANGED="$NOW"
+  [ -z "$CHANGED" ] || COUNT="$(printf '%s\n' "$CHANGED" | wc -l | tr -d ' ')"
+  LOAD="$(load_now)"; WORD="$(printf '%s' "${HEAVY[*]}" | tr -c 'A-Za-z0-9 ./_:=-' '_' | cut -c1-80)"
+  echo "RUN load ${LOAD:-not read} on $GATE_PROCS processors of $GATE_HOST, waited ${GATE_WAITED}s. The facts of this run for a record: team.py checked <role> <task> --commit $TESTED --result $([ "$1" = 0 ] && echo pass || echo "fail|void") --command \"...\" --minutes $(((SECONDS - BEGAN + 59) / 60)) --run \"load=${LOAD:-0}|$(gate_facts)|commit=$TESTED${COUNT:+|changed=$COUNT}$([ "$1" = 0 ] || echo "|${2:-failed}=$WORD")\""
+}
 if [ "$MODE" != run ]; then   # read when the place is there: this is what the commands see
   TESTED="$(copy_git rev-parse -q --verify HEAD)"; CHANGED="$(changed)"
   echo "COMMIT ${TESTED:-not read: this folder is no working copy of git}${TESTED:+ in $PWD}${CHANGED:+, with files that are in no commit}"
@@ -170,13 +218,15 @@ if [ "$MODE" = run ]; then   # any heavy command, in its place; its own exit cod
   exec 3<&-; echo "$PID" > "$TMP/run.pid"; wait "$PID" 2>/dev/null; RC=$?
   if at_limit "$RC" $((SECONDS - BEGAN)) "$LIMIT"; then
     kill -KILL -- "-$PID" 2>/dev/null; : > "$TMP/run.pid"
+    gate_took "${HEAVY[*]}" "$LIMIT"
     echo "TIME LIMIT: it was ended after $LIMIT s, with everything it had started, and its place is free. NOT A RESULT of the work. When it needs longer, name its limit: checks.sh run --limit <seconds> -- ${HEAVY[*]}"
-    exit 124
+    facts_of 124 late; exit 124
   fi
   : > "$TMP/run.pid"
   if [ "$RC" -ne 0 ] && ! gate_room 2>/dev/null; then no_disk "the free space at its end was under the floor"; exit 5; fi
+  [ "$RC" -ne 0 ] || gate_took "${HEAVY[*]}" $((SECONDS - BEGAN))   # only a run that came to its end says how long it takes
   echo "RUN ended with exit code $RC after waiting ${GATE_WAITED}s for a place: ${HEAVY[*]}"
-  exit $RC
+  facts_of "$RC"; exit $RC
 fi
 
 one() {   # run check number $1; write its verdict and seconds
@@ -219,7 +269,7 @@ done
 LOAD="$(load_now)"
 HIGH=""; [ -n "$LOAD" ] && python3 -I -c 'import sys; sys.exit(0 if float(sys.argv[1]) > float(sys.argv[2]) else 1)' "$LOAD" "$GATE_PROCS" 2>/dev/null && HIGH=1
 FULL=""; gate_room 2>/dev/null || FULL="the free space at its end was under the floor"
-BAD=0; VOID=0; NODISK=""; i=0
+BAD=0; VOID=0; NODISK=""; RED=""; TIMEDOUT=""; i=0
 while [ "$i" -lt "$N" ]; do
   verdict="$(cat "$TMP/$i.verdict" 2>/dev/null || echo FAILED)"
   # a time-out on an overloaded computer says nothing about the task
@@ -230,7 +280,7 @@ while [ "$i" -lt "$N" ]; do
     [ -z "$WHY" ] || { verdict="NOT A RESULT"; echo "$verdict" > "$TMP/$i.verdict"; NODISK="$WHY"; }
   fi
   echo "$verdict ${NAMES[$i]} $(cat "$TMP/$i.took" 2>/dev/null || echo 0)s"
-  case "$verdict" in ok|"NOT A RESULT") ;; *) BAD=1 ;; esac
+  case "$verdict" in ok|"NOT A RESULT") ;; "TIMED OUT") BAD=1; TIMEDOUT="$TIMEDOUT${TIMEDOUT:+;}${NAMES[$i]}" ;; *) BAD=1; RED="$RED${RED:+;}${NAMES[$i]}" ;; esac
   i=$((i+1))
 done
 i=0
@@ -284,7 +334,7 @@ from team_place import facts
 print("|" + facts(*sys.argv[2:]))' "$HERE" "$TMP/every" "$CONFIG" 2>/dev/null)" || WHERE=""
 fi
 COUNT=""; [ -z "$CHANGED" ] || COUNT="$(printf '%s\n' "$CHANGED" | wc -l | tr -d ' ')"
-FACTS="load=${LOAD:-0}|$(gate_facts)${TESTED:+|commit=$TESTED}${COUNT:+|changed=$COUNT}|timed=$TIMED${NODISK:+|void=disk}${FOR:+|for=$FOR}${SLOWLIST:+|slow=$SLOWLIST}${RERUNS:+|reruns=$RERUNS}$WHERE"
+FACTS="load=${LOAD:-0}|$(gate_facts)${TESTED:+|commit=$TESTED}${COUNT:+|changed=$COUNT}|timed=$TIMED${NODISK:+|void=disk}${FOR:+|for=$FOR}${RED:+|failed=$RED}${TIMEDOUT:+|late=$TIMEDOUT}${SLOWLIST:+|slow=$SLOWLIST}${RERUNS:+|reruns=$RERUNS}$WHERE"
 echo "RUN load ${LOAD:-not read} on $GATE_PROCS processors of $GATE_HOST, waited ${GATE_WAITED}s. Give the facts of this run to its record: team.py checked <role> <task> --commit ${TESTED:-<id>} --result <pass|fail|void> --command \"...\" --minutes N --run \"$FACTS\""
 if [ -n "$COUNT" ]; then
   echo "NO RESULT FOR A COMMIT: what ran is not commit $TESTED, because it differs here in $COUNT: $(printf '%s\n' "$CHANGED" | head -3 | tr '\n' ' ')$([ "$COUNT" -le 3 ] || echo ...). team.py checked takes neither a pass nor a fail from this run. Commit what belongs to it, name in .gitignore what a run makes itself, or make a clean copy (team.py copy <role> <task> --commit <id>), and run it there."

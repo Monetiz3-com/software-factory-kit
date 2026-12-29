@@ -63,6 +63,12 @@ def settings():
     return load(f"{ROOT}/config.json") if there("config.json") else {}
 
 
+def numbers(path, newer=""):
+    """The places of each class of heavy work as this file names them, or as the settings of the shared copy do (`newer`, their text) when another folder changed them. 0: the default of gate.sh."""
+    checks = (json.loads(newer) if newer else load(path)).get("checks") or {}
+    return " ".join(str(v if type(v) is int and v >= 0 else 0) for v in (checks.get(k, 0) for k in ("parallel", "light", "database_parallel", "short_parallel", "workers")))
+
+
 def landed_form(by, task="NN", branch="", commit="<merge commit>", head="<the commit of the PASS>", documents=False):
     """The command that records a merge, with every option this project's record needs: the one place that prints it, so what is
     printed is accepted once its <...> are filled in. `branch`: the development branch when none is named."""
@@ -118,6 +124,7 @@ SETTINGS = {
     "small_size": (200, whole(1), "a card of depth light whose size is under this many lines is a small card"),
     "heavy": ([], lambda v: isinstance(v, list) and all(isinstance(x, str) and x.strip() and pattern(x) for x in v),
               "patterns a heavy command begins with; such a command takes a place in the queue of the computer: the guard refuses one typed bare and names checks.sh run -- <command>; the full check commands are heavy without being listed"),
+    "counters": ({}, lambda v: isinstance(v, dict) and all(isinstance(x, str) and x.strip() and pattern(x) for x in v.values()), "files that every task may change by a rule, for example a shared list with a number: counters.<path> = a pattern of the lines that may change or go. Such a file is held by no card against another"),
     "schedule_order": ({}, lambda v: isinstance(v, dict), "for a lane, the order in which its cards start: schedule_order.<lane> = \"id,id\""),
     "wait_limit_minutes": (30, whole(1), "after this many minutes with the coordinator, any role's run of the scheduler makes the routine hop itself"),
     "idle_minutes": (45, whole(1), "after this many minutes without a turn and without a record, a role that holds a task in work is an owed action of the coordinator"),
@@ -151,7 +158,7 @@ SETTINGS = {
         ("merge", {}, "the names of the branches: merge.dev, merge.main"), ("profile", "standard", "the kind of project, for the plan checks"),
         ("accounts", {}, "the accounts that write and that review: accounts.builders, accounts.reviewers"),
         ("required_docs", STANDARD_DOCS, "the documents every task records, and the role that records each"),
-        ("business_docs", [], "documents for people, checked for plain language"), ("checks", {}, f"the check commands and their runs: checks.quick.<name>, checks.full.<name>, checks.time_limit_seconds ({CHECK_SECONDS}), checks.parallel (heavy runs at once on one computer; 1), checks.light (quick checks and light runs at once; processors / 6), "
+        ("business_docs", [], "documents for people, checked for plain language"), ("checks", {}, f"the check commands and their runs: checks.quick.<name>, checks.full.<name>, checks.time_limit_seconds ({CHECK_SECONDS}), checks.parallel (heavy runs at once on one computer; 1), checks.database_parallel (runs against a database at once; 1), checks.short_parallel (short runs at once; as checks.light) and checks.short_seconds (a command that ended within this time the last time is short; 120), checks.light (quick checks and light runs at once; processors / 6), "
          "checks.workers (workers one heavy command may start, given to it as KIT_WORKERS; two thirds of the processors, divided by the places), checks.slow_fraction (0.6: a command over this share of the limit is named slow), "
          "checks.full_by (the kinds of role that run the full check: reviewer, merger, qa), checks.full_at (review: a PASS stands on a full run of its commit; train: on the quick one, and the full check is made once for all passed work before it is merged; review), "
          "checks.join (named commands that run first on work that was joined: generated files, types, and the tests of the rules that hold for the whole repository), checks.changed_tests (a command that runs the test files named after it: before the full check it gets every one that the joined work adds or changes), checks.full_wait_minutes (30: waiting full runs together over this, and the cycle names train), "
@@ -165,6 +172,12 @@ SETTINGS = {
          "checks.place (a command that prints the project's own words for the computer it runs on, kept with each full run), "
          "checks.skips_probe (a command that gets the output of a full run as $1 and prints the name of each skipped test on a line of its own), "
          "checks.journeys (a user's ways through the product: {name: {paths, run}}; a joined commit that changes one of the paths needs a recorded pass of that command before the branch moves), "
+         "checks.guards (short tests that look at the whole repository, by name: they run in every quick check and on joined work), "
+         "checks.ties ({name: {paths, run}}: when a changed file is one of the paths, the quick check runs that command too: a changed query, the tests that install an older database), "
+         "checks.install_words (a regular expression for the line with which the product's own installation refuses to go on: a planted fault that it stops before any test runs counts as caught, by that line), "
+         "checks.where (local, ci or ci-then-local: where the heavy checks run; checks.where_full, checks.where_database and checks.where_long go before it for one kind; team.py ci sets it), "
+         "checks.ci (the machine: repository, workflow, workflow_database, workflow_long, label, prefix check/, parallel 1, jobs, inputs, wait_minutes 15, limit_minutes 60, per_minute, month_most, host github), "
+         "checks.needs (what the tests need on every machine: {programs, database, branches}; the name of the file that holds an example password, never the password), "
          "checks.places (a list of words, each a place a joined commit is checked on before it goes to the main branch: a run counts when the place in its record holds the word), "
          "checks.preflight (a list: the project's own commands that touch something the product may guard; team.py preflight prints them)"),
         ("roles", {}, "the roles of the team (team.py role)"), ("project", {}, "the project record (team.py project)"),
@@ -260,19 +273,21 @@ def setting_check(key, value):
         raise Refused('checks.full_by is a list of kinds of role: --value \'["reviewer", "merger", "qa"]\'')
     if key == "checks.test_paths" and not (isinstance(value, list) and value and all(isinstance(v, str) and v.strip("*/. ") for v in value)):
         raise Refused('checks.test_paths is a list of folders and patterns: --value \'["tests/", "test_*.py"]\'')
-    words = {"work.needs_from": ("done", "review"), "work.reach": ("note", "must")}
+    words = {**{f"checks.where{k}": ("local", "ci", "ci-then-local") for k in ("", "_full", "_database", "_long")}, "work.needs_from": ("done", "review"), "work.reach": ("note", "must")}
     if key in words and value not in words[key]:
         raise Refused(f"{key} is {' or '.join(words[key])}, not {value}")
     if top == "work" and key not in words and (key.split(".")[1:] not in (["open_max"], ["still_hours"], ["batch_most"], ["batch_minutes"]) or not whole(1)(value)):
         raise Refused(f"work.open_max, work.still_hours, work.batch_most and work.batch_minutes are whole numbers, 1 or more; {key} = '{value}' is none of that")
-    if key == "checks.journeys" and not (isinstance(value, dict) and all(isinstance(v, dict) and isinstance(v.get("run"), str) and v["run"].strip() and isinstance(v.get("paths"), list) and v["paths"]
+    if key == "checks.guards" and not (isinstance(value, dict) and all(isinstance(v, str) and v.strip() for v in value.values())):
+        raise Refused('checks.guards names short tests that look at the whole repository, each with its command: --value \'{"rules": "<command>"}\'')
+    if key in ("checks.journeys", "checks.ties") and not (isinstance(value, dict) and all(isinstance(v, dict) and isinstance(v.get("run"), str) and v["run"].strip() and isinstance(v.get("paths"), list) and v["paths"]
                                                                          and all(isinstance(p, str) and p.strip() for p in v["paths"]) for v in value.values())):
-        raise Refused('checks.journeys names each way of a user through the product, the files that can break it and the command that walks it: --value \'{"checkout": {"paths": ["src/pay/", "src/cart.py"], "run": "<command>"}}\'')
+        raise Refused(('checks.ties names each kind of file and the command that has to run when one changes: --value \'{"queries": {"paths": ["db/", "*.sql"], "run": "<command>"}}\'') if key == "checks.ties" else 'checks.journeys names each way of a user through the product, the files that can break it and the command that walks it: --value \'{"checkout": {"paths": ["src/pay/", "src/cart.py"], "run": "<command>"}}\'')
     if key == "checks.clean_first" and not isinstance(value, bool):
         raise Refused(f"checks.clean_first is true or false, not {value}")
     if key == "checks.full_at" and value not in ("review", "train"):
         raise Refused(f"checks.full_at is review or train, not {value}")
-    if key.startswith("checks.") and key.split(".")[1] in ("parallel", "light", "time_limit_seconds", "full_wait_minutes") and not whole(1)(value):
+    if key.startswith("checks.") and key.split(".")[1] in ("parallel", "light", "database_parallel", "short_parallel", "short_seconds", "time_limit_seconds", "full_wait_minutes") and not whole(1)(value):
         raise Refused(f"{key} is a whole number, 1 or more. '{value}' is not")
 
 
@@ -304,7 +319,7 @@ def cmd_setting(a):
     cfg = settings()
     node = cfg
     parts = a.key.split(".")
-    if parts[0] in ("required_docs",) and len(parts) > 1:   # the rest of the key is a file name, and a file name holds dots
+    if parts[0] in ("required_docs", "counters") and len(parts) > 1:   # the rest of the key is a file name, and a file name holds dots
         parts = [parts[0], a.key.split(".", 1)[1]]
     for part in parts[:-1]:
         node = node.setdefault(part, {})

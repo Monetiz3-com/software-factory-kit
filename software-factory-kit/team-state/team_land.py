@@ -64,14 +64,15 @@ def shared_lack(commit, root=None):
         print(f"NOTE the server did not answer, so nobody can say now whether commit {commit} is shared; the join asks again.")
         return ""
     return (f"commit {commit} is on no branch of the shared repository, so nobody else can read, check or join it. The one who made it shares it first: git push -u {'origin' if 'origin' in remote else remote[0]} {full()[:12]}:refs/heads/<its branch>"
-            if full() else f"the repository has no commit {commit}. Name one that is there (git rev-parse HEAD), and share it first (git push -u origin HEAD)")
+            if full() else f"the repository has no commit {commit} (it was looked for in {root}). When that is not the folder of the code, name it: --root <folder>. Else name a commit that is there (git rev-parse HEAD), and share it first (git push -u origin HEAD)")
 
 
 def added_only(card, commit):
     """The promise of a card that only adds lines to a file (field `adds`), checked in git: no line that was there on the
     development branch is changed or gone at this commit. Gives what the record says; "" when the card promises nothing."""
     from team_arch import base_of
-    paths, root = card.get("adds") or [], repository(None)
+    from team_settings import settings
+    paths, root = [*(card.get("adds") or []), *[p for p in settings().get("counters") or {} if p not in (card.get("holds") or []) + (card.get("adds") or [])]], repository(None)
     if not paths:
         return ""
     base = base_of(root, commit)[0] if root and commit and git(root, "rev-parse", "--verify", "-q", commit + "^{commit}") else None
@@ -79,7 +80,7 @@ def added_only(card, commit):
         print(f"NOTE whether task {card['task']} only adds lines to {', '.join(paths)} was not checked: no repository at hand holds the commit and the development branch.")
         return "not checked"
     for path in [p for p in (whole(root, "diff", "--name-only", "-z", "--no-renames", base, commit, "--", *paths) or "").split("\0") if p]:
-        gone = lines_gone(whole(root, "show", f"{base}:{path}"), whole(root, "show", f"{commit}:{path}"))
+        gone = lines_gone(*(outside_rule(path, whole(root, "show", f"{at}:{path}")) for at in (base, commit)))
         if gone:
             raise Refused(f"Task {card['task']} only adds lines to {path}, and commit {commit[:12]} changes or removes {gone} (against {base[:12]}). "
                           f"Take that change out, or have the file moved to --holds: team.py card coordinator {card['task']} --holds \"<what it holds>,{path}\" --adds \"<the others, or none>\"")
@@ -110,6 +111,13 @@ def own_tests(a, card, given):
         raise Refused(f"From {was[:12]} to {now[:12]} tests of the builder are changed or removed: {', '.join(broken)}. A reviewer only adds: take that out, and put your test in a file of its own or below the lines that are there. "
                       "A test of the builder that is wrong is a defect and goes back to its builder")
     return {"own_tests": tests, "own_tests_on": was}
+
+
+def outside_rule(path, text):
+    """The text of a file without the lines that every task may change by the rule of the project (setting counters)."""
+    from team_settings import settings
+    rule = (settings().get("counters") or {}).get(path)
+    return text if not rule or not text else "".join(line for line in text.splitlines(True) if not re.search(rule, line))
 
 
 def lines_gone(was, now):

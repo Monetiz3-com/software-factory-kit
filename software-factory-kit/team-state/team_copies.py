@@ -10,7 +10,7 @@ from pathlib import Path
 from team_core import ROOT, Refused, card_of, dump, load, now, over, records, typed
 from team_land import git, repository
 from team_only import CannotTell, forget, half_gone, home_of, not_asked, only_here, take_away
-from team_settings import setting
+from team_settings import setting, settings
 
 PURPOSES = ("build", "review", "check", "helper")
 
@@ -64,6 +64,13 @@ def cmd_copy(a):
             "made": now(), "repository": str(home_of(code))}
     dump(f".copies/{path.name}.json", mark)
     print(f"COPY {path}\nCommit {commit[:12]}{', branch ' + a.branch if a.branch else ''}, for {a.purpose} on task {a.task}. It ends with your hand-over of the task: commit and push what is to stay.")
+    ready = str((settings().get("checks") or {}).get("prepare") or "").strip()
+    if ready:
+        print(f"READY it once, in its folder, for git holds no installed packages: {ready}")
+    else:
+        found = [n for n in ("package.json", "requirements.txt", "pyproject.toml", "Gemfile", "go.mod", "pom.xml", "build.gradle", "composer.json") if (path / n).exists()]
+        if found:
+            print(f"It holds no installed packages ({', '.join(found)} names them). Install them there as in your own folder. So that every copy says how: team.py setting coordinator --key checks.prepare --value \"<the command>\"")
 
 
 def why_kept(mark):

@@ -20,13 +20,14 @@ from team_checks import probe, proofs_of
 from team_copies import cmd_copy, folder, marked
 from team_core import ROOT, UNDO, Refused, card_of, dump, load, new_id, now, put, typed
 from team_evid import builder_of, reported
+from team_room import Room
 from team_only import OWN, CannotTell, forget, programs_in, take_away
-from team_ran import FAILED, NEVER, NOBODY, PASSED, Unseen, near_limit, passed_in, proved, unnamed
-from team_programs import STOP, Stopped, asks, session_of
+from team_ran import FAILED, NEVER, NOBODY, PASSED, Unseen, near_limit, stopped_by, passed_in, proved, unnamed
+from team_joined import one_commit
+from team_programs import STOP, Stopped, asks, indexes, session_of
 from team_project import SECRET_TEXT
 from team_roles import code_folder, commit_id
 from team_stand import chosen_faults
-from team_room import Room
 from team_settings import no_tests, settings
 from team_short import shorten
 
@@ -89,7 +90,7 @@ class Copy:
                     os.kill(p, word)
             while any(session_of(p) == session for p in ours) and time.time() < until:
                 time.sleep(0.1)
-        left = programs_in(self.path)
+        left = [p for p in programs_in(self.path) if not indexes(p)]
         if left:
             print(f"NOTE a program that the tool did not start, or that left its session, works in {self.path} (process {', '.join(map(str, left[:3]))}). Look at it, and stop it by hand")
 
@@ -195,7 +196,7 @@ class Copy:
         tests = [f for f in files if f not in no_tests(files)]
         if tests or not files:
             why = f"{tests[0]}, which is a test (setting checks.test_paths)" if tests else f"no file of commit {self.commit[:12]}"
-            raise Refused(f"{none} changes {why}. {AGAIN}A fault lies in the product, and the test has to see it. {form}")
+            raise Refused(f"{none} changes {why}. {AGAIN}A fault lies in the product, and the test has to see it. " + (f"Take the tests and their data out of the patch: git diff -- . {' '.join(typed(':(exclude)' + t) for t in tests[:4])} > <file>. The run uses them as they are in the commit" if tests and len(tests) < len(files) else form))
         diff = self.git("diff", "--cached", "--no-renames", "--no-color", "--no-ext-diff", "--no-textconv", "--binary", "--src-prefix=a/", "--dst-prefix=b/", self.commit).stdout
         lines = [b"@@" if x.startswith(b"@@") else x for x in diff.split(b"\n") if x and not x.startswith((b"index ", b" "))]
         return files, hashlib.sha256(b"\n".join(lines)).hexdigest()
@@ -225,6 +226,8 @@ class Copy:
         if gone and not one["void"]:
             one["void"] = f"the command itself changed {gone[0]}, so what ran is not what was planted. Is that file generated? Plant the fault in the file it is made from"
         said, one["failed"], why = proved(one["code"], one["text"], one["failed"], clean["passed"]) if not one["void"] else ("", None, one["void"])
+        if said == NEVER and one["code"] and stopped_by(settings(), one["text"], clean["text"]):
+            said, one["failed"] = FAILED, [f"the installation, before any test: {stopped_by(settings(), one['text'], clean['text'])}"]
         one["void"] = why if said in ("", NEVER) else ""
         return {**one, "failed": [x[:200] for x in (one["failed"] or [])[:20]] or None, "result": {PASSED: "survived", FAILED: "caught"}.get(said, "") if not one["void"] else ""}
 
@@ -262,7 +265,7 @@ class Copy:
 
 def make_copy(a, commit, code):
     """(a new copy of this commit, the lock on its mark: the system lets it go when this program ends, however it ends). Before that the
-    copies of proofs go that were killed too hard to end them. One proof at a time does this: a copy whose mark has no lock yet is no left one."""
+    copies of proofs go that were killed too hard to end them. One proof at a time does this."""
     (ROOT / ".copies").mkdir(exist_ok=True)
     door = os.open(str(ROOT / ".copies"), os.O_RDONLY)
     try:
@@ -305,18 +308,17 @@ def asked(a, card, code):
         raise Refused(f"{secret} looks like it holds a key or a password. {AGAIN}Plant the fault in lines that hold none, and let the test read it where it lies")
     commit_id(a.red_on, "--red-on")
     commit = commit_id(a.commit) or (Copy({"path": str(code), "commit": ""}).full_id("HEAD") if a.role == builder and code else reported(a.task, builder))
+    one_commit(a.task, code, commit) if code and commit and not a.commit and a.role != builder else None   # nobody guesses
     if not commit:
         raise Refused(f"Task {a.task} has no reported commit yet: name the one to prove with --commit <sha>")
     return commit, [(Path(n).name, Path(n).read_bytes()) for n in a.fault or []]
 
 
-def changes(patch):
-    """The files a patch names, as it names them."""
+def changes(patch):   # the files a patch names, as it names them
     return sorted({os.fsdecode(x).split("\t")[0].split("/", 1)[-1] for x in re.findall(rb"(?m)^\+\+\+ (.*)\n@@ -", patch)} - {"dev/null"}) or ["no file"]
 
 
-def carry(a):
-    """Asked by a save that lost against another one: the proofs this command wrote are taken over from the kept commit. The runs were made; they are not made again."""
+def carry(a):   # asked by a save that lost against another one: the runs were made, so the proofs are taken over from the kept commit
     for path in a.words:
         done = subprocess.run(["git", "-C", str(ROOT), "show", f"{a.kept}:{path}"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         if done.returncode or not re.fullmatch(r"proofs/[\w.-]+\.json", path):
@@ -393,6 +395,5 @@ def write(a, card, commit, tree, old, p, clean, one):
               "look whether the command reads the code of the copy and not an installed one"))
     if same and a.role != builder_of(card):
         print(f"REPEATED: {same['role']} planted the same fault ({same['id']}). It does not count as a proof of your own: plant one that nobody planted")
-    if (ROOT / ".proof-red").exists():
-        (ROOT / ".proof-red").unlink()
+    (ROOT / ".proof-red").unlink(missing_ok=True)
     print(f"Proof {name} recorded.")

@@ -1,11 +1,30 @@
-# Usage, by situation
+# Usage
+
+**You need no commands for daily work.** Talk to the coordinator's chat in your own words. It knows the commands.
+
+| You want to | Say to the coordinator, for example |
+|---|---|
+| Start something new | "I want visitors to be able to ask for gift wrapping. I will see it on the order." |
+| Know the state | "Where are we, and what waits for me?" |
+| Change the order | "The payment page first, it is urgent." |
+| Work on a few things only | "Only tasks 3 and 4 this week." |
+| Take something back | "We do not need gift wrapping any more." |
+| Know why | "Why did task 5 come back twice?" |
+| Release | "Yes, this may go to the main branch." |
+| Stop and go on | "Stop for today." "Go on." |
+| Run heavy tests in the cloud | "Run the heavy tests on our CI machine, at most 20 a month." |
+| Know whether it is fast | "How fast is the team, and where does work wait?" |
+
+You set up a project once, with two commands: see [the start](#a-new-project). The rest of this page is for looking things up.
+
+# By situation
 
 **In short.** Find your situation, copy the command, compare what you see. You run the commands marked **You** in a terminal. The commands marked **Coordinator** are typed by the coordinator's chat after you told it what you want. You can also read them to understand what it does.
 
 Two things hold for the whole page:
 
 ```bash
-KIT=../software-factory-kit-3.1.1.sh
+KIT=../software-factory-kit-3.2.sh
 ```
 
 - `KIT` names the installer file. It lies beside your project folder. Set it once in each new terminal, inside your project folder.
@@ -60,7 +79,7 @@ You see `Made the folder of ...` and `First message for its chat: You are ... Re
 bash "$KIT" . dev
 ```
 
-You see `KEPT your CLAUDE.md` when you have one. The kit's rules are then in `CLAUDE.kit-3.1.1.md`: copy them into your file, keep your own lines, delete the copy. Your `.claude/settings.json` keeps its lines, and the kit's are joined in.
+You see `KEPT your CLAUDE.md` when you have one. The kit's rules are then in `CLAUDE.kit-3.2.md`: copy them into your file, keep your own lines, delete the copy. Your `.claude/settings.json` keeps its lines, and the kit's are joined in.
 
 To keep the team rules out of your `CLAUDE.md`:
 

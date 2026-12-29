@@ -64,7 +64,7 @@ If CI on the target branch turns red after a merge, or `qa` reports a defect tha
 ## Records you write
 
 - Status at the start and end of every turn: the pull request you are landing and what it waits for.
-- The documents of a closed task: when a document was updated at a commit that is not in the code's merge, `team.py due merger` names it. Merge the documents into `<DEV>`, then record it: `team.py landed merger NN --branch <DEV> --commit <merge commit> --for documents` (<!-- unless local -->with `--pr N`<!-- /unless local -->). The reviewer checks the documents after this record, and the task is Done after that. Documents that went with the code need no second record.
+- The documents of a closed task: when a document was updated at a commit that is not in the code's merge, `team.py due merger` names it, after the reviewer has checked the documents. Merge them into `<DEV>`, then record it: `team.py landed merger NN --branch <DEV> --commit <merge commit> --for documents` (<!-- unless local -->with `--pr N`<!-- /unless local -->). The task is Done after that. When a document changes after its check, it is checked again first. Documents that went with the code need no second record.
 - One `team.py landed` record per merge. `team.py finish` when you hand back a card; an `info` message for a merge without a card (documents, the main branch). Save; then wake whom the save names, as the team rules say.
 
 ## The same for every role

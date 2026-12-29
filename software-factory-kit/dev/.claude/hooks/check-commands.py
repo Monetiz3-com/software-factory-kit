@@ -250,7 +250,7 @@ for path in [f for f in files if f not in sources]:
             if text is None:
                 why = "there is no such command"
             elif "[writer]" in text and rest and (rest[0].startswith("--") or rest[0] == "..." or cmd == "clear" and len([r for r in rest if not r.startswith("--")]) < 2):
-                why = f"the role that writes comes first: team.py {cmd} coordinator ... (the form without it is read until 3.2)"
+                why = f"the role that writes comes first: team.py {cmd} coordinator ... (the form without it is read until 3.3)"
             elif "[role]" not in text and re.search(r" role( task)?$", text.rstrip()):   # a command whose role may be left out says [role]
                 why = "" if not rest or not rest[0].startswith("--") else "the role is missing after the command"
             else:

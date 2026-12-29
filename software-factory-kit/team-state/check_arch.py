@@ -13,21 +13,21 @@ TREES = {p.stem: ast.parse(p.read_text()) for p in FILES}
 WRITER = {"tasks": "team_cards", "acceptance": "team_cards", "status": "team_inbox", "acks": "team_inbox", "reflections": "team_inbox",
           "config.json": "team_settings", "docs": "team_docs", "docchecks": "team_docs", "plan": "team_arch", "arch": "team_arch",
           "messages": "team_core", "journal": "team_core", "owner": "team_owner", "landed": "team_gate", "approvals": "team_gate", "qa": "team_gate",
-          "models": "team_roles", "checked": "team_checks", "proofs": "team_prove", "designs": "team_design", ".proof-red": "team_prove", "listchecks": "team_cards", ".programs": "team_programs", ".published": "team_local", ".not-published": "team_local", ".brief-mark": "team_local", ".brief-shown": "team_local", ".copies": "team_copies", "board.json": "team_board", "unblocked": "team_route", "connections": "team_intake", "notes": "team_inbox",
+          "models": "team_roles", "checked": "team_checks", "proofs": "team_prove", "designs": "team_design", ".proof-red": "team_prove", "listchecks": "team_lists", ".programs": "team_programs", ".published": "team_local", ".not-published": "team_local", ".brief-mark": "team_local", ".brief-shown": "team_local", ".copies": "team_copies", "board.json": "team_board", "unblocked": "team_route", "connections": "team_intake", "notes": "team_inbox",
           "lessons.jsonl": "team_inbox", "lessons-refused.jsonl": "team_inbox", "decisions.jsonl": "team_inbox", "requirements.jsonl": "team_bulk",
-          "turns": "team_awake", "wakes": "team_awake", ".turn-open": "team_awake", ".usage": "team_rest", ".rest-named": "team_rest", "DASHBOARD.html": "team_dash", "BOARD.md": "team_board", "project.md": "team_intake", ".cycle-marks": "team_local", ".still-named": "team_local"}
+          "ciruns": "team_ci", "turns": "team_awake", "wakes": "team_awake", ".turn-open": "team_awake", ".usage": "team_rest", ".rest-named": "team_rest", "DASHBOARD.html": "team_dash", "BOARD.md": "team_board", "project.md": "team_intake", ".cycle-marks": "team_local", ".still-named": "team_local"}
 GENERIC = ("team_core", "team_undo", "team_kept", "team_merge")   # put, dump and append themselves, and the merge driver, which writes the file git hands it
 # The ten core parts and the modules of each. A module belongs to one part; team.py is the command layer above them all.
-PARTS = {"P1 records": "team_short team_kept team_core team_undo team_merge team_inbox team_rules", "P2 roles and identity": "team_roles",
-         "P3 lifecycle and evidence": "team_life team_hist team_evid team_stand team_ahead team_reach team_permit team_place team_journey team_design team_depth team_proof team_cards team_flow team_land team_gate team_effect team_tests team_joined team_earlier team_main team_batch team_owed team_content team_train team_docs",
+PARTS = {"P1 records": "team_short team_kept team_core team_undo team_merge team_inbox team_rules team_fresh", "P2 roles and identity": "team_roles",
+         "P3 lifecycle and evidence": "team_life team_hist team_evid team_stand team_ahead team_reach team_retract team_papers team_permit team_place team_journey team_design team_depth team_proof team_cards team_flow team_land team_gate team_effect team_tests team_joined team_earlier team_main team_batch team_owed team_content team_train team_docs",
          "P4 scheduler and routing": "team_awake team_sched team_route team_even team_queue team_load",
-         "P5 plan and settings": "team_settings team_probes team_rest team_check team_arch team_owner team_project team_start team_plan team_bulk team_gap team_intake import_read import_plan",
-         "P6 checks": "team_checks team_ran team_room team_prove", "P7 views": "team_agent team_speed team_doctor team_chart team_facts team_top team_page team_dash team_board team_view team_brief team_loop team_due team_still",
+         "P5 plan and settings": "team_lists team_settings team_probes team_rest team_check team_arch team_owner team_project team_start team_plan team_bulk team_gap team_intake import_read import_plan",
+         "P6 checks": "team_ci team_host team_slots team_checks team_ran team_room team_prove", "P7 views": "team_pace team_agent team_speed team_doctor team_chart team_facts team_top team_page team_dash team_board team_view team_brief team_loop team_due team_still",
          "P10 runner and local marks": "team_local team_programs team_copies team_only team_shell", "command layer": "team team_send"}
 # A task or its code moves in these places alone, and each asks the gate (team_owner.hold) by the function named beside it; "" where what is written says that the work moved already.
 MOVERS = {("write_card", "team_cards"): "gate", ("cmd_landed", "team_gate"): "landed_ready held_back", ("landed_ready", "team_gate"): "held_back", ("move", "team_train"): "landed_ready", ("put_together", "team_train"): "not_ready",
           ("not_ready", "team_joined"): "hold_text", ("next_hop", "team_route"): "stopped", ("stopped", "team_route"): "hold", ("reasons", "team_start"): "hold", ("gate", "team_plan"): "hold_text start_lacks", ("under_way", "team_load"): "hold", ("due_lines", "team_due"): "hold"}
-MOVING = {"write_landed": {("cmd_landed", "team_gate"), ("move", "team_train")}, "forward": {("move", "team_train")}, "record=": {("write", "team_route"), ("write_card", "team_cards"), ("moved_head", "team_route")}}   # who may write a merge, move the branch, and say that a move is a record of work done
+MOVING = {"write_landed": {("cmd_landed", "team_gate"), ("move", "team_train")}, "forward": {("move", "team_train")}, "record=": {("write", "team_route"), ("write_card", "team_cards"), ("moved_head", "team_route"), ("assign_back", "team_even")}}   # who may write a merge, move the branch, and say that a move is a record of work done
 broken, rules = [], 0
 
 
@@ -139,7 +139,7 @@ def events():
 
 # An except that neither raises nor calls anything says nothing. These are kept on purpose, each named in ARCHITECTURE.md section 5:
 # the function's answer for "cannot be read" is its meaning, and the caller says it.
-KEPT = {("team_core", "read_time"), ("team_arch", "violations"), ("team_rules", "check_one"), ("team_settings", "pattern"),
+KEPT = {("team_core", "read_time"), ("team_host", "log"), ("team_arch", "violations"), ("team_rules", "check_one"), ("team_settings", "pattern"),
         ("team_settings", "cmd_setting"), ("team_roles", "git"), ("team_land", "whole"),
         ("team_only", "programs_in"), ("team_only", "not_asked"), ("team_only", "take_away"), ("team_programs", "born"), ("team_programs", "in_group"), ("team_programs", "carries"), ("team_undo", "cut_off")}   # a process that ended or is another user's; a removal that failed is what it returns
 QUIET_TYPES = ("ProcessLookupError", "PermissionError", "BrokenPipeError")   # the program has ended, or belongs to another user; the reader closed
@@ -186,7 +186,7 @@ owned = [m for names in PARTS.values() for m in names.split()]
 rule("every module belongs to exactly one part of the architecture", sorted(set(TREES) ^ set(owned)) + sorted({m for m in owned if owned.count(m) > 1}))
 rule("no module imports another in a circle, imports inside functions included", cycles(graph))
 rule("the table of moves imports nothing above it: not the scheduler, not a view, not a command module",
-     sorted(graph["team_life"] - {"team_core", "team_settings", "team_roles", "team_arch", "team_check", "team_depth", "team_evid", "team_stand", "team_inbox", "team_load"}))
+     sorted(graph["team_life"] - {"team_core", "team_settings", "team_roles", "team_arch", "team_check", "team_depth", "team_evid", "team_papers", "team_stand", "team_inbox", "team_load"}))
 seen = writers()
 rule("each kind of record is written by one module",
      [f"{kind}: {sorted(mods)}" for kind, mods in sorted(seen.items()) if kind != "?" and (len(mods) > 1 or kind in WRITER and mods != {WRITER[kind]})]

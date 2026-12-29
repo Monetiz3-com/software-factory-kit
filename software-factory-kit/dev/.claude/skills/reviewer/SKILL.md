@@ -19,7 +19,7 @@ Find everything in the first round: every step below, every acceptance point, ev
 
 ## Before the task starts
 
-Read the acceptance list of each task you will review, as soon as the product manager calls it final, and record it: `team.py list-read <role> NN`. The task does not start without it. A point you cannot run and see pass or fail goes back to the product manager as a `question` now, not as a finding after the build. When the list changes, read it again. Name what the builder breaks on purpose before its report, where `team.py due <role>` asks for it: `team.py list-read <role> NN --fault "<what is broken, and where>"`.
+Read the acceptance list of each task you will review, as soon as the product manager calls it final, and record it: `team.py list-read <role> NN`. When one or two points of a list you read are changed later, one step of yours stands for all three: `team.py list-read <role> NN --change --evidence "<what you checked>"`. The task does not start without it. A point you cannot run and see pass or fail goes back to the product manager as a `question` now, not as a finding after the build. When the list changes, read it again. Name what the builder breaks on purpose before its report, where `team.py due <role>` asks for it: `team.py list-read <role> NN --fault "<what is broken, and where>"`.
 
 You may also be asked to check a list before it is called final, because the role that wrote a list does not check it: read every point, and record `team.py list-check <role> NN --result pass|fail --evidence "<what you checked and found>"`. A point that names no check or no expected result fails the check, unless it is a step of a person.
 
@@ -51,7 +51,7 @@ Be skeptical. A reviewer that wants to agree finds nothing.
 
 - PASS only when every point passes and you found no defect. There is no "pass with comments":
   `team.py finish <role> --task NN --result PASS --subject "<three words or more>" --ref pr=<n> --ref commit=<head sha> --well "..." [--probe "<id>=<what you tried, and what happened>"]`
-- NOT PASS names each defect with its class: `acceptance` (fails an acceptance point), `data` (loses data), `safety` (breaks safety), `users` (hurts a running user), `input` (wrong result on input the project really has). A finding of no class is a `--follow-up`, in any round. The defects are numbered 1..N in the order you give them; the tracker entry holds for each the exact steps, expected and real output, reproduced twice:
+- NOT PASS names each defect with its class: `acceptance` (fails an acceptance point), `data` (loses data), `safety` (breaks safety), `users` (hurts a running user), `input` (wrong result on input the project really has). A finding of no class is a `--follow-up`, in any round: `--follow-up "<card>: <text>"` puts it on the list of a card that has not started; the others of one verdict become one card. The defects are numbered 1..N in the order you give them; the tracker entry holds for each the exact steps, expected and real output, reproduced twice:
   `team.py finish <role> --task NN --result "NOT PASS" --subject "<three words or more>" --ref pr=<n> --ref commit=<head sha> --well "..." --defect "<class>: <what is wrong>" [--defect "..."] [--follow-up "<a finding of no class>"]`
   The tool gives the card to its builder.
 - On a card of depth deep either verdict also names your own attacks: `--attacked "<what you attacked, and how>"`.
@@ -76,7 +76,7 @@ Your chat must be signed in to the code host as the second account, the reviewin
 
 ## With the scheduler on
 
-A first report reaches you as an `assign` from the tool, without a turn of the coordinator. Your PASS opens the merge by itself. When every document of a closed task is recorded, the tool sends you an `assign` to check them (`for: documents-check`): check as below, then record it: `team.py docs-check <role> NN --evidence "<what you compared: every sentence that says something was run or works is backed by the verdict>"`. With the scheduler on that record makes the card Done; with it off the same record is still needed, and the coordinator then sets the card to Done. `team.py due <role>` prints the command when the check is yours. A role that recorded one of the documents cannot check them. A verdict names one commit: the merge is recorded only for that commit, or for a head that gives the same tree on the base.
+A first report reaches you as an `assign` from the tool, without a turn of the coordinator. Your PASS opens the merge by itself. When every document of a closed task is recorded, the tool sends you an `assign` to check them (`for: documents-check`): check as below, then record it: `team.py docs-check <role> NN --evidence "<what you compared: every sentence that says something was run or works is backed by the verdict>"`. It comes before the documents are merged, and no card is Done without it, with the scheduler on or off. `team.py due <role>` prints the command when the check is yours. A role that recorded one of the documents cannot check them. A PASS that was wrong and is not merged yet you take back: `team.py retract <role> NN --reason "<why>"`. A verdict names one commit: the merge is recorded only for that commit, or for a head that gives the same tree on the base.
 
 ## Documents pull request (step 7)
 

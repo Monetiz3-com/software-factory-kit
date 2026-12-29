@@ -95,7 +95,7 @@ check "a folder with one file for each task is read: markdown with front matter,
 check "two fields the tool does not know are both on the card, with their values" json tasks/T-10.json "d['extra']['must_not']==['delete a row','change the key'] and d['extra']['undo']=='revert, then migrate back' and d['needs']==['03']"
 check "the project's own field name was mapped, and a folded YAML text is one line" eval 'json tasks/T-10.json "d[\"goal\"].startswith(\"The list shows\")" && json tasks/T-11.json "d[\"goal\"]==\"the second thing works\" and d[\"uses\"]==[] and d[\"extra\"][\"steps\"]==[{\"name\": \"one\", \"run\": \"it\"}]"'
 check "a file without an id takes it from its name; a line that cannot be read is named with file and line" eval 'has "NOT MAPPED later/T-11.yaml: line 9: not a .name: value. line" && has "^3 tasks read, [0-9]+ fields mapped, 5 fields kept as extra, 1 lines not read\.$"'
-OUT=$(cd "$S" && python3 team.py history T-10 2>&1 && python3 team.py show coordinator 2>&1); RC=$?
+OUT=$(cd "$S" && python3 team.py history T-10 2>&1 && python3 -c "import team, team_view; from types import SimpleNamespace; team_view.SHOW_MOST = 10 ** 6; team_view.cmd_show(SimpleNamespace(role='coordinator'))" 2>&1); RC=$?   # this role holds many cards, and show prints as many as a chat can read at one look: here all of them
 check "show and history print the kept fields" eval 'has "EXTRA undo: revert, then migrate back" && has "\"must_not\": \["'
 printf 'tasks:\n  - id: "40"\n    title: Forty\n    needs: [03, 04]\n  - id: 41\n    title: Forty one\n' > "$TMP/plans/list.yml"
 imp coordinator ../plans/list.yml --dry-run
@@ -497,11 +497,11 @@ sleep 1.5; chk queue
 check "M17: checks.sh queue says who has the place, with what and since when, and who waits" eval 'code 0 && has "^PLACE heavy: builder-1, full, for [0-9]+ s" && has "^WAITS heavy: builder-2, run, for [0-9]+ s"'
 kill -KILL "$Q1"; pkill -KILL -P "$Q1" 2>/dev/null; wait "$Q2"
 check "M17: ... the line of the run that waits names the run it waits for" grep -q "^waiting: .*builder-1 has it (full, for [0-9]* s)" "$TMP/w2.out"
-chk queue; check "M17: ... a run that was killed is off the list, and nothing of it is left" eval 'code 0 && has "^QUEUE empty" && [ -z "$(ls "$KIT_GATE_DIR")" ]'
+chk queue; check "M17: ... a run that was killed is off the list, and nothing of it is left" eval 'code 0 && has "^QUEUE empty" && [ -z "$(ls "$KIT_GATE_DIR" | grep -v "^took-")" ]'
 cfg '{"checks": {"parallel": 1, "time_limit_seconds": 2, "full": {"good": "true"}}}'; rm -f "$TMP/code/late"
 OUT="$(cd "$TMP/code" && timed 15 "$BASH_BIN" "$S/checks.sh" run config.json -- "$BASH_BIN" -c '(sleep 5; touch late) & echo begun; sleep 60' 2>&1)"; RC=$?
 check "M17: a named run ends at the time limit of the checks: the exit code and the line say time limit, not a result" eval 'code 124 && has "^begun" && has "^TIME LIMIT: .*2 s.*NOT A RESULT.*--limit"'
-sleep 5; check "M17: ... with everything it had started, and its place is free" eval '[ ! -e "$TMP/code/late" ] && [ -z "$(ls "$KIT_GATE_DIR")" ]'
+sleep 5; check "M17: ... with everything it had started, and its place is free" eval '[ ! -e "$TMP/code/late" ] && [ -z "$(ls "$KIT_GATE_DIR" | grep -v "^took-")" ]'
 chk run --limit 20 config.json -- sleep 3
 check "M17: a longer run names its own limit" eval 'code 0 && has "^RUN ended with exit code 0"'
 chk run --limit soon config.json -- true; check "M17: ... a limit that is no number is wrong use, exit 2" code 2

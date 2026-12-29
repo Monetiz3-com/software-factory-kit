@@ -34,9 +34,25 @@ def project_rules(most=8):
         + [text for _, text in rules[-most:]]
 
 
+RULES_MOST = 3000   # characters of rules in one brief: a product shows a chat about 8 KB of it, and the task and the messages come first
+
+
+def rules_last(lines, role):
+    """The rules stand at the end, as many as there is room for; what is left out is counted, with the command that prints all."""
+    room = RULES_MOST
+    for n, line in enumerate(lines):
+        if len(line) > room and n:
+            return print(f"... and {len(lines) - n} more lines of rules: team.py brief {role} --rules")
+        room -= len(line)
+        print(shorten(line, max(room + len(line), 200)))
+
+
 def cmd_brief(a):
     """A few lines for the start of every turn: what you hold, your next action, who waits for you."""
     from team_local import dashboard_line, not_saved
+    if getattr(a, "rules", None):
+        from team_inbox import rule_lines
+        return print("\n".join(rule_lines(a.role, [c["task"] for c in held_cards(a.role)[0]]) + project_rules()) or "No rule is in force for the work of this role.")
     for line in not_saved():
         print(line)
     if rests(a.role):
@@ -57,8 +73,6 @@ def cmd_brief(a):
     from team_owner import limit_line
     if limit_line():
         print(limit_line())
-    for line in project_rules():
-        print(line)
     held, shown, rest = held_cards(a.role)
     inbox = open_messages(a.role)
     from team_board import build_board
@@ -77,9 +91,6 @@ def cmd_brief(a):
               f"Next action: {cut(card['next'])}. Blocked: {cut(card['blocked'])}." + (f" [chain {behind[card['task']]} behind]" if behind.get(card["task"]) else ""))
         for m in prepared(card["task"])[-5:]:
             print(f"  PREPARED before the start ({m['time']}, {m['from']}): {cut(m['subject'])}. The whole note: team.py history {card['task']}")
-    from team_inbox import rule_lines
-    for line in rule_lines(a.role, [c["task"] for c in shown]):   # and of each task that asks something of this role that does not hold it
-        print(line)
     from team_roles import kind_of
     if len(shown) > 1 and kind_of(a.role) == "builder":   # a main card and small cards beside it: each has its own limit, report and verdict
         from team_load import builds
@@ -92,9 +103,12 @@ def cmd_brief(a):
               f"{rest['of_them_in_work_blocked_or_ready']} of them are in work, blocked or ready.")
     if not held:
         print("Holds no task.")
+    print(f"Open messages: {len(inbox)}" + "".join(f"\n  {m['id']} {m['type']} from {m['from']}: {cut(m['subject'])}" for m in inbox[:SHOWN])
+          + (f"\n  and {len(inbox) - SHOWN} more: team.py inbox {a.role}" if len(inbox) > SHOWN else ""))
     from team_agent import agent_state
     print("State: {}: {}.".format(*agent_state(a.role)))
-    from team_checks import disk_lines, queue_lines
+    from team_checks import disk_lines
+    from team_slots import queue_lines
     for line in disk_lines() + queue_lines():
         print(line)
     if a.role == HUB:
@@ -107,11 +121,11 @@ def cmd_brief(a):
         from team_queue import outlook
         for line in outlook(list(records("card"))):
             print(line)
-    print(f"Open messages: {len(inbox)}" + "".join(f"\n  {m['id']} {m['type']} from {m['from']}: {cut(m['subject'])}" for m in inbox[:SHOWN])
-          + (f"\n  and {len(inbox) - SHOWN} more: team.py inbox {a.role}" if len(inbox) > SHOWN else ""))
     if a.role == HUB:
         for key in ("waiting_for_coordinator", "ready_not_assigned", "free_builders", "possibly_stuck",
                     "over_turn_budget", "closed_without_document_records", "status_older_than_24h"):
             if board.get(key):
                 print(f"{key.replace('_', ' ').capitalize()}: {clip(board[key], SHOWN)}")
     print("Details: team.py show " + a.role)
+    from team_inbox import rule_lines
+    rules_last(rule_lines(a.role, [c["task"] for c in shown]) + project_rules(), a.role)   # of the tasks it holds, and of each task that asks something of this role
