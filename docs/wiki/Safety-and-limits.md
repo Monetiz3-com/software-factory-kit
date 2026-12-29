@@ -40,7 +40,7 @@ The rules of the tool, the hooks, the installer and upgrades were run by scripts
 
 On a Mac (macOS 26, Apple silicon) an independent run on 28 December 2026 used the tool, the hooks and the installer as they were in version 3.1. The install ended well in 203 seconds with 0 faults. `selftest.sh`: 671 cases, 0 failed; `e2e.sh` passed; `test_prove.py`: 37 cases, 0 failed; `test_top.py`: 34 cases, 0 failed. `attack.sh`: 10 of 1,828 cases failed, and `test-hooks.sh`: 1 of 428. All 11 were mistakes in the two test scripts, none in the tool: nine looked for the hooks where only the kit has them, one did not expect the spaces a Mac prints before a count, one could not read a path with a space. The two scripts are corrected and were run again on Linux, in an installed project with a space in its path and with counts printed as a Mac prints them; they were not run again on a Mac.
 
-Version 3.1.1 was run on a Mac too: `test-hooks.sh` passed with 431 cases, and `attack.sh` had no failed case. One part of `attack.sh` had broken off there, so about 11 cases were not run, and the suite did not say so. From 3.2 on a part that breaks off is a failure.
+Version 3.1.1 was run on a Mac too: `test-hooks.sh` passed with 431 cases, and `attack.sh` had no failed case. One part of `attack.sh` had broken off there without saying so; its 11 missing cases passed when that part was run alone. From 3.2 on a part that breaks off is a failure.
 
 ## What the first real projects showed
 
