@@ -28,7 +28,7 @@ def waived(card):
 def gaps(card):
     """What the records lack for the stage this card is at: the evidence of every stage before it."""
     from team_evid import builder_of, unread_tests, verdicts, verified
-    from team_evid import docs_missing
+    from team_papers import docs_missing
     if cancelled(card):   # the last place outside the row of stages: it stands on its decision, or on the owner's word
         return [] if decision_of(card) or any(m["to"] == CANCELLED for m in owner_moves(card["task"])) else ["it is cancelled, and no decision on it is recorded"]
     if stage_of(card) not in STAGES:

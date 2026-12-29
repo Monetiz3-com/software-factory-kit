@@ -5,7 +5,8 @@ from team_inbox import assign
 from team_depth import depth_of
 from team_settings import config, settings
 from team_gate import doc_problem
-from team_evid import docs_missing, docs_unmerged, same
+from team_evid import same
+from team_papers import docs_missing, docs_unmerged
 from team_land import git, repository, stamp, tip_of, whole
 
 
@@ -128,7 +129,7 @@ def cmd_doc(a):
         raise Refused(f"{a.file} does not exist on the development branch, so it cannot need no change. Write it and record it (--state updated --commit <sha>); a document this project "
                       f"does not want is taken off the list by the coordinator: team.py setting {HUB} --key required_docs.{a.file} --value none")
     path = ROOT / f"docs/{a.task}.json"
-    from team_evid import DOC_RULES
+    from team_papers import DOC_RULES
     record = load(path) if path.exists() else {"task": a.task, "files": {}, "rules": DOC_RULES}
     entry = {"state": a.state, "by": a.role, "commit": a.commit or "", "reason": a.reason or "", "time": now(), "at": stamp()}
     if a.state == "updated":
@@ -149,14 +150,11 @@ def cmd_docs_check(a):
         raise Refused(f"There is no card of task {a.task}")
     card = load(path)
     from team_life import REFRESH, stage_of
-    from team_evid import docs_missing
+    from team_papers import docs_missing, said_of
     if stage_of(card) != REFRESH:
         raise Refused(f"Task {a.task} is at '{stage_of(card)}'. The documents are checked when the card is Closed, at '{REFRESH}'")
     if docs_missing(a.task):
         raise Refused(f"The documents of task {a.task} are not all recorded yet: {docs_missing(a.task)}")
-    from team_evid import docs_merge_lack
-    if docs_merge_lack(a.task):
-        raise Refused(f"The documents are checked as they are merged, and {docs_merge_lack(a.task)}")
     docs = load(ROOT / f"docs/{a.task}.json").get("files", {}) if (ROOT / f"docs/{a.task}.json").exists() else {}
     light = depth_of(card) == "light"
     if a.role != card.get("reviewer") and not (light and a.role == "product-manager"):
@@ -166,7 +164,7 @@ def cmd_docs_check(a):
     if len((a.evidence or "").split()) < 3:
         raise Refused("Say what you checked: --evidence \"<every sentence that says something was run or works is backed by the verdict>\"")
     from team_core import dump, journal, now
-    dump(f"docchecks/{a.task}.json", {"task": a.task, "by": a.role, "evidence": a.evidence, "time": now()})
+    dump(f"docchecks/{a.task}.json", {"task": a.task, "by": a.role, "evidence": a.evidence, "time": now(), "files": said_of(docs)})
     journal(a.role, "docs-check", task=a.task)
     print(f"The documents of task {a.task} are recorded as checked by {a.role}.")
     emit("docs-checked", a.role, a.task)   # with the scheduler on, the card is Done by this record
@@ -174,14 +172,22 @@ def cmd_docs_check(a):
 
 def close_documents(role, task):
     """A task that closes sends every document owner its assign."""
-    from team_evid import docs_missing
+    from team_checks import checks_of
+    from team_effect import merged_as
+    from team_evid import verdicts
+    from team_papers import docs_missing
     from team_settings import config
+    record, passed = merged_as(task) or {}, next((m for m in reversed(verdicts(task)) if m.get("result") == "PASS"), {})
+    runs = [f"{r.get('command') or 'check'} {r['result']} on {r['commit'][:12]} by {r['by']}" for r in checks_of(task) if r["result"] != "void"][-4:]
+    body = (f"What is true of task {task}, so that no sentence is a guess. Merged as: {record.get('commit') or 'no merge record'}{' into ' + record['branch'] if record.get('branch') else ''}. "
+            f"Check runs: {'; '.join(runs) or 'none recorded'}. Verdict: {'PASS by ' + passed['from'] + ' on ' + str(passed.get('refs', {}).get('commit', ''))[:12] + ', ' + passed['id'] if passed else 'none'}. "
+            f"All of it: team.py history {task}")
     owners = {}
     for name in docs_missing(task):
         owners.setdefault(config()["required_docs"][name], []).append(name)
     for owner, names in sorted(owners.items()):
         if owner != role:
-            assign(role, owner, task, f"Documents for task {task}: record {names} with team.py doc", {"for": "documents"})
+            assign(role, owner, task, f"Documents for task {task}: record {names} with team.py doc", {"for": "documents"}, body=body)
     if owners:
         print(f"Documents assign written for {sorted(o for o in owners if o != role)}.")
 

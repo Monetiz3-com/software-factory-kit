@@ -5,6 +5,12 @@
 #   fails       prints the result of a case that did not hold: FAIL, or BUSY. BUSY means not judged: this computer has more to do than it has processors, and either
 #               something did not happen in a quarter of an hour, or the records of the test are over half an hour old, and the tool itself asks after old records.
 set -u
+# The repositories of the tests live for minutes. Git's own clean-up in the background would pack one while a case copies it, and the copy fails; and a key that signs the
+# commits of the person at this computer has nothing to do here. Said by the environment, so that every git of the run reads it, and only this run.
+if [ -z "${KIT_TEST_GIT:-}" ]; then
+  G=${GIT_CONFIG_COUNT:-0}; for KV in gc.auto=0 maintenance.auto=false commit.gpgsign=false; do export "GIT_CONFIG_KEY_$G=${KV%%=*}" "GIT_CONFIG_VALUE_$G=${KV#*=}"; G=$((G + 1)); done
+  export GIT_CONFIG_COUNT="$G" KIT_TEST_GIT=1
+fi
 BUSY=0; LATE=""; BORN="${KIT_TEST_BORN:-$(date +%s)}"   # BORN: when the records that the cases work on were made
 ROOMY="$TMP/roomy/limits.sh"; mkdir -p "$TMP/roomy"; sed 's/^\(LIMIT_[A-Z_]*=[0-9]*\)/\10/' "$(dirname "${BASH_SOURCE[0]}")/limits.sh" > "$ROOMY"
 until_true() { local T=$SECONDS; LATE=""; until eval "$1" >/dev/null 2>&1; do [ $((SECONDS - T)) -lt "${KIT_TEST_PATIENCE:-900}" ] || { LATE=1; return 1; }; sleep 0.2; done; }

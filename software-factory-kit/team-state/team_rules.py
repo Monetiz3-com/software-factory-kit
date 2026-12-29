@@ -27,7 +27,7 @@ def committed(paths, base="HEAD"):
 def direct_duty(task, what):
     """An assign the tool writes for the role that acts: the documents of a task whose merge is recorded, and the
     check of the documents once every one of them is recorded."""
-    from team_evid import docs_missing
+    from team_papers import docs_missing
     if what == "build":   # the start the scheduler made inside this role's command: the card it names has started
         card = ROOT / f"tasks/{task}.json"
         return card.exists() and load(card).get("status") != "Specified"
@@ -36,7 +36,7 @@ def direct_duty(task, what):
     if what == "documents":
         return any(ROOT.glob(f"landed/{task}--*.json"))
     if what == "documents-merge":   # every document is recorded and one was updated at a commit no merge record holds
-        from team_evid import docs_merge_lack
+        from team_papers import docs_merge_lack
         return (ROOT / f"docs/{task}.json").exists() and not docs_missing(task) and bool(docs_merge_lack(task))
     return what == "documents-check" and (ROOT / f"docs/{task}.json").exists() and not docs_missing(task)
 
@@ -116,6 +116,9 @@ def check_one(path, role, before):
         return None if role in (HUB, "product-manager", card.get("reviewer")) and record.get("by") == role else "only the task's reviewer records an approval, with team.py approval"
     if folder == "models":   # the model a chat runs on, written by its own session-start hook
         return None if role == HUB or (record.get("role") == role and path == f"models/{role}.json") else f"{role} records only its own model"
+    if folder == "ciruns":   # a run on the CI machine: written by the role that started it, and ended once
+        was = json.loads(before) if before else {}
+        return None if record.get("by") == role and path == f"ciruns/{record.get('run')}.json" and (not was or not was.get("result") and all(was[k] == record.get(k) for k in ("run", "commit", "branch", "by"))) else "a run on the CI machine is written by checks.sh for the role that started it, and its result is never changed"
     if folder in ("turns", "wakes"):   # whether the chat of a role is in a turn, and whom its saves woke: written by its own save
         return None if path == f"{folder}/{role}.json" else f"{role} records only its own turns and wakes"
     if folder == "connections":
@@ -128,7 +131,8 @@ def check_one(path, role, before):
             f"the merge record names {record.get('by')} as its author and is saved by {role}: a record names the role that writes it"
     if folder in ("docchecks", "checked", "listchecks"):
         mine = record.get("by") == role and (folder == "docchecks" and path == f"docchecks/{record.get('task')}.json" or folder != "docchecks" and f"--{role}--" in path)
-        return None if mine and (before is None or folder != "docchecks") else f"the record names {record.get('by')} as its author and is saved by {role}, or a check of documents was changed"
+        anew = before is not None and folder == "docchecks" and json.loads(before).get("files") != record.get("files")   # the documents were recorded again after it
+        return None if mine and (before is None or anew or folder != "docchecks") else f"the record names {record.get('by')} as its author and is saved by {role}, or a check of documents was changed"
     if folder == "designs":
         name = f"{record.get('design')}--{role}" if "design" in record else f"{record.get('task')}--{record.get('number')}"
         return None if before is None and record.get("by") == role and path == f"designs/{name}.json" else "a design and its reading are written once, by team.py, for the role that names itself in them"
@@ -176,6 +180,8 @@ def check_one(path, role, before):
                     return f"only the role that owns the acceptance list moves point {point['id']} to another task"
                 if to and (point["passes"] or not any(p["id"] == to.get("id") and words(p["text"]) == words(point["text"]) for p in list_of(to.get("to"))["criteria"])):
                     return f"point {point['id']} says that it moved to task {to.get('to')}, and that list does not hold it: team.py criterion ... --moved-to writes both"
+            if was["text"] is None and point.get("from_review") and card.get("status") == "Specified" and not point["passes"]:
+                continue   # a finding of a review, put on a list that has not started (team_flow.on_card)
             if point["text"] != was["text"] and role not in (HUB, "product-manager"):
                 return f"only the product manager changes the text of point {point['id']}"
         return None if set(old) <= {c["id"] for c in record["criteria"]} else "an acceptance point is never removed"

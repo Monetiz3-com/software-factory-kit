@@ -257,6 +257,9 @@ def cmd_takeover(a):
     journal(a.role, "takeover")
 
 
+SHOW_MOST = 3600   # characters of the cards that show prints
+
+
 def cmd_show(a):
     """Where am I: status, cards held, open messages, lessons, what others reflected on my tasks."""
     status_path = ROOT / f"status/{a.role}.json"
@@ -268,14 +271,18 @@ def cmd_show(a):
     from team_stand import probe_lines
     from team_evid import waits_for
     from team_inbox import rule_applies
-    extra = lambda c: {"step": stage_of(c), "depth": depth_of(c), "duties": duties(c) + probe_lines(c) + [f"rule L{i + 1}: {short(l.get('text', ''), 120)}" for i, l in enumerate(records("lesson")) if rule_applies(l, c)],
+    some = lambda lines: lines[:6] + [f"... and {len(lines) - 6} more rules: team.py brief {a.role} --rules"] * (len(lines) > 6)
+    extra = lambda c: {"step": stage_of(c), "depth": depth_of(c), "duties": duties(c) + probe_lines(c) + some([f"rule L{i + 1}: {short(l.get('text', ''), 120)}" for i, l in enumerate(records("lesson")) if rule_applies(l, c)]),
                        **({"closes_after": waits_for(c)} if waits_for(c) else {})}
     shown = [{**c, **extra(c)} if isinstance(c, dict) and "status" in c else c for c in shown]   # Created, or the step in work; the depth and its duties
+    most = next((n for n in range(1, len(shown)) if len(json.dumps(shown[:n + 1])) > SHOW_MOST), len(shown))   # what a chat can read at one look: the first card always, the others while there is room
+    if most < len(shown):
+        shown, rest = shown[:most], held_cards(a.role, most)[2]
     out = {"role": a.role, "status": load(status_path) if status_path.exists() else None, "cards_held": shown,
            **({"cards_held_not_shown": rest} if rest else {}),
-           "inbox": inbox[:20] if rest else inbox,
-           **({"inbox_not_shown": len(inbox) - 20} if rest and len(inbox) > 20 else {}),
+           "inbox": [{**m, **({"body": short(m["body"], 600)} if len(m.get("body") or "") > 600 else {})} for m in inbox[:5]],   # a message in full: team.py inbox
+           **({"inbox_not_shown": f"{len(inbox) - 5} more: team.py inbox {a.role}"} if len(inbox) > 5 else {}),
            "last_events": [{k: short(v, 200) for k, v in e.items()} for e in records("journal") if e["role"] == a.role][-5:],
-           "newest_lessons": list(records("lesson"))[-10:],
-           "reflections_on_my_tasks": [r for r in records("reflection") if r["task"] in tasks or a.role == HUB and r.get("lesson")][-10:]}
+           "newest_lessons": [{**l, "text": short(l.get("text", ""), 200)} for l in list(records("lesson"))[-5:]],
+           "reflections_on_my_tasks": [r for r in records("reflection") if r["task"] in tasks or a.role == HUB and r.get("lesson")][-5:]}
     print(json.dumps(out, indent=2, ensure_ascii=False))

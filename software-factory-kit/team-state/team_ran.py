@@ -154,6 +154,14 @@ def doctor_lines(out, cfg, root=None):
         f"nobody can read from the output of the check commands which test passed and which failed, so no planted fault counts as caught: {SETTING}")
 
 
+def stopped_by(cfg, text, before):
+    """The line with which the product's own installation refused to go on with the fault (checks.install_words), when the run without the fault has none; else "". Only
+    the project can say which line that is: a build that merely broke is seen by no test."""
+    words = str((cfg.get("checks") or {}).get("install_words") or "").strip()
+    found = next((line.strip()[:200] for line in text.splitlines() if words and re.search(words, line)), "")
+    return "" if not found or any(re.search(words, line) for line in before.splitlines()) else found
+
+
 def near_limit(cfg, named, took, text):
     """Can the load of a computer have made this run red? Only when it came near a limit of time: its own, by its length against the limit of one test
     (`named`, what checks.limit_probe printed) or of the command, or one inside it, which its text names."""

@@ -6,6 +6,7 @@ from team_short import shorten
 import re
 import subprocess
 
+RETRACT = "retract"   # the command of the record that takes a PASS or a proof back (team_retract)
 REVIEW = "review"   # the command of a second look at a commit that has a PASS
 
 
@@ -20,9 +21,15 @@ def tree_of(commit, root=None):
 
 def struck_out():
     """The proofs and runs that were made with more than was allowed: they count for nothing."""
-    if not any((ROOT / "owner").glob("Q*.json")):   # no question, no permission: nothing is read
-        return set()
-    return {m["strikes"] for m in records("message") if m.get("strikes")}
+    back = {r["strikes"] for r in taken_back() if r.get("strikes")}
+    if not any((ROOT / "owner").glob("Q*.json")):   # no question, no permission: nothing more is read
+        return back
+    return back | {m["strikes"] for m in records("message") if m.get("strikes")}
+
+
+def taken_back(task="*"):
+    """The records that take a PASS or a proof back, of one task or of all; the name of the file says that it is one."""
+    return [load(p) for p in sorted((ROOT / "checked").glob(f"{task}--*--{RETRACT}*.json"))]
 
 
 def proofs_of(task=None):
@@ -34,7 +41,7 @@ def proofs_of(task=None):
 def checks_of(task=None):
     folder = ROOT / "checked"
     lost = struck_out() if folder.exists() else ()
-    return [r for r in (load(p) for p in sorted(folder.glob("*.json")) if p.stem not in lost) if task in (None, r.get("task"))] if folder.exists() else []
+    return [r for r in (load(p) for p in sorted(folder.glob("*.json")) if p.stem not in lost and f"--{RETRACT}" not in p.stem) if task in (None, r.get("task"))] if folder.exists() else []
 
 
 def waited(r):
@@ -68,7 +75,7 @@ def computers(since=""):
 
 
 def run_facts(text):
-    """The facts of one run as checks.sh prints them (--run "load=..|processors=..|waited=..|host=..|disk=..|commit=..|changed=..|timed=..|void=disk|for=..|slow=a;b|reruns=test:first:second;...")."""
+    """The facts of one run as checks.sh prints them (--run "load=..|processors=..|waited=..|host=..|disk=..|commit=..|changed=..|timed=..|void=disk|for=..|failed=a;b|late=c|slow=a;b|reruns=test:first:second;...")."""
     out = {}
     for part in [p for p in str(text or "").split("|") if p.strip()]:
         key, eq, value = part.partition("=")
@@ -80,7 +87,9 @@ def run_facts(text):
                 out["commit"] = value
             elif key in ("processors", "waited", "disk", "changed"):
                 out[{"waited": "wait_seconds", "disk": "disk_free_gb"}.get(key, key)] = int(value)
-            elif key == "void" and value == "disk":
+            elif key == "ci" and re.fullmatch(r"\w+", value) or key == "url" and re.fullmatch(r"https?://\S+", value):   # a run on a CI machine: which one, and where it is read
+                out[key] = value
+            elif key == "void" and value in ("disk", "ci"):
                 out["void"] = value
             elif key == "host":
                 out["host"] = value[:60]
@@ -92,6 +101,8 @@ def run_facts(text):
                 out["place"] = value[:200]
             elif key == "skipped":   # an empty list: the project's command looked, and no test was skipped
                 out["skipped"] = [v.strip() for v in value.split(";") if v.strip()]
+            elif key in ("failed", "late"):   # the commands that ended red by themselves, and those that were ended at the time limit
+                out[key] = [v.strip() for v in value.split(";") if v.strip()]
             elif key == "slow":
                 out["slow"] = [v.strip() for v in value.split(";") if v.strip()]
             elif key == "reruns":
@@ -99,7 +110,7 @@ def run_facts(text):
             else:
                 raise ValueError(key)
         except ValueError:
-            raise Refused(f"--run holds the facts of a run as checks.sh prints them in its RUN line; '{part}' is none of them (load, processors, waited, host, disk, commit, changed, timed, void, for, slow, reruns, place, skipped)")
+            raise Refused(f"--run holds the facts of a run as checks.sh prints them in its RUN line; '{part}' is none of them (load, processors, waited, host, disk, commit, changed, timed, void, for, failed, late, slow, reruns, place, skipped)")
     return out
 
 
@@ -157,61 +168,6 @@ def disk_lines():
                                                  "Take away copies you do not need (team.py copies <role> --remove-ended) and build folders you made; records are still saved"] if free < floor else [])
 
 
-def queue_state():
-    """What the gate of this computer knows of the runs on it: [(place or wait, class, role, what, seconds)]. The gate alone reads its folder."""
-    gate = ROOT / "checks.sh"
-    if not gate.exists():
-        return []
-    try:
-        got = subprocess.run(["bash", str(gate), "queue", "--lines"], capture_output=True, text=True, timeout=10, stdin=subprocess.DEVNULL)
-    except (OSError, subprocess.TimeoutExpired) as why:
-        print(f"NOTE who has a place in the queue of this computer cannot be read ({type(why).__name__}): ../state/checks.sh queue")
-        return []
-    rows = [line.split("|") for line in got.stdout.splitlines() if line.count("|") == 4]
-    return [(*r[:4], int(r[4])) for r in rows]
-
-
-def queue_lines():
-    """One line for a run that has its place for more than twice as long as such a run usually takes (the median of the recorded
-    runs of that command; where there is none, the time limit). Silent otherwise."""
-    from statistics import median
-    from team_settings import CHECK_SECONDS, settings
-    rows, out = queue_state(), []
-    waits = sum(r[0] == "wait" for r in rows)
-    for kind, _, role, what, seconds in rows:
-        if kind != "place":
-            continue
-        took = [r["minutes"] * 60 for r in checks_of() if r.get("command") == what and r["result"] != "void" and r.get("minutes")]
-        usual = median(took) if took else (settings().get("checks") or {}).get("time_limit_seconds", CHECK_SECONDS)
-        if seconds > 2 * usual:
-            out.append(f"QUEUE: {role} has the place for {aged(seconds // 60)} min ({what}), usual {max(1, round(usual / 60))}; {waits} wait. Look at that run: it may hang. ../state/checks.sh queue shows all")
-    return out
-
-
-def queue_used(minutes=60):
-    """How many of the last minutes the queue was in use, from the records of the full runs: a run recorded for several tasks counts
-    once, and runs side by side count as one. The number of the busiest computer. (minutes, its name)"""
-    import time
-    end, spans = time.time(), {}
-    for r in checks_of():
-        if r.get("command") != "quick" and r.get("minutes") and r.get("at", 0) > end - minutes * 60:
-            spans.setdefault(r.get("host") or "", {})[r.get("run") or r["at"]] = (max(r["at"] - r["minutes"] * 60, end - minutes * 60), r["at"])
-    best = (0, "")
-    for host, runs in spans.items():
-        used, till = 0, 0
-        for start, stop in sorted(runs.values()):
-            used, till = used + max(0, stop - max(start, till)), max(till, stop)
-        best = max(best, (round(used / 60), host))
-    return best
-
-
-def used_line():
-    """The use of the queue for the cycle and the page; "" where no full run was recorded in the last hour."""
-    used, host = queue_used()
-    return "" if not used else (f"QUEUE used {aged(used)} of the last 60 minutes" + (f" on {host}" if host else "")
-                                + (": more work in progress brings nothing until this falls" if used >= 50 else ""))
-
-
 def cmd_checked(a):
     """Record one run of a check on a commit, or show the runs of a task so that nobody runs it twice on one tree."""
     if a.may:   # asked by checks.sh before it takes a place
@@ -244,8 +200,8 @@ def cmd_checked(a):
         if value is not None and (key != "processors" or value):
             facts[key] = value
     load, procs = facts.get("load"), facts.get("processors")
-    if a.result == "fail" and load is not None and procs and load > procs:
-        raise Refused(f"NOT A RESULT: this run was made at load {load:g} on {procs} processors, so a failure or a time-out of it says nothing about task {a.task}. "
+    if a.result == "fail" and load is not None and procs and load > procs and not facts.get("failed"):   # what ended red by itself is a fail at any load
+        raise Refused(f"NOT A RESULT: this run was made at load {load:g} on {procs} processors, and its facts name no command that failed by itself, so it may be a time-out and says nothing about task {a.task}. "
                       "It is not recorded as a fail. Run the full check again (checks.sh waits for a place) and record that run; this one is recorded as what it is with --result void")
     if a.result == "fail" and facts.get("void") == "disk":
         raise Refused(f"NOT A RESULT: the disk was full in this run, so a failure of it says nothing about task {a.task}. "
@@ -253,8 +209,11 @@ def cmd_checked(a):
     if a.command != REVIEW:   # a review reads: there is no run whose facts could name the commit
         ran_on(a, facts)
     tree = tree_of(a.commit, a.root)
+    for why in filter(None, emit("ci-run", a, facts, tree) if facts.get("ci") else []):
+        raise Refused(f"This run is not recorded: {why}")
     for task in tasks:   # one record for each tree and command: a second pass on the same tree is a run nobody needed
-        if a.result == "pass" and passed_on(task, tree, a.commit, a.command, facts.get("place")):
+        had = passed_on(task, tree, a.commit, a.command, facts.get("place")) if a.result == "pass" else []
+        if had and not (a.command == "quick" and a.role == card_of(task).get("reviewer") and all(r["by"] == card_of(task).get("builder") for r in had)):   # a reviewer's own quick check of the work of a builder is a record of its own; the full one runs once for each tree
             raise Refused(f"Task {task} has a pass of this check on this tree already ({passed_on(task, tree, a.commit, a.command, facts.get('place'))[0]['by']}). " + show_line(task, checks_of(task)))
     write_run(a.role, tasks, a.commit, tree, a.result, a.command, a.minutes, facts, a.body)
 
@@ -265,13 +224,15 @@ def write_run(role, tasks, commit, tree, result, command, minutes, facts, body="
     stamp, tail = now(), "\n".join((body or "").strip().splitlines()[-40:])[-4000:]
     run = f"{role}-{stamp}-{commit[:12]}"
     for task in tasks:
-        name = f"checked/{task}--{role}--{commit[:12]}"
+        name = f"checked/{task}--{role}--{commit[:12]}" + f"--{RETRACT}-{int(time.time() * 1000)}" * (command == RETRACT)
         mine = [r for r in checks_of(task) if r["by"] == role and r["commit"][:12] == commit[:12]]
         if any(r.get("command") != command or r.get("place") != facts.get("place") or r["result"] == "void" or result == "void" for r in mine):   # another command or place, or a run that was no result: its own record
             name += f"--{len(mine) + 1}"
         dump(name + ".json", {"task": task, "commit": commit, "tree": tree, "result": result, "command": command, "minutes": minutes, "by": role,
                               "time": stamp, "at": round(time.time(), 3), "run": run,   # seq: the newest message of the task this run comes after
                               "seq": max((m.get("seq", 0) for m in records("message") if m["task"] == task), default=0), **({"body": tail} if tail else {}), **({"tasks": tasks} if len(tasks) > 1 else {}), **facts})
+    if command == RETRACT:
+        return
     what = "NOT A RESULT (it counts neither for nor against the task)" if result == "void" else result
     print(f"Check run of task {', '.join(tasks)} recorded: {what} on commit {commit}" + (f", tree {tree}" if tree else ", tree not read (no code folder: --root <code folder>)") + ".")
     for task in tasks:

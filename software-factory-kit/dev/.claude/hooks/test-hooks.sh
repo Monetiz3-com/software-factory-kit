@@ -520,7 +520,7 @@ git -C "$P/state" remote set-url origin "$P/nowhere.git"; doc builder-1; git -C 
 echo 9.9 > "$P/code/.claude/kit-version"; doc builder-1; echo 3.1 > "$P/code/.claude/kit-version"; fault "another version in the code folder than in the state" "state tool is version 3.1 and the hooks and skills .* are 9.9"
 python3 -c 'import json, sys; s = json.load(open(sys.argv[1])); s["hooks"]["Stop"].append({"hooks": [dict(s["hooks"]["Stop"][0]["hooks"][0], timeout=14700)]}); json.dump(s, open(sys.argv[1], "w"))' "$P/code/.claude/settings.json"
 doc builder-1; cp "$SET" "$P/code/.claude/settings.json"; fault "a hook that is registered twice" "the hook stop-check.sh is registered 2 times"
-echo "For <PROJECT>." >> "$P/code/CLAUDE.md"; rm -f "$P/code/.git/worktrees/state/kit-doctor-day"; ph "$PH/session-start.sh" < /dev/null > "$TMP/p-day1.txt" 2>&1; ph "$PH/session-start.sh" < /dev/null > "$TMP/p-day2.txt" 2>&1
+echo "For <PROJECT>." >> "$P/code/CLAUDE.md"; rm -f "$P/code/.git/worktrees/state/kit-doctor-day"; rmdir "$KIT_GATE_DIR"/doctor-* 2>/dev/null; ph "$PH/session-start.sh" < /dev/null > "$TMP/p-day1.txt" 2>&1; ph "$PH/session-start.sh" < /dev/null > "$TMP/p-day2.txt" 2>&1
 doc builder-1; echo "# Demo: the team rules" > "$P/code/CLAUDE.md"; fault "a placeholder that is left" "1 placeholders of the kit are not filled, first CLAUDE.md:2: <PROJECT>"
 ok "session-start runs the preflight once a day and prints its faults: the first start of the day names the placeholder, the second is quiet" 'grep -q "^FAULT 1 placeholders" "$TMP/p-day1.txt" && grep -q "Team state for builder-1" "$TMP/p-day2.txt" && ! grep -q "^FAULT" "$TMP/p-day2.txt"'
 pc 'c["docs"]["requirements"] = "specs/product.md"'; doc builder-1; pc 'c["docs"]["requirements"] = "docs/PRD.md"'; fault "a docs setting changed since the last install" "docs or rules changed since the last install (requirements: docs/PRD.md -> specs/product.md).*runs setup again"
@@ -777,8 +777,8 @@ ok "M11: the kit registers the guard for the shell and for the product's read an
 # R8: a role does not fall asleep beside a record it has not read, and no wake line is lost.
 git init -q --bare "$TMP/r8.git"; git init -q -b team-state "$TMP/r8coordinator"; cp "$TOOL"/team*.py "$TOOL"/sync.sh "$TOOL"/gate.sh "$ROOMY" "$TOOL"/.gitattributes "$TOOL"/.gitignore "$TMP/r8coordinator/"
 ( cd "$TMP/r8coordinator" && git config user.email t@t && git config user.name t && git remote add origin "$TMP/r8.git" && echo coordinator > .role && T="python3 team.py"
-  $T status coordinator --doing x --next y; for R in builder-1 builder-2; do $T role coordinator --name $R --model sonnet; done; git add -A && git commit -qm s && git push -q origin team-state
-  for R in builder-1 builder-2; do git clone -q -b team-state "$TMP/r8.git" "$TMP/r8$R" && cd "$TMP/r8$R" && git config user.email t@t && git config user.name t && echo $R > .role && $T status $R --doing x --next y && $T read $R; ./sync.sh $R t; done ) >/dev/null 2>&1
+  $T status coordinator --doing x --next y; for R in builder-1 reviewer-1; do $T role coordinator --name $R --model sonnet; done; git add -A && git commit -qm s && git push -q origin team-state
+  for R in builder-1 reviewer-1; do git clone -q -b team-state "$TMP/r8.git" "$TMP/r8$R" && cd "$TMP/r8$R" && git config user.email t@t && git config user.name t && echo $R > .role && $T status $R --doing x --next y && $T read $R; ./sync.sh $R t; done ) >/dev/null 2>&1
 r8()   { local R="$1"; shift; ( cd "$TMP/r8$R" && python3 team.py "$@" 2>&1 ); }
 save8() { ( cd "$TMP/r8$1" && ./sync.sh "$1" t 2>&1 ); }
 stop8() { say "${2:-Saved.}" | TEAM_ROLE="$1" TEAM_STATE_DIR="$TMP/r8$1" "$H/stop-check.sh" 2>"$TMP/r8.err"; }
@@ -795,12 +795,12 @@ ok "R8: ... once it is read and saved the turn ends" 'ack8 builder-1 && stop8 bu
 r8 coordinator send coordinator --to builder-1 --type info --subject "after the save" >/dev/null; save8 coordinator >/dev/null; begin8 builder-1
 ok "R8: ... also for a record that the copy of the role does not hold yet: the hook brings the state up to date first" '! stop8 builder-1 && grep -q "^DUE message .* after the save" "$TMP/r8.err"'
 ok "R8: a role that ends its turn all the same is written as asleep, and that is shared" 'stop8 builder-1; git -C "$TMP/r8builder-1" show origin/team-state:turns/builder-1.json | grep -q "\"open\": false"'
-r8 builder-2 status builder-2 --doing z --next z >/dev/null
-ok "R8: ... the next save of any role wakes it" 'save8 builder-2 | grep -q "^WAKE builder-1$"'
-r8 builder-2 status builder-2 --doing z2 --next z >/dev/null; ok "R8: ... once" 'save8 builder-2 | grep -q "^WAKE none$"'
+r8 reviewer-1 status reviewer-1 --doing z --next z >/dev/null
+ok "R8: ... the next save of any role wakes it" 'save8 reviewer-1 | grep -q "^WAKE builder-1$"'
+r8 reviewer-1 status reviewer-1 --doing z2 --next z >/dev/null; ok "R8: ... once" 'save8 reviewer-1 | grep -q "^WAKE none$"'
 begin8 builder-1; rm -f "$TMP/r8builder-1/.stop-count"; stop8 builder-1; stop8 builder-1
-( cd "$TMP/r8builder-2" && git pull -q --rebase origin team-state ) >/dev/null 2>&1; r8 builder-2 status builder-2 --doing z3 --next z >/dev/null
-ok "R8: ... and not again when it had its turn, did nothing and the same waits" 'save8 builder-2 | grep -q "^WAKE none$"'
+( cd "$TMP/r8reviewer-1" && git pull -q --rebase origin team-state ) >/dev/null 2>&1; r8 reviewer-1 status reviewer-1 --doing z3 --next z >/dev/null
+ok "R8: ... and not again when it had its turn, did nothing and the same waits" 'save8 reviewer-1 | grep -q "^WAKE none$"'
 ack8 builder-1 >/dev/null
 r8 builder-1 send builder-1 --to coordinator --type blocker --subject "the test server is gone" --need "a server" --tried "a restart" >/dev/null; begin8 builder-1; echo "3 0" > "$TMP/r8builder-1/.stop-count"
 ok "R8: the save that the stop hook makes after the last hold gives its wake lines to the chat" '! stop8 builder-1 && grep -q "^WAKE coordinator$" "$TMP/r8.err" && [ -z "$(git -C "$TMP/r8builder-1" log --oneline origin/team-state..HEAD)" ]'
@@ -819,14 +819,14 @@ for HOW in polite stubborn; do
   P8="$(play8 $HOW "coordinator builder-1")"; ok "R8: two roles with an info for each other come to rest when each is $HOW (turns: $P8)" '[ "$P8" -ge 2 ] && [ "$P8" -le 8 ]'
 done
 # R12: one rule wakes. After every save each role is looked at: does it owe something, and has its chat ended its turn?
-for R in coordinator builder-1 builder-2; do begin8 "$R"; ack8 "$R" >/dev/null; stop8 "$R"; rm -f "$TMP/r8$R/.stop-count"; done
+for R in coordinator builder-1 reviewer-1; do begin8 "$R"; ack8 "$R" >/dev/null; stop8 "$R"; rm -f "$TMP/r8$R/.stop-count"; done
 s12() { r8 "$1" status "$1" --doing "$2" --next z >/dev/null; save8 "$1"; }
 r8 coordinator send coordinator --to builder-1 --type question --need "a yes or a no" --subject "work for the rule of waking" >/dev/null; save8 coordinator >/dev/null
 end12() { begin8 builder-1; r8 builder-1 status builder-1 --doing "$1" --next z >/dev/null; stop8 builder-1; stop8 builder-1; stop8 builder-1; stop8 builder-1; }   # a turn that wrote something and ends beside the unread message
-end12 "part one"; ok "R12: a turn that ended with something due: the next save of another role wakes it" 's12 builder-2 a1 | grep -q "^WAKE builder-1$"'
-end12 "part two"; ok "R12: ... a second turn that ended so is woken again: there is no memory of once" 's12 builder-2 a2 | grep -q "^WAKE builder-1$"'
+end12 "part one"; ok "R12: a turn that ended with something due: the next save of another role wakes it" 's12 reviewer-1 a1 | grep -q "^WAKE builder-1$"'
+end12 "part two"; ok "R12: ... a second turn that ended so is woken again: there is no memory of once" 's12 reviewer-1 a2 | grep -q "^WAKE builder-1$"'
 end12 "part three"; r8 builder-1 status builder-1 --doing "a line after the end" --next z >/dev/null; save8 builder-1 >/dev/null
-ok "R12: ... also when other lines stand behind the end of the turn" 's12 builder-2 a3 | grep -q "^WAKE builder-1$"'
+ok "R12: ... also when other lines stand behind the end of the turn" 's12 reviewer-1 a3 | grep -q "^WAKE builder-1$"'
 r8 coordinator pause coordinator --owner-said "stop for the night" >/dev/null; save8 coordinator >/dev/null; ( cd "$TMP/r8builder-1" && git pull -q --rebase origin team-state ) >/dev/null 2>&1
 begin8 builder-1; stop8 builder-1; r8 coordinator resume coordinator --owner-said "go on" >/dev/null
 ok "R12: the save after the word of the owner to go on wakes a role whose turn ended in the pause" 'save8 coordinator | grep -q "^WAKE builder-1$"'

@@ -101,6 +101,13 @@ def fits(old, new):
             and (old.get(mine), new.get(mine)) == (old["held_by"], new["held_by"]))
 
 
+def assign_back(role, card, verdict, reason):
+    """A PASS that is taken back opens the review of the card again: the named return of the table, and an assign when somebody else took it back."""
+    write(role, card, {**card, "step": VERIFY, "held_by": card["reviewer"], "next": f"the PASS was taken back ({shorten(reason, 200)}): verify again, or give NOT PASS with each defect"}, record=True)
+    if role != card["reviewer"]:
+        assign(role, card["reviewer"], card["task"], f"Verify task {card['task']} again: its PASS was taken back", {"for": "verify", "cites": verdict["id"], "commit": verdict["refs"].get("commit", "")}, body=reason)
+
+
 on("holder-fits", fits)
 on("even", even)
 on("urgent", urgent)

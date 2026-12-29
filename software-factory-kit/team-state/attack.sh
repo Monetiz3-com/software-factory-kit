@@ -126,6 +126,7 @@ green30() { # green30 <tasks> <pass|fail> : the run on the candidate, as its lin
 # part, as many at a time as this computer has processors, prints what each printed in the order of the file and adds the numbers up.
 # PARTS="<numbers>" runs only those, for whoever works on one of them.
 part() { [ "${ATTACK_PART:-}" = "$1" ]; }
+whole() { WHOLE=1; }; WHOLE=""   # the last word of every part: a fault of the shell inside a part skips the rest of it and goes on after it, and then the numbers do not count
 parts() {
   local P LAST MOST OUTS SAID AT=$SECONDS FROM="$TMP"; LAST="$(sed -n 's/^if part \([0-9]*\); then$/\1/p' "$SELF" | tail -1)"; MOST="$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)"; OUTS="$TMP/.parts"; mkdir "$OUTS"
   [ "$MOST" -ge 1 ] 2>/dev/null || MOST=2
@@ -137,7 +138,7 @@ parts() {
   done; wait
   for P in ${PARTS:-$(seq 1 "$LAST")}; do
     SAID="$(sed -n 's/^\([0-9]* [0-9]* [0-9]*\) counted$/\1/p' "$OUTS/$P")"; grep -v -e "^[0-9]* [0-9]* [0-9]* counted$" -e "^part $P ended$" "$OUTS/$P"
-    if [ -n "$SAID" ]; then set -- $SAID; N=$((N+$1)); FAIL=$((FAIL+$2)); BUSY=$((BUSY+$3)); else echo "FAIL  part $P of the suite did not come to its end"; FAIL=$((FAIL+1)); fi
+    if [ -n "$SAID" ]; then set -- $SAID; N=$((N+$1)); FAIL=$((FAIL+$2)); BUSY=$((BUSY+$3)); else echo "FAIL  part $P of the suite did not come to its end: cases of it were not run (what it said stands above)"; FAIL=$((FAIL+1)); fi
   done; }
 
 # bases <folder>: the three teams that the parts start from
@@ -148,6 +149,8 @@ bases() { local TMP="$1"; mkdir -p "$TMP"
 [ -n "${ATTACK_PART:-}" ] || { bases "$TMP"; parts; }
 
 if part 1; then
+ok "the suite: every part says that it came to its end" [ "$(grep -c '^if part [0-9]*; then$' "$SELF")" = "$(grep -c '^whole; fi$' "$SELF")" ]
+has "the suite: the tests' repositories are not packed in the background" "^0 false" bash -c "echo \$(git config gc.auto) \$(git config maintenance.auto)"
 echo "--- 1. a card edited by hand, with forged journal lines, is not saved and is reported"
 team f01 base; pull release-docs; forge release-docs 03 scheduler
 has "1: a role that holds no card forges a card to Done with journal lines of the scheduler: the save refuses it" "REFUSED tasks/03.json" s release-docs
@@ -615,10 +618,10 @@ import team_roles, pathlib
 assert team_roles.stored_role() == ('builder-1', 'qa'), team_roles.stored_role()
 assert 'TEAM_ROLE' not in pathlib.Path('team_doctor.py').read_text() and 'stored_role()' in pathlib.Path('team_doctor.py').read_text()
 print('ok')\""
-refused "identity: a command still refuses the other name" bash -c "cd '$A' && TEAM_ROLE=qa python3 team.py status qa --doing x --next y"
+refused "identity: a command still refuses the other name" bash -c "cd '$A' && TEAM_ROLE=qa python3 team.py status builder-2 --doing x --next y"
 rm -f "$A/.role"
 
-fi
+whole; fi
 
 if part 2; then
 echo "--- speed 68 (A1). a task that passes after another: it may start before it and is not closed before it, by any role"
@@ -699,15 +702,8 @@ sq builder-2
 has "72: ... the first report still waits with the coordinator" "CARD 01: In progress | 4 Settle | coordinator" card 01
 C="$TMP/d1"; sq builder-2; old 01
 has "72: the cycle prints how long the oldest record has waited, and that it is over the limit" "WAITS FOR THE COORDINATOR: .*over the limit of 30 minutes" t coordinator cycle
-has "72: past the limit the hand-over of any role makes the routine move, and says so" "LATE HOP task 01: it waited with the coordinator for more than 30 minutes" t builder-2 "${REP2[@]}"
-has "72: ... the save of that role takes the move and the assign it wrote for the reviewer" "State saved" s builder-2
-has "72: ... the card is with its reviewer" "CARD 01: In review | 5 Independently verify | reviewer-1" card 01
-has "72: ... the move is a move of the table, made by the role whose run it was" "ok" bash -c "cd '$C/builder-2' && python3 -c \"
-import json
-moves = [m for m in map(json.loads, open('journal/builder-2.jsonl')) if m.get('task') == '01' and m.get('event') == 'card']
-from team_life import TABLE
-assert moves and all((m['was'], m['stage']) in TABLE for m in moves), moves
-print('ok')\""
+lacks "72: past the limit no other role moves it: with the scheduler off the tool moves no card by itself" "LATE HOP" t builder-2 "${REP2[@]}"
+has "72: ... it stays where it waits, and its coordinator owes it" "CARD 01: In progress | 4 Settle | coordinator" card 01
 team d1b base
 tq coordinator setting coordinator --key schedule --value coordinator; sq coordinator
 tq product-manager card product-manager 02 --needs ""; sq product-manager
@@ -1027,16 +1023,15 @@ for F in docs/GUIDE.md CHANGELOG.md docs/TASKS.md; do tq release-docs doc releas
 tq release-docs doc release-docs 01 --file README.md --state updated --commit d0c5001; sq release-docs
 for F in docs/PRD.md docs/ARCHITECTURE.md; do tq product-manager doc product-manager 01 --file "$F" --state no-change --reason none; done; sq product-manager
 lacks "C15a: every document is recorded and one was updated at a commit that is not merged: Done is not due from the coordinator" "DUE done\|OWED done" bash -c "cd '$C/coordinator' && git pull -q --rebase origin team-state 2>/dev/null; python3 team.py due coordinator; python3 team.py cycle"
+lacks "C15a: ... their merge is not due before they are checked" "DUE the documents of task 01 are not merged" t merger due merger
+ok "C15a: ... the reviewer checks them first" t reviewer-1 docs-check reviewer-1 01 --evidence "every sentence is backed by the verdict"; sq reviewer-1
 has "C15a: ... the merge of the documents is due from the role that merges, with the command" "DUE the documents of task 01 are not merged: commit d0c5001 is in no merge record. The merge is recorded: team.py landed merger 01 --branch .* --commit <merge commit> --for documents" t merger due merger
-has "C15a: ... the reviewer's check of the documents waits for it" "REFUSED The documents are checked as they are merged, and the documents of task 01 are not merged" t reviewer-1 docs-check reviewer-1 01 --evidence "every sentence is backed by the verdict"
 has "C15a: ... and Done by hand is refused, naming the record that is missing" "REFUSED.*the documents of task 01 are not merged.*team.py landed merger 01 .* --for documents" t coordinator card coordinator 01 --status Done --step "8 Select next work" --held-by coordinator --next none
 refused "C15a: a builder cannot record the merge of the documents" t builder-1 landed builder-1 01 --branch dev --commit d0c5002 --for documents
 has "C15a: the merger records the merge of the documents" "The documents of task 01 are recorded as merged into dev at d0c5002" t merger landed merger 01 --branch dev --commit d0c5002 --for documents
 sq merger
 has "C15a: ... the record names what it covers, and the code's merge record is still there" "^code documents \['d0c5001'\]$" bash -c "cd '$C/merger' && python3 -c \"
 import json; a, b = json.load(open('landed/01--dev.json')), json.load(open('landed/01--dev--documents.json')); print(a.get('for', 'code'), b['for'], b['covers'])\""
-ok "C15a: ... now the reviewer's check is accepted" t reviewer-1 docs-check reviewer-1 01 --evidence "every sentence is backed by the verdict"
-sq reviewer-1
 has "C15a: ... and the card is Done" "CARD 01: Done" card 01
 refused "C15a: with nothing left to merge, a second merge of the documents is refused" t merger landed merger 01 --branch dev --commit d0c5003 --for documents
 team c15s passed; tq merger landed merger 01 --branch dev --commit a000001 --head c0ffee1; sq merger
@@ -1150,7 +1145,7 @@ team d15n base; tq coordinator setting coordinator --key checks.full.all --value
 do_report 01 builder-1; tq reviewer-1 verify reviewer-1 01 --id A1 --passes yes --evidence e --commit c0ffee1
 ok "D15: a project whose depth table takes the duty away is asked for no run (depth.standard.full_check = no)" t reviewer-1 finish reviewer-1 --task 01 "${PASS[@]}" --ref commit=c0ffee1
 
-fi
+whole; fi
 
 if part 3; then
 echo "--- D23: small cards of one class beside the main card: their own limit, and every card keeps its own report and verdict"
@@ -1385,7 +1380,7 @@ has "M8: a reviewer that marks a point as moved by hand is refused by the save" 
 has "M8: the doctor finds the lifecycle whole" "the lifecycle holds" t coordinator doctor coordinator
 
 # --- M1: one function says the standard next move; the save of the role whose record caused it takes the hop ---
-fi
+whole; fi
 
 if part 4; then
 echo "--- M1. the standard next move: one function, made by a record (auto) or by one command (route); the save takes every hop"
@@ -1411,8 +1406,8 @@ ok "M1: ... the command route moves it" t coordinator route coordinator 01; sq c
 pull reviewer-1; do_pass 01; has "M1: ... a PASS waits with the coordinator" "CARD 01: In review | 6 Close | coordinator" card 01
 for R in builder-2 release-docs; do pull $R; done; tq coordinator card coordinator 02 --needs none; sq coordinator; tq coordinator card coordinator 02 --status "In progress" --held-by builder-2; sq coordinator; old 01; pull builder-2
 tq builder-2 status builder-2 --task 02 --step "2 Confirm pickup" --doing plan --next build; tq builder-2 card builder-2 02 --step "3 Report"
-has "M1: a card that waited too long is moved by the hand-over of another role, also where only the holder changes" "^LATE HOP task 01" t builder-2 finish builder-2 --task 02 --result done --subject "the report is posted" --well built --ref commit=c0ffee1 --body R --attacked "many callers at once" --not-attacked "a stream that breaks" --faults "planted=1 caught=1 chosen-by=reviewer-1"
-has "M1: ... and the save of that role takes it" "^State saved" s builder-2; has "M1: ... the card is with the merger" "CARD 01: In review | 6 Close | merger" card 01
+lacks "M1: a card that waited too long is not moved by the hand-over of another role" "^LATE HOP" t builder-2 finish builder-2 --task 02 --result done --subject "the report is posted" --well built --ref commit=c0ffee1 --body R --attacked "many callers at once" --not-attacked "a stream that breaks" --faults "planted=1 caught=1 chosen-by=reviewer-1"; sq builder-2
+tq coordinator route coordinator 01; sq coordinator; has "M1: ... route gives it to the merger" "CARD 01: In review | 6 Close | merger" card 01
 pull merger; do_land 01; has "M1: the merge record gives the card back to the coordinator, saved by the merger" "CARD 01: In review | 6 Close | coordinator" card 01
 ok "M1: ... route closes it" t coordinator route coordinator 01; sq coordinator; do_docs 01; has "M1: the last document record leaves it with the coordinator" "CARD 01: Closed | 7 Refresh dashboard | coordinator" card 01
 tq coordinator route coordinator 01; sq coordinator; has "M1: ... route gives it to the reviewer for the check" "CARD 01: Closed | 7 Refresh dashboard | reviewer-1" card 01
@@ -1524,7 +1519,7 @@ has "M10: the table prints the return" "^RETURN 6 Close -> 3 Report (merge fail)
 has "M10: the doctor finds the lifecycle whole" "the lifecycle holds" t coordinator doctor coordinator
 
 # --- M2: a card says that it is begun and by whom; begun work changes hands only with a reason, work nobody began is spread ---
-fi
+whole; fi
 
 if part 5; then
 echo "--- M2. begun work is safe with its holder; what nobody began moves by itself to a role that has none"
@@ -1634,7 +1629,7 @@ mkdir -p "$TMP/r12bin"; printf '#!/bin/sh\ncase " $* " in *" after-join "*) echo
 tq merger status merger --doing "a fault is planted" --next z; PATH="$TMP/r12bin:$PATH" s merger > "$TMP/r12.out" 2>&1; has "R12: a step of the save that breaks is shown as a fault" "^FAULT after-join failed in this save, and the save goes on without it: .*planted" cat "$TMP/r12.out"
 has "R12: ... and the records are shared all the same" "^State saved" cat "$TMP/r12.out"
 
-fi
+whole; fi
 
 if part 6; then
 echo "--- M6. a working copy has an owner and an end: the hand-over takes away what holds nothing of its own, and names the rest"
@@ -1741,7 +1736,7 @@ if [ -d "$Q" ]; then ok "R14: (the clean-up was killed half-way: a part of the c
 else echo "      not run: the clean-up was over before it could be stopped"; fi
 
 
-fi
+whole; fi
 
 if part 7; then
 echo "--- M13. what the main branch holds is read from git: a merge that somebody made by hand gets its record, and nothing else moves"
@@ -1906,7 +1901,7 @@ ok "R10: ... cut from the first it is accepted" r10 coordinator python3 ../state
 has "R10: ... and saved" "^State saved" bash -c "cd '$TMP/r10coordinator/state' && python3 team.py unsaved coordinator --drop 1 --reason 'cut again' >/dev/null 2>&1; ./sync.sh coordinator t"
 
 # --- M16: the limit on open questions counts what holds work; the rest goes on under its default ---
-fi
+whole; fi
 
 if part 8; then
 echo "--- M16. a question to the owner stops what it holds and nothing else; the limit counts the questions that hold work"
@@ -2063,7 +2058,7 @@ PY
 has "M19: the cycle says how much of the last hour the queue was in use: a run for two tasks counts once, a quick one not" "^QUEUE used 50 of the last 60 minutes.*more work in progress brings nothing" t coordinator cycle
 has "M19: ... and so does the page" "QUEUE used 50 of the last 60 minutes" bash -c "cd '$C/coordinator' && python3 team.py board >/dev/null 2>&1; cat DASHBOARD.html"
 
-fi
+whole; fi
 
 if part 9; then
 echo "--- R19. a card has a reviewer who can review it, a card that cannot move on is named, and a printed command is taken as printed"
@@ -2134,7 +2129,7 @@ has "R20: ... and the hand-over of the second folder is shared" "CARD 01: In rev
 # One function knows why a task may not start.
 has "R20: one place holds the words of a hold: no second function says why a task waits" "^team_owner.py$" bash -c "cd '$SRC' && grep -l 'the owner limited the work to tasks\|on it waits for the owner.s answer' team*.py"
 
-fi
+whole; fi
 
 if part 10; then
 # R21: in every state of a task somebody owes the next step, unless it is Done, held by a word or waits for a named task; and what a person has to do wakes the coordinator, who tells the person.
@@ -2181,7 +2176,7 @@ has "R21: ... the last reading makes it possible, and the coordinator is woken" 
 has "R21: ... now it could: the line prints the command" "agree the plan: .*project coordinator --plan-agreed" t coordinator due coordinator
 has "R21: ... and the command is accepted" "Project" t coordinator project coordinator --plan-agreed "yes"
 
-fi
+whole; fi
 
 if part 11; then
 # R22: a command writes all of its records or none, whatever stops it: killed after any write, a disk that is full, a refusal half way.
@@ -2295,7 +2290,7 @@ refused "R26: a begun task is not handed to its own reviewer as the builder whil
 ok "R26: ... with another reviewer in the same command it is" t coordinator card coordinator 01 --held-by reviewer-1 --reviewer reviewer-2 --reason "builder-1 has no time left"
 team g26b base; do_report 01 builder-1; pull coordinator; refused "R26: the holder of a review is not its builder" t coordinator card coordinator 01 --held-by builder-1 --step "5 Independently verify" --reason "the reviewer is away"
 
-fi
+whole; fi
 
 if part 12; then
 # R27: every command that is printed is accepted as it is printed, in the state in which it is printed: a full run of two tasks and one release.
@@ -2389,8 +2384,8 @@ team.py card product-manager 02 --provides "a reader" --passes-after 01
 team.py card product-manager 02 --uses none --depth light
 team.py card product-manager 02 --lane 2
 CMD
-at28() { local R X; for R in $ROLES; do pull "$R"; X="$(python3 "$TMP/skills28.py" "$C/$R" "$R" "$TMP" "$EXTRA28" "$S28"/*/SKILL.md "$S28/../../CLAUDE.md" 2>&1)"
-  N28=$((N28 + $(echo "$X" | sed -n 's/^\([0-9]*\) accepted.*/\1/p') )); case "$X" in *" 0 refused by the save."*) ;; *) B28="$B28
+at28() { local R X Y; for R in $ROLES; do pull "$R"; X="$(python3 "$TMP/skills28.py" "$C/$R" "$R" "$TMP" "$EXTRA28" "$S28"/*/SKILL.md "$S28/../../CLAUDE.md" 2>&1)"
+  Y="$(echo "$X" | sed -n 's/^\([0-9]*\) accepted.*/\1/p')"; N28=$((N28 + ${Y:-0})); case "$X" in *" 0 refused by the save."*) ;; *) B28="$B28
 $1, $R: $X" ;; esac; done; }
 team g28 base; at28 created-and-pickup; do_report 01 builder-1; at28 in-review; do_pass 01; at28 to-land; do_land 01; at28 documents
 has "R28: what the tool accepts from the skills, the rules and the plan, the save accepts too, for every role at four stages" "^none$" echo "${B28:-none}"; ok "R28: ... and there were some ($N28)" [ "$N28" -ge 60 ]
@@ -2409,7 +2404,7 @@ do_report 01 builder-1; do_pass 01; do_land 01; pull release-docs; git -C "$C/re
 refused "R29: no change to a document that does not exist is refused" bash -c "cd '$TMP/g29code' && python3 '$C/release-docs/team.py' doc release-docs 01 --file CHANGELOG.md --state no-change --reason 'nothing to say'"
 ok "R29: ... of one that exists it is taken" bash -c "cd '$TMP/g29code' && python3 '$C/release-docs/team.py' doc release-docs 01 --file README.md --state no-change --reason 'nothing to say'"
 
-fi
+whole; fi
 
 if part 13; then
 # R30: one full run for all passed work, on the very commit that the development branch then moves to. Real commits, a server of the code, the real checks.sh.
@@ -2474,7 +2469,7 @@ join30() { ( cd "$J30" && TMPDIR="$TMP" bash "$SRC/checks.sh" full "$TMP/g30.jso
 has "R30: checks.join: a generated file that the joined commit left behind the code is named before the long run starts" "BEHIND THE CODE: made.txt" join30; ok "R30: ... and the long run did not start" [ ! -e "$TMP/ran" ]
 ( cd "$J30"; echo new > made.txt; git commit -qam b ); ok "R30: ... with the file as it should be the full run goes on" join30; ok "R30: ... it ran" [ -s "$TMP/ran" ]
 
-fi
+whole; fi
 
 if part 14; then
 # R31: what is started is finished first; a project that stands still says so once; a reviewer may write the tests that are missing.
@@ -2546,7 +2541,7 @@ has "R31: ... not by hand either" "REFUSED.*has not read the tests the reviewer 
 pull builder-1; M31="$(t builder-1 due builder-1 | sed -n 's/^DUE message \([^ ]*\) assign from reviewer-1: Read the 1 tests.*/\1/p')"; cp -R "$C" "$TMP/g31q"
 ok "R31: ... the builder reads them" t builder-1 ack builder-1 "$M31"; sq builder-1; pull coordinator; has "R31: ... and the task closes" "CARD 02: Closed | 7 Refresh dashboard" card 02
 
-fi
+whole; fi
 
 if part 15; then
 # R32: one gate for "may this task move now". The tasks stand at every place from which a command could move them, with a checked candidate; each word that holds a task is said, and then every such command is run.
@@ -2565,8 +2560,8 @@ has "R32: tasks named with a comma between them, as the usage prints it, make th
 has "R32: ... the run on the candidate is on record" "^2$" echo "$GREEN32"
 
 # Every command of the tool stands in one of the two lists: MOVERS are those whose record or run can move a task or its code. A new command that is in neither fails here, and a mover is tried below.
-MOVERS32="ack candidate card cards checked decide doc docs-check finish landed list-check list-final list-read only owner resume route schedule setting start"
-OTHERS32="design design-read prove after-join agent-state approval arch baseline board brief check clear code component connect copies copy criterion cycle doctor due earlier flow helper history inbox lacks lesson metrics model moves next note pause plain plan preflight programs project publish qa read reflect replay requirement role role-kind run-bg search send settings show status still takeover turn turn-text unsaved verify vision"
+MOVERS32="retract ack candidate card cards checked decide doc docs-check finish landed list-check list-final list-read only owner resume route schedule setting start"
+OTHERS32="ci fetch pace design design-read prove after-join agent-state approval arch baseline board brief check clear code component connect copies copy criterion cycle doctor due earlier flow helper history inbox lacks lesson metrics model moves next note pause plain plan preflight programs project publish qa read reflect replay requirement role role-kind run-bg search send settings show status still takeover turn turn-text unsaved verify vision"
 has "R32: every command is known as one that can move a task or as one that cannot" "^same$" bash -c "cd '$SRC' && python3 -c \"
 import team
 known = set('$MOVERS32 $OTHERS32'.split()); have = set(next(a for a in team.parser()._actions if a.choices and 'card' in a.choices).choices)
@@ -2602,7 +2597,7 @@ has "R32: ... and nothing is merged without it" "REFUSED dev was not moved: the 
 team g32h g30r; work30 02 f2 "good"; pass30 02 yes >/dev/null; tq coordinator setting coordinator --key checks.full_at --value train; sq coordinator; cand30 > "$TMP/g30cand" 2>&1
 has "R32: ... the other way round the run of the review stands, and none is owed again" "No run is owed" cat "$TMP/g30cand"; has "R32: ... and the task is merged" "^dev is now at" cand30 --move
 
-fi
+whole; fi
 
 if part 16; then
 # R33: nothing stands still silently. A branch that the base has overtaken goes back to its builder, as one with a conflict does.
@@ -2647,7 +2642,7 @@ has "R33: a builder that has not read the project: the line asks for the assign 
 ok "R33: ... with a command that works as it stands" bash -c "cd '$C/coordinator' && eval \"python3 team.py \$(cat '$TMP/cmd33')\""; sq coordinator; tq builder-2 read builder-2; sq builder-2
 for M in $(cd "$C/builder-2" && python3 team.py inbox builder-2 | sed -n 's/.*"id": "\([^"]*\).*/\1/p'); do tq builder-2 ack builder-2 "$M"; done; sq builder-2
 t coordinator due coordinator | sed -n 's/^DUE assign: task 02 .*: team\.py \(card .*\)$/\1/p' > "$TMP/cmd33"; ok "R33: ... then the start is asked for, and it is accepted" bash -c "cd '$C/coordinator' && [ -s '$TMP/cmd33' ] && eval \"python3 team.py \$(cat '$TMP/cmd33')\""
-fi
+whole; fi
 
 if part 16; then
 # A damaged list of the commands that are not shared yet: one plain line, and the save and --remake go on.
@@ -2659,7 +2654,7 @@ PYEOF
 t builder-1 due builder-1 > "$TMP/due34" 2>&1; has "R34: a damaged .unsaved: one plain line, and no traceback" "^NOTE the list of the commands that are not shared yet .* was damaged" cat "$TMP/due34"; lacks "R34: ... no traceback" "Traceback" cat "$TMP/due34"
 ( cd "$S34" && ./sync.sh builder-1 --remake ) > "$TMP/remake34" 2>&1; has "R34: ... --remake works, and names the record whose command could not be read" "REFUSED 1: files notes/" cat "$TMP/remake34"
 has "R34: ... what could be read is made again" "the first note" bash -c "cat '$S34'/notes/*"
-fi
+whole; fi
 
 if part 17; then
 # N4: some roles rest while the others go on, and a rest ends by itself at its time.
@@ -2724,7 +2719,7 @@ tq coordinator setting coordinator --key usage_probe --value "echo 96; exit 3"; 
 tq coordinator setting coordinator --key usage_probe --value "yes 96"; has "N4: ... one that never stops printing neither" "usage limit: not known" t coordinator doctor
 tq coordinator setting coordinator --key usage_probe --value "sleep 6100.7 & sleep 6100.7"; ( cd "$C/coordinator" && sed -i.bak "s/^LIMIT_PROBE=.*/LIMIT_PROBE=2/" limits.sh && rm -f limits.sh.bak ); has "N4: ... one that hangs neither" "usage limit: not known" t coordinator doctor
 has "N4: ... it is stopped in time, with what it started" "^stopped$" bash -c "! ps -eo args= | grep -qx 'sleep 6100[.]7' && echo stopped"
-fi
+whole; fi
 
 if part 18; then
 # M20 and M21: the tool plants the faults and runs the test; the traits of a card bring the questions that are answered.
@@ -2801,7 +2796,7 @@ ok "M21: ... and may answer one more of the table that the work showed to belong
 tq coordinator card coordinator 05 --title "Delete old files" --goal "old files are deleted" --reviewer reviewer-1 --lane 2 --holds src/t05 --uses none --depth light --needs 04; tq coordinator criterion coordinator 05 --id A1 --text "the old files are deleted" --check "run it" --expect "gone"; sq coordinator
 tq product-manager list-check product-manager 05 --result pass --evidence "the checker agent read every point"; sq product-manager; has "M21: a light card is asked for none: a note says what its words may mean" "^NOTE its words may mean the traits deletes" t coordinator list-final coordinator 05
 unset KIT_CHECKS_LOAD
-fi
+whole; fi
 
 if part 19; then
 # M22: the ways to fail are written before the code of a risky task and read by a second role; a task that keeps coming back gets a new design with one cause.
@@ -2838,7 +2833,7 @@ has "M22: after the third the builder owes a new design with the one cause" "^DU
 has "M22: ... and the report needs it" "did not pass 3 times.*team.py design builder-1 01 --file" rep 01 --fixed "1=$V"
 has "M22: ... with the cause" "names the one rule all open defects break" t builder-1 design builder-1 01 --file "$TMP/d3"; tq builder-1 design builder-1 01 --file "$TMP/d3" --cause "a line is counted before it is read"; sq builder-1
 tq reviewer-1 design-read reviewer-1 01 --result pass --text "one place counts the lines now"; sq reviewer-1; ok "M22: ... and with it the report is recorded" rep 01 --fixed "1=$V"
-fi
+whole; fi
 
 if part 20; then
 # M23: where a test ran, what ran nowhere, the places of a joined commit, and the faults of a deep task planted again on it.
@@ -2887,7 +2882,7 @@ g30 checkout -q -B dev origin/dev; echo x > "$K30/off"; g30 add -A; g30 commit -
 has "M23: joined with a change that switches its test off nothing sees the faults, and the task is named" "^NOT RUN .* of task 04" cand30 --prove; sq merger; pull coordinator
 has "M23: ... and it goes back to its builder" "^3\$" at30 04
 unset KIT_CHECKS_LOAD SKIPS30 PLACE30
-fi
+whole; fi
 
 if part 21; then
 # M25: a lesson becomes a part of the tool, and a sentence that is missed again is owed as one.
@@ -2913,7 +2908,7 @@ import json
 c = json.load(open('config.json')); c.setdefault('probes', {})['rows'] = 7; json.dump(c, open('config.json', 'w'))
 PY
 python3 team.py doctor coordinator"
-fi
+whole; fi
 
 if part 22; then
 # M24: a permission has a border. M26: an urgent card goes first, and to who begins it.
@@ -2957,7 +2952,7 @@ lacks "M26: before its minutes are over it stays" "EVENED task 01" t coordinator
 has "M26: nobody began it: it goes to a free role of the same kind" "EVENED task 01: from builder-1 to builder-2" t coordinator route coordinator --even
 team p26c ../base; tq coordinator card coordinator 01 --urgent "the customer waits for it"; old26 01; has "M26: where no other is free the coordinator owes one line, the first of all" "^OWED urgent: task 01 is urgent (the customer waits for it), and builder-1 did not begin it for 5 minutes" bash -c "cd '$C/coordinator' && python3 team.py cycle | grep '^OWED' | head -1"
 ok "M26: it is taken back" t coordinator card coordinator 01 --urgent none
-fi
+whole; fi
 
 if part 23; then
 echo; echo "--- accepted work that is in no candidate is found in git, not by a list kept by hand"
@@ -2976,7 +2971,7 @@ has "R37: a branch that was set back: the record says merged, git says no, and t
 in27 board >/dev/null; has "R37: ... the page names it" "Accepted, not joined" cat "$C/coordinator/DASHBOARD.html"
 V="$(g30 rev-parse --short=12 t01)"; tq coordinator decide coordinator --task 01 --asked-by coordinator --question "does it stay off dev?" --decision yes --reason "it was taken back on purpose" --effect stays-off=dev --answer yes
 lacks "R37: ... a decision that names the commit is the reason" "OWED join: task 01" in27 cycle; has "R37: ... and is shown" "NOT JOINED task 01: .*decision D[0-9]* says so" in27 cycle
-fi
+whole; fi
 
 if part 24; then
 echo; echo "--- one answer to: is this accepted task on this branch"
@@ -3011,7 +3006,7 @@ git -C "$SRV" reflog expire --expire=now --all; git -C "$SRV" gc -q --prune=now;
 has "A: a commit that no folder and no server has: nobody can tell, and that is said" "^OWED join: task 01 is accepted on .*nobody can tell whether dev holds it" in33 cycle
 pull merger; g30 checkout -q --detach origin/dev; cand30 02 > "$TMP/g30cand" 2>&1; green30 02 pass >/dev/null; cand30 --move > "$TMP/m33" 2>&1; lacks "A: ... the branch is not called complete" "^COMPLETE" cat "$TMP/m33"; has "A: ... but not complete" "^NOT COMPLETE: " cat "$TMP/m33"
 K30="$K31"; C="$C31"
-fi
+whole; fi
 
 if part 25; then
 echo; echo "--- the tests of a commit are an inventory: one that is gone stops the step until it is named"
@@ -3028,6 +3023,7 @@ has "C: a report whose commit lost tests is refused, and each is named" "^REFUSE
 lacks "C: ... a test that stands in another file only moved" "test_money" rep34 01
 has "C: ... an answer has its form" "^REFUSED A test that is gone is named so" rep34 01 --gone "tests/old=old"
 has "C: ... and a replacement is a test of this commit" "^REFUSED 'test_nowhere' is no test of commit" rep34 01 --gone "tests/old=replaced by test_nowhere"
+has "25: ... the refusal shows how a test is named, with one that is there" "<file>::<name>, here for example [^ ]*[.] Name one that is there, or say --gone .tests/old=taken away because" rep34 01 --gone "tests/old=replaced by test_nowhere"
 G34=(--gone "tests/old=taken away because the old form is gone" --gone "tests/check_all.sh=replaced by tests/test_rule.py::test_rule")
 has "C: ... one that is left out is named" "^REFUSED 1 test of the development branch is gone.*test_rule_twice" rep34 01 "${G34[@]}"
 G34+=(--gone "test_rule_twice=taken away because once is enough"); ok "C: ... then it is recorded" rep34 01 "${G34[@]}"; sq builder-1; has "C: ... with the names" '"tests_gone": {' bash -c "cat '$C/builder-1'/messages/*.json"
@@ -3046,7 +3042,7 @@ for X in tests/test_cash.py tests/test_new.py; do tq coordinator decide coordina
 lacks "C: ... a decision for each lets it through" "tests are gone" in34 merger landed 02 --branch dev --commit "$BAD34" --head "$V" --root "$K30"
 g30 checkout -q -f --detach "$BASE34"; g30 rm -q tests/test_money.py tests/test_rule.py; g30 commit -qm "two files less"; LESS34="$(g30 rev-parse HEAD)"
 has "C: before the main branch: a test it has that the work lost and nobody named; what a report named is let through" "^2 tests that the main branch has are gone at .*: tests/test_money.py (2 tests). Bring" bash -c "cd '$C/coordinator' && python3 -c \"import team_tests as t; t.ROOT = '$K30'; print(t.main_lack('02', '$BASE34', '$LESS34'))\""
-fi
+whole; fi
 
 if part 26; then
 echo; echo "--- a step that is owed leaves a receipt, and one answer says why nothing moves"
@@ -3084,7 +3080,7 @@ has "D: the runner waits for the end of a rest and says so" "^Nothing moves now:
 ok "D: ... and then it starts the turn that is due, not before" python3 -c 'import sys, time, calendar; at = calendar.timegm(time.strptime(sys.argv[1], "%Y-%m-%d %H:%M")); sys.exit(not int(open(sys.argv[2]).read().split()[2]) >= at)' "$END37" "$TMP/turns37"
 has "D: where it has to end it says how it is started again" "^Stopped: 1 turns are the most allowed.*Start it again, in a terminal: .*run.sh .*team37 1 5" cat "$TMP/run37"
 tq coordinator pause coordinator --owner-said "stop"; sq coordinator; has "D: a pause without an end: it ends, and says what comes first" "^Stopped: the owner paused the team, and no end is recorded.*team.py resume.*Start it again" env CLAUDE_CMD="$TMP/fake37" RUN_PAUSE=1 bash "$SRC/run.sh" "$TMP/team37" 1 5
-fi
+whole; fi
 
 if part 27; then
 echo; echo "--- the check comes from another pair of eyes"
@@ -3120,7 +3116,7 @@ tq reviewer-1 verify reviewer-1 04 --id A1 --passes yes --evidence e --commit c0
 for N in "${!SAME[@]}"; do SAME[N]="${SAME[N]/sent it/Sent  IT}"; done
 has "F: a verdict with the builder's answers, word for word, is refused" "^REFUSED The answer to 'once-1' is the builder's, word for word" t reviewer-1 "${V[@]}" "${SAME[@]}"
 ok "F: ... in its own words it is taken" t reviewer-1 "${V[@]}" "${OWN[@]}"
-fi
+whole; fi
 
 if part 28; then
 echo; echo "--- a verdict and a join name a commit that the shared repository has"
@@ -3142,7 +3138,7 @@ g30 push -q origin "$V:refs/heads/t01" 2>/dev/null; ok "G: ... shared again it i
 pull merger; g30 checkout -q -B other origin/dev; echo x > "$K30/src-01"; g30 add -A; g30 commit -qm "another change"; X="$(g30 rev-parse HEAD)"; g30 push -q origin other 2>/dev/null; pull coordinator
 has "G: a merge record of another head than the one of the verdict is refused" "^REFUSED .*the verdict is for commit $V and the merged head is $X" t merger landed merger 01 --branch dev --commit "$X" --pr 1 --root "$K30"
 g30 push -q origin :t01 2>/dev/null; g30 fetch -q -p origin; has "G: a merge record of a commit that is only here is refused too" "^REFUSED .*commit $V is on no branch of the shared" t merger landed merger 01 --branch dev --commit "$V" --pr 1 --root "$K30"
-fi
+whole; fi
 
 if part 29; then
 echo; echo "--- a damaged record, and one of a later version"
@@ -3170,7 +3166,7 @@ UNDO.on = True
 dump('notes/x.json', {'id': 'x'})
 UNDO.list = Full(); UNDO.back(); print('quiet')
 PY"
-fi
+whole; fi
 
 if part 30; then
 echo; echo "--- a lane is given to the role that works in it"
@@ -3190,7 +3186,7 @@ tq coordinator role coordinator --name builder-2 --model m --lane 2; tq coordina
 import json
 d = json.load(open('tasks/03.json')); d.update(lane='3'); json.dump(d, open('tasks/03.json', 'w'), indent=2)" )
 has "I: ... a role that holds a card of another lane is never offered; a new one is" "no builder has the lane 3 (task 03).*--name builder-3 .*--lane 3" t coordinator doctor
-fi
+whole; fi
 
 if part 31; then
 echo; echo "--- one candidate that closes, one run for the same steps, the journeys a change can break, points proven elsewhere"
@@ -3222,7 +3218,7 @@ team p49 ../base; pull coordinator; tq coordinator card coordinator 03 --person-
 has "lesson 12: the cycle counts apart what waits for a person, with all that needs it" "^PERSONS: Of the 3 open ones the team itself can finish 1; 2 wait for a person: 02, 03" t coordinator cycle
 t coordinator board >/dev/null; has "lesson 12: ... and so does the page" "the team itself can finish 1; 2 wait for a person" cat "$C/coordinator/DASHBOARD.html"
 tq coordinator card coordinator 02 --needs none; has "lesson 12: ... one waits, it does not wait" "can finish [0-9]*; 1 waits for a person: 03" t coordinator cycle
-fi
+whole; fi
 
 if part 32; then
 echo; echo "--- every state of a candidate has a way out, and the tool prints it"
@@ -3279,7 +3275,7 @@ has "6: ... with the answer the commit that was checked before moves" "^dev is n
 # the branch moved meanwhile
 reset32; team s6 g30t; work30 01 f01 "text"; pass30 01 >/dev/null; cand30 > "$TMP/g30cand" 2>&1; green30 01 pass >/dev/null; g30 checkout -q -B dev origin/dev; echo x > "$K30/other"; g30 add -A; g30 commit -qm "another change"; g30 push -q origin dev 2>/dev/null; g30 checkout -q --detach
 go --move > "$TMP/o"; has "states: overtaken: the next command makes a new one" "^REFUSED .*moved to.*Next: team.py candidate merger" cat "$TMP/o"; go "$(way "$TMP/o")" > "$TMP/g30cand"; has "states: ... on the branch as it is" "^CANDIDATE" cat "$TMP/g30cand"
-fi
+whole; fi
 
 if part 33; then
 echo; echo "--- one gate for every way a merge is recorded"
@@ -3303,7 +3299,7 @@ has "4: ... and the way to the main branch waits" "left out at the merge" stop51
 ( cd "$K30" && t merger candidate merger 04 --prove --on "$M" --root "$K30" ) > "$TMP/l" 2>&1; has "4: the proofs are repeated on the merged commit" "^SURVIVED .*merged commit" cat "$TMP/l"
 has "4: ... and what no test sees any more is a blocker for the coordinator" "planted faults of task 04 are not caught any more" grep -rh '"subject"' "$C/merger/messages"
 tq merger checked merger 04 --commit "$M" --result pass --command "journey walk" --minutes 1 --root "$K30" --run "commit=$M"; lacks "4: ... then nothing of it is owed" "left out" due51; lacks "4: ... and the way is free" "left out" stop51
-fi
+whole; fi
 
 if part 34; then
 echo; echo "--- what a branch holds is read from the files, not from the words of a commit"
@@ -3328,7 +3324,7 @@ has "7: a later task that was accepted ..." "^another second line" g30 show orig
 # several merged tasks whose lines a later one changed: each merge is found, although the later ones stand on the earlier ones
 for T in 04 05; do work30 $T f01 "$(printf 'form %s\nof every line\n' $T)"; pass30 $T yes >/dev/null; cand30 $T > "$TMP/g30cand" 2>&1; green30 $T pass >/dev/null; cand30 --move >/dev/null 2>&1; sq merger; done; g30 fetch -q origin
 has "7: one task after another changes the same lines" "^form 05" g30 show origin/dev:f01; lacks "7: ... and nobody asks about any of those before it" "task 0[134]" say
-fi
+whole; fi
 
 if part 35; then
 echo; echo "--- a pause that ends early, and a program that fails is no answer"
@@ -3352,7 +3348,7 @@ has "2: ... and so it does where it cannot ask why nothing moves" "^Stopped: not
 # the rule for every script of the kit
 mkdir "$TMP/ask47"; printf '#!/bin/bash\nset -u\ngit fetch -q origin main\n[ -z "$(git log --format=%%h HEAD..FETCH\137HEAD)" ] || exit 1\n[ -n "$(git -C "$1" status --porcelain 2>/dev/null)" ] || echo clean\n[ -z "$(git config --get user.name)" ] || echo named\nOUT="$(git status --porcelain)" || exit 1\n' > "$TMP/ask47/x.sh"
 has "2: no script of the kit may read a git that failed as nothing there, nor ask for the last fetch of another folder" "^4 4 5 $" bash -c "python3 '$SRC/check_safe.py' '$TMP/ask47' | grep '^BAD x.sh:[0-9]*: .*git\|^BAD x.sh:[0-9]*: FETCH' | sed 's/^BAD x.sh:\([0-9]*\).*/\1/' | sort -n | tr '\n' ' '"
-fi
+whole; fi
 
 if part 36; then
 echo; echo "--- one list of what waits for the owner; the check of the architecture reads the commit; the journeys are asked for"
@@ -3376,7 +3372,7 @@ arch48() { ( cd "$K30" && t reviewer-1 arch reviewer-1 --root "$K30" --task 01 -
 has "9: a folder that a run of the tests left there does not stop the check of the architecture: it is named" "^LEFT OUT, because commit $V48 does not hold them: __pycache__/" arch48
 ok "9: ... and the check is recorded for the commit" test -f "$C/reviewer-1/arch/01.json"
 echo changed >> "$K30/src-01"; has "9: a file of the commit that differs is refused by its name, with the way out" "^REFUSED .*changed there: src-01\. .*checkout -- \." arch48
-fi
+whole; fi
 
 if part 37; then
 echo; echo "--- an idle holder is owed; a save is read back; a verdict on old work; the joined commit without a full check; the parts joined as lists"
@@ -3457,7 +3453,7 @@ no56 --result fail --body "1. two callers at once lose one record" > "$TMP/o"; s
 cand30 --move > "$TMP/o" 2>&1; has "25: the NO of a second review on the same commit takes the PASS away: the checked candidate does not move" "^REFUSED dev was not moved: task 01 has no PASS" cat "$TMP/o"; ok "25: ... the branch stands where it stood" [ "$(dev30)" = "$D56" ]
 has "25: ... the task is with its builder again" "CARD 01: In progress | 3 Report | builder-1" card 01; has "25: ... who reads the defects" "two callers at once lose one record" bash -c "cat '$C'/coordinator/messages/*.json"
 cand30 > "$TMP/g30cand" 2>&1; has "25: ... the other task goes on alone" "with task 02, one merge commit" cat "$TMP/g30cand"
-fi
+whole; fi
 
 if part 38; then
 echo; echo "--- a text gets shorter by its words: a command that a person types stays whole, however long its paths are"
@@ -3494,7 +3490,7 @@ has "14: ... then a save says what happened, and shares" "^An earlier save of th
 git -C "$C/coordinator" fetch -q origin team-state:refs/remotes/origin/team-state; for K in 1 2 3; do echo "$(git -C "$C/coordinator" show origin/team-state:decisions.jsonl | grep -c "stopped $K?") $(git -C "$C/coordinator" grep -l "\"it was stopped $K\"" origin/team-state -- messages | wc -l | tr -d ' ')"; done > "$TMP/o"
 has "14: ... every record is on the server, and none twice" "^1 1 1 1 1 1 $" bash -c "tr '\n' ' ' < '$TMP/o'"
 has "14: ... and nothing is left to do" "^0 commands wait" t coordinator unsaved coordinator
-fi
+whole; fi
 
 if part 39; then
 echo; echo "--- what the tool says about work that was joined is true"
@@ -3847,10 +3843,10 @@ lacks "12: bats files, feature files and scripts that assert are tests, and help
 # a role that recorded something is a chat that lives
 team p124 ../base; t coordinator cycle > "$TMP/o"; has "12: a role that recorded nothing is started by a person" "start the chat of release-docs" cat "$TMP/o"
 tq release-docs note release-docs --task 01 --text "the guide is read"; sq release-docs; t coordinator cycle > "$TMP/o"; lacks "12: ... one that recorded something is not" "start the chat of release-docs" cat "$TMP/o"; lacks "12: ... nor is it called not started" "AGENT release-docs: not started" cat "$TMP/o"
-fi
+whole; fi
 
 if part 40; then
-echo; echo "--- 3.1.1: who is woken, who rests, and what a plan without a reviewer says"
+echo; echo "--- 3.2: who is woken, who rests, and what a plan without a reviewer says"
 TMP="$TMP/p40"; mkdir "$TMP"
 # S1, F9: a printed wake proves nothing; a role is on its way only for the records that the wake named
 team w40 ../base; pull coordinator; for F in $(t coordinator inbox coordinator | sed -n 's/.*"id": "\([^"]*\)".*/\1/p'); do tq coordinator ack coordinator "$F"; done; tq coordinator send coordinator --to product-manager --type info --subject "the plan is under way"; sq coordinator
@@ -3925,10 +3921,10 @@ has "S3: two tasks merged into a group, and the group into the branch: both are 
 has "S3: ... also when other work changed the files later" "^$THERE40; $THERE40\$" group40 noff "sed -i.bak 's/^20\$/twenty/' a b; rm -f ./*.bak"
 has "S3: a group that began on the branch of its first task" "^$THERE40; $THERE40\$" group40 second
 has "S3: ... one that is taken back later is seen" "^$THERE40; $BACK40\$" group40 noff "git show HEAD~1:b > b"
-fi
+whole; fi
 
 if part 41; then
-echo; echo "--- 3.1.1: what an earlier version left open is settled once, and many at a time"
+echo; echo "--- 3.2: what an earlier version left open is settled once, and many at a time"
 TMP="$TMP/p41"; mkdir "$TMP"
 py41() { ( cd "$C/coordinator" && git pull -q --rebase origin team-state; python3 - "$@" ); raw coordinator; }   # shapes a state as an earlier version left it
 # F1: tasks that the earlier version finished, without a verdict on one commit, an approval or a merge record
@@ -4000,10 +3996,10 @@ t coordinator cycle > "$TMP/o"; has "S11: when every chat is silent for more tha
 has "S11: ... and no line for each chat" "^1\$" bash -c "grep -c 'open the chat of' '$TMP/o'"
 tq coordinator card coordinator 03 --needs none; tq coordinator only coordinator --tasks 03 --owner-said "only task three for now"; lacks "S11: a holder of a task that the owner left out does not hang" "^stalled" t coordinator agent-state --name builder-1
 tq coordinator only coordinator --lift --owner-said "all of them again"; has "S11: ... a holder of one that is in work does" "^stalled" t coordinator agent-state --name builder-1; tq coordinator card coordinator 01 --blocked "it waits for the server"; lacks "S11: ... and one whose task is blocked does not" "^stalled" t coordinator agent-state --name builder-1
-fi
+whole; fi
 
 if part 42; then
-echo; echo "--- 3.1.1: what a card needs is said at once, by role, and early"
+echo; echo "--- 3.2: what a card needs is said at once, by role, and early"
 TMP="$TMP/p42"; mkdir "$TMP"; export KIT_CHECKS_LOAD=0.5; code30
 team n42 g30t; tq coordinator setting coordinator --key schedule --value coordinator; tq coordinator setting coordinator --key depth.deep.faults --value yes; sq coordinator
 # F8: a new deep card: every step of its list and every field, to the role that owes it, when the card is written
@@ -4037,10 +4033,10 @@ ways42() { printf 'the file is %s x the program ends there -> the old one stays 
 for T in 04 05; do tq builder-1 start builder-1 $T; done; ways42 04 > "$TMP/o1"; ways42 05 > "$TMP/o2"; sq builder-1; cat "$TMP/o1" "$TMP/o2" > "$TMP/o"
 has "F13: two designs go to two readers" "^2\$" bash -c "grep -o 'reviewer-[12] reads it' '$TMP/o' | sort -u | wc -l | tr -d ' '"; R42="$(sed -n 's/.* rows. \(reviewer-[12]\) reads it.*/\1/p' "$TMP/o1")"; O42="reviewer-$([ "$R42" = reviewer-1 ] && echo 2 || echo 1)"
 tq coordinator pause coordinator --roles "$R42" --owner-said "it rests for today"; sq coordinator; has "F13: a reader that is put to rest is followed by another one" "read design 1 of task 04" t "$O42" due "$O42"
-fi
+whole; fi
 
 if part 43; then
-echo; echo "--- 3.1.1: a command opens the files it needs, and not every record again"
+echo; echo "--- 3.2: a command opens the files it needs, and not every record again"
 TMP="$TMP/p43"; mkdir "$TMP"; team k43 ../base; K43="$C/coordinator"
 ( cd "$K43" && python3 - <<'PY'
 from team_core import STEPS, dump
@@ -4080,10 +4076,10 @@ head, _, body = marshal.load(open('.kept/tasks', 'rb')) if __import__('os').path
 ( cd "$K43" && printf '{"task": "01"}' > tasks/01.json ); has "S8: the check of a save reads the records themselves: one changed by hand is refused" "REFUSED\|ERROR\|cannot be used" bash -c "cd '$K43' && python3 team.py check coordinator"
 ( cd "$K43" && git checkout -q -- tasks/01.json && rm -rf ./.kept && : > .kept ); lacks "S8: where the list cannot be written the tool reads the files" "REFUSED\|Error" t coordinator next; rm "$K43/.kept"
 has "S8: git ignores what this computer keeps for itself" "^clean\$" bash -c "cd '$K43' && python3 team.py next >/dev/null; git status --porcelain | grep -q 'kept\|trials' || echo clean"
-fi
+whole; fi
 
 if part 44; then
-echo; echo "--- 3.1.1: what is no fault is not called one"
+echo; echo "--- 3.2: what is no fault is not called one"
 TMP="$TMP/p44"; mkdir "$TMP"; code30; team n44 g30t; for D in standard deep; do tq coordinator setting coordinator --key depth.$D.faults --value yes; done; sq coordinator
 # S10: the test tool stands in a script that the check command calls
 doc44() { t coordinator doctor --code "$K30" > "$TMP/o" 2>&1; }
@@ -4102,10 +4098,10 @@ tq coordinator role coordinator --name builder-1 --model any; doc44; lacks "S16:
 mkdir -p "$K30/docs"; echo "The product tells the user the price of the day. It is for people who buy." > "$K30/docs/brief.md"; mkdir -p "$TMP/w7"; cp -R "$C/coordinator" "$TMP/w7/state"; cp -R "$K30" "$TMP/w7/code"; mkdir -p "$TMP/w7/code/.claude"
 ( cd "$TMP/w7/state" && python3 team.py project coordinator --name "Shop" --details docs/brief.md > "$TMP/o" 2>&1; echo "DETAILS $(cat project.md)" >> "$TMP/o" ); has "F7: a file named as it lies in the code folder is found from the state folder" "^Project 'Shop' recorded" cat "$TMP/o"; has "F7: ... and its text is taken" "^DETAILS The product tells the user the price" cat "$TMP/o"
 ( cd "$TMP/w7/state" && python3 team.py project coordinator --name "Other" --details docs/none.md > "$TMP/o" 2>&1 ); has "F7: a file that is nowhere: the refusal names the folders where it was looked for" "^REFUSED There is no file docs/none.md. It was looked for in .*state.*code" cat "$TMP/o"; has "F7: ... and says that nothing of the command stands" "Nothing of this command is recorded" cat "$TMP/o"
-fi
+whole; fi
 
 if part 45; then
-echo; echo "--- 3.1.1: what a day of real use reported: parts that nobody can reach, old messages, a start on reported code, plain refusals"
+echo; echo "--- 3.2: what a day of real use reported: parts that nobody can reach, old messages, a start on reported code, plain refusals"
 TMP="$TMP/p45"; mkdir "$TMP"; export KIT_CHECKS_LOAD=0.5; code30; team n45 g30t; tq coordinator setting coordinator --key schedule --value coordinator; tq coordinator role coordinator --name reviewer-2 --model opus; sq coordinator
 pass45() { t reviewer-1 finish reviewer-1 --task "$1" --result "${2:-PASS}" --subject "every point was looked at" --well ran --ref commit="$(g30 rev-parse "t$1")" --attacked "a caller that hangs" --body V "${@:3}"; }
 built45() { local V; V="$(g30 rev-parse "t$1")"; tq coordinator card coordinator "$1" --status "In progress" --held-by builder-1; sq coordinator; tq builder-1 start builder-1 "$1"; tq builder-1 status builder-1 --task "$1" --step "2 Confirm pickup" --doing plan --next build; tq builder-1 card builder-1 "$1" --step "3 Report"
@@ -4152,9 +4148,271 @@ PY
 ); refused "B: --before takes a day" t builder-2 ack builder-2 --before yesterday; refused "B: ... and not a message and a day at once" t builder-2 ack builder-2 x --before 2021-01-01
 ( cd "$C/builder-2" && python3 team.py ack builder-2 --before 2021-01-01 ) > "$TMP/o" 2>&1; has "B: every message of before a day is acknowledged in one command, and a question stays open" "^13 messages of before 2021-01-01 acknowledged. 1 stay open, because somebody waits for them: 20200101T000013Z" cat "$TMP/o"
 has "B: ... what came later is untouched" "repair the join of these" bash -c "cd '$C/builder-2' && python3 team.py inbox builder-2"
-fi
+whole; fi
 
-[ -z "${ATTACK_PART:-}" ] || { echo "$N $FAIL $BUSY counted"; exit 0; }
+if part 46; then
+echo; echo "--- 3.2: wrong results and skipped steps"
+TMP="$TMP/p46"; mkdir "$TMP"; export KIT_CHECKS_LOAD=0.5; code30; team n46 g30t; tq coordinator setting coordinator --key schedule --value coordinator; sq coordinator
+work30 01 f01 "text of 01"; work30 02 f02 "text of 02"; work30 03 f03 "text of 03"; tq coordinator card coordinator 01 --status "In progress" --held-by builder-1; sq coordinator
+rep46() { local V; V="$(g30 rev-parse "t$1")"; tq builder-1 start builder-1 "$1"; tq builder-1 status builder-1 --task "$1" --step "2 Confirm pickup" --doing plan --next build; tq builder-1 card builder-1 "$1" --step "3 Report"
+  tq builder-1 checked builder-1 "$1" --commit "$V" --result pass --command quick --minutes 1 --root "$K30" --run "commit=$V"
+  t builder-1 finish builder-1 --task "$1" --result done --subject "the report is posted" --well built --ref commit="$V" --body R --attacked "many callers" --not-attacked "a broken stream" --faults "planted=3 caught=3 chosen-by=reviewer-1"; sq builder-1; tq coordinator route coordinator --all; sq coordinator; }
+ver46() { local V; V="$(g30 rev-parse "t$1")"; tq reviewer-1 verify reviewer-1 "$1" --id A1 --passes yes --evidence e --commit "$V"; t reviewer-1 finish reviewer-1 --task "$1" --result PASS --subject "every point passes" --well ran --ref commit="$V" --attacked "a caller that hangs" --body V; }
+rep46 01 >/dev/null
+# 21: a word of the builder on another commit is no report
+tq builder-1 send builder-1 --to coordinator --type info --task 01 --subject "an old try stands here" --ref commit=c0ffee1; sq builder-1
+has "21: after its report the builder names another commit in a message: the PASS on the reported one is taken" "^Message .* written" ver46 01; sq reviewer-1; tq coordinator route coordinator --all; sq coordinator
+V46="$(g30 rev-parse t01)"
+# 4: a PASS is taken back
+refused "4: a PASS is taken back with a reason" t reviewer-1 retract reviewer-1 01 --reason no
+has "4: ... by its reviewer or the coordinator, and another role hears how it says no" "REFUSED.*--command review --result fail" t merger retract merger 01 --reason "a guard is red on it"
+has "4: the reviewer takes back a PASS that is not merged" "^The PASS .* of task 01 is taken back" t reviewer-1 retract reviewer-1 01 --reason "a guard over all tests is red on it"; sq reviewer-1
+has "4: ... the card is in review again, with its reviewer" "CARD 01: In review | 5 Independently verify | reviewer-1" card 01
+has "4: ... and it cannot be merged" "REFUSED.*took the PASS back" t merger landed merger 01 --branch dev --commit "$V46" --head "$V46"
+g30 checkout -q t01; echo more >> "$K30/f01"; g30 commit -qam "Task 01: more"; g30 push -q origin t01 2>/dev/null
+tq builder-1 checked builder-1 01 --commit "$(g30 rev-parse t01)" --result pass --command quick --minutes 1 --root "$K30" --run "commit=$(g30 rev-parse t01)"
+has "4: ... the builder reports again" "^Message .* written" t builder-1 finish builder-1 --task 01 --result done --subject "the guard is green now" --well built --ref commit="$(g30 rev-parse t01)" --body R; sq builder-1; tq coordinator route coordinator --all; sq coordinator
+has "4: ... and the reviewer gives a new PASS on it" "^Message .* written" ver46 01; sq reviewer-1; tq coordinator route coordinator --all; sq coordinator
+g30 checkout -q dev; g30 merge -q --no-ff -m "merge 01" t01; g30 push -q origin dev 2>/dev/null; tq merger checked merger 01 --commit "$(g30 rev-parse dev)" --result pass --command full --minutes 2 --root "$K30" --run "$(facts30 "$(run30 "$K30" "--for merge")")"; t merger landed merger 01 --branch dev --commit "$(g30 rev-parse dev)" --head "$(g30 rev-parse t01)" --root "$K30" > "$TMP/l46" 2>&1; has "4: ... it is merged" "recorded" cat "$TMP/l46"; sq merger
+has "4: ... after the merge a PASS stays, and a new task repairs" "REFUSED Task 01 is merged, so its PASS stays" t reviewer-1 retract reviewer-1 01 --reason "found after the merge of it"
+# 1: the check of the documents
+tq coordinator route coordinator --all; sq coordinator; edit coordinator 01 '{"rules": 1}'; ( cd "$C/coordinator" && git add -A && git commit -qm old && git push -q origin HEAD:team-state ); do_docs 01; pull coordinator; t coordinator route coordinator --all > "$TMP/o"; sq coordinator
+lacks "1: a card that began under an older version does not become Done without the check of its documents" "CARD 01: Done" card 01
+D46="$( cd "$K30" && g30 checkout -q -b docs01 && echo doc > "$K30/README.md" && g30 add -A && g30 commit -qm docs && g30 rev-parse HEAD )"
+tq release-docs doc release-docs 01 --file README.md --state updated --commit "$D46" --root "$K30"; sq release-docs
+has "1: the documents are checked before they are merged" "^The documents of task 01 are recorded as checked" t reviewer-1 docs-check reviewer-1 01 --evidence "every sentence is backed by the verdict"; sq reviewer-1
+lacks "1: ... and the card waits for that merge" "CARD 01: Done" card 01
+echo again >> "$K30/README.md"; g30 commit -qam docs2; tq release-docs doc release-docs 01 --file README.md --state updated --commit "$(g30 rev-parse HEAD)" --root "$K30"; sq release-docs
+has "1: a document that is recorded again after the check is checked again" "^DUE documents of task 01: every one is recorded" t reviewer-1 due reviewer-1
+has "1: ... and the save takes the new check" "^State saved" bash -c "cd '$C/reviewer-1' && python3 team.py docs-check reviewer-1 01 --evidence 'every sentence is backed by the verdict' >/dev/null && ./sync.sh reviewer-1 docs 2>&1"
+# 1b: with the scheduler off no card moves by itself
+tq coordinator card coordinator 02 --status "In progress" --held-by builder-1; sq coordinator
+V="$(g30 rev-parse t02)"; tq builder-1 start builder-1 02; tq builder-1 card builder-1 02 --step "3 Report"; tq builder-1 checked builder-1 02 --commit "$V" --result pass --command quick --minutes 1 --root "$K30" --run "commit=$V"
+tq builder-1 finish builder-1 --task 02 --result done --subject "the report is posted" --well built --ref commit="$V" --body R --attacked "many callers" --not-attacked "a broken stream" --faults "planted=3 caught=3 chosen-by=reviewer-1"; sq builder-1
+W46="$(card 02)"; ( cd "$C/coordinator" && git pull -q --rebase origin team-state && python3 - <<'PY'
+import json
+c = json.load(open("tasks/02.json")); c["updated"] = "2026-01-01 00:00 UTC"; json.dump(c, open("tasks/02.json", "w"), indent=2)
+PY
+git add -A; git commit -qm aged; git push -q origin HEAD:team-state ); pull builder-2; tq builder-2 status builder-2 --doing "nothing new" --next wait; s builder-2 > "$TMP/o" 2>&1
+lacks "1: with the scheduler off the save of another role moves no card that waited too long" "LATE HOP" cat "$TMP/o"; has "1: ... it stands where it stood" "^$W46" card 02
+# 5: a failure at a high load
+tq merger retract merger 02 --reason "x y z"; H46="load=90|processors=8|waited=0|host=h|disk=90|commit=$V"
+has "5: a time-out at a high load is no result" "REFUSED NOT A RESULT" t reviewer-1 checked reviewer-1 02 --commit "$V" --result fail --command quick --minutes 3 --root "$K30" --run "$H46|late=unit"
+has "5: a test that failed by itself is a fail at any load" "^Check run of task 02 recorded: fail" t reviewer-1 checked reviewer-1 02 --commit "$V" --result fail --command quick --minutes 3 --root "$K30" --run "$H46|failed=unit"
+g30 checkout -q t02; echo '{"checks": {"quick": {"a": "exit 3", "b": "true"}, "guards": {"whole": "echo G >> '"$TMP"'/guard"}, "ties": {"queries": {"paths": ["*.sql"], "run": "echo T >> '"$TMP"'/tied"}}}}' > "$TMP/c46"
+k46() { ( cd "$K30" && KIT_CHECKS_LOAD=99 bash "$SRC/checks.sh" "$@" 2>&1 ); }
+has "5: ... the facts of the run name the command" "|failed=a\"" k46 quick "$TMP/c46"
+# 3: guards and ties
+ok "3: a guard runs in every quick check" [ -s "$TMP/guard" ]; ok "3: ... a tied test does not when nothing of its kind changed" [ ! -e "$TMP/tied" ]
+echo "select 1" > "$K30/q.sql"; k46 quick "$TMP/c46" > "$TMP/o"; ok "3: ... and runs when such a file changed" [ -s "$TMP/tied" ]; has "3: ... by its name" "^ok tied to queries" cat "$TMP/o"; rm "$K30/q.sql"
+refused "3: a tie names its files and its command" t coordinator setting coordinator --key checks.ties --value '{"a": {"run": "x"}}'; ok "3: the setting takes a guard" t coordinator setting coordinator --key checks.guards --value '{"rules": "true"}'; undo coordinator
+# 6: every run prints its facts
+has "6: a command of checks.sh run prints the facts its record needs" "^RUN load .*--commit $V --result pass .*commit=$V\"" k46 run -- true
+has "6: ... a red one too" "commit=$V|failed=false\"" k46 run -- false
+k46 run -- false | sed -n 's/^RUN .*--run "\(.*\)"$/\1/p' > "$TMP/f46"; has "6: ... and the record takes them as they are" "^Check run of task 02 recorded: fail" t reviewer-1 checked reviewer-1 02 --commit "$V" --result fail --command "database run" --minutes 1 --root "$K30" --run "$(cat "$TMP/f46")"; undo reviewer-1
+# 7: an order that came while a run waited
+KIT_GATE_DIR="$TMP/gate7" bash "$SRC/checks.sh" run -- sleep 9 >/dev/null 2>&1 & sleep 1
+( cd "$K30" && KIT_GATE_DIR="$TMP/gate7" KIT_ORDER_AFTER=2 bash "$C/reviewer-1/checks.sh" run -- touch "$TMP/ran7" > "$TMP/o7" 2>&1; echo "rc=$?" >> "$TMP/o7" ) & sleep 1
+tq coordinator send coordinator --to reviewer-1 --type assign --task 02 --subject "take the newer commit of task 02"; sq coordinator; wait
+has "7: a run that waited hears of an order that came meanwhile" "^ORDER .*take the newer commit of task 02" cat "$TMP/o7"; ok "7: ... and does not start" [ ! -e "$TMP/ran7" ]; has "7: ... with a code that is no failure" "^rc=5" cat "$TMP/o7"
+# 19: a command that only fetches, and a refusal that is asked again
+has "19: fetch says that this copy holds every record" "^FETCHED: nothing new" t builder-2 fetch builder-2
+echo builder-2 > "$C/builder-2/.role"; tq coordinator send coordinator --to builder-2 --type question --need "a yes" --subject "are you free now"; sq coordinator; Q46="$(ls "$C/coordinator/messages" | tail -1)"
+has "19: a refusal for a record that is on the server only fetches it and is asked again" "^Message .* written" t builder-2 send builder-2 --to coordinator --type answer --reply-to "${Q46%.json}" --subject "yes I am free"; sq builder-2
+# 2: a builder wakes no builder: the coordinator is named, and its own save names the other chat
+C46="$C"; team w46 g30t; for R in coordinator builder-1 builder-2; do tq $R read $R; sq $R; done; tq coordinator send coordinator --to builder-1 --type question --task 01 --subject "is the list sorted" --need "a yes or a no"; sq coordinator
+( cd "$C/coordinator" && git pull -q --rebase origin team-state; rm -rf wakes; git add -A; git commit -qm "nobody sent the line"; git push -q origin HEAD:team-state ) >/dev/null 2>&1   # as after ten minutes in which no chat began
+tq builder-2 status builder-2 --doing "the next part" --next "report"; O46="$(s builder-2)"
+has "2: a builder's save names the coordinator for the other builder" "^WAKE coordinator" printf '%s\n' "$O46"
+lacks "2: ... and not the builder, whom it does not write to" "WAKE builder-1" printf '%s\n' "$O46"
+tq coordinator status coordinator --doing "looking" --next "wait"; has "2: ... and the coordinator's save names that chat" "^WAKE builder-1" s coordinator
+C="$C46"
+# 22: a role that stopped in the middle of its own work
+tq builder-2 status builder-2 --doing "part one is written" --next "part two of the page"; sq builder-2
+has "22: a role that ends its turn with a next part of its own still owes it" "^DUE you said that you go on with your own work (part two of the page)" t builder-2 due builder-2
+tq builder-2 status builder-2 --doing waiting --blocked "the answer of the owner" --next "part two of the page"; lacks "22: ... not when it says what it waits for" "you said that you go on" t builder-2 due builder-2
+whole; fi
+
+if part 47; then
+echo; echo "--- 3.2: heavy checks on a CI machine. The code host is a stand-in: a program gh that answers from files, and a folder in place of the server"
+TMP="$TMP/p47"; mkdir "$TMP"; export KIT_CHECKS_LOAD=0.5 KIT_CI_STEP=0.2; code30; team n47 g30r; unset KIT_GATE_HELD
+CI="$TMP/ci"; mkdir -p "$CI/bin" "$TMP/acme"; git clone -q --bare "$TMP/g30code.git" "$TMP/acme/shop.git"; g30 remote set-url origin "$TMP/acme/shop.git"; g30 fetch -q origin
+cat > "$CI/bin/gh" <<'GH'
+#!/usr/bin/env python3
+"""A stand-in for the code host: what it does stands in $CI_DIR/mode; every call is written down in $CI_DIR/calls."""
+import base64, json, os, subprocess, sys
+at, args = os.environ["CI_DIR"], sys.argv[1:]
+path = args[1].split("/shop", 1)[1] if "/shop" in args[1] else args[1]
+open(at + "/calls", "a").write(" ".join(args) + "\n")
+mode = open(at + "/mode").read().split()
+file = at + "/run.json"
+run = json.load(open(file)) if os.path.exists(file) else None
+if "away" in mode: sys.exit("error connecting to the code host")
+if path == "": print(json.dumps({"full_name": "acme/shop"}))
+elif path.endswith("/dispatches"):
+    asked = json.loads(sys.stdin.read()); n = (run or {"id": 100})["id"] + 1
+    sha = subprocess.run(["git", "-C", os.environ["CI_CODE"], "rev-parse", "refs/heads/" + asked["ref"]], capture_output=True, text=True).stdout.strip()
+    json.dump({"id": n, "head_branch": asked["ref"], "head_sha": "f" * 40 if "other" in mode else sha, "html_url": f"https://code.example/runs/{n}", "looks": 0, "how": next((m for m in mode if m in ("green", "red", "cancelled", "timed", "lost", "silent", "wrong", "other")), "green"), "inputs": asked["inputs"]}, open(file, "w"))
+elif path.endswith("/cancel"): run["stopped"] = 1; json.dump(run, open(file, "w"))
+elif path.startswith("/actions/runners"): print(json.dumps({"runners": [{"labels": [{"name": "big"}]}]}))
+elif path.startswith("/contents/"): print(json.dumps({"content": base64.b64encode(b"on:\n  workflow_dispatch:\n").decode()}))
+elif "/logs" in path: print("2026-01-01T00:00:00.0000000Z FAILED tests/test_pay.py::test_total - assert 1 == 2")
+elif run is None: print(json.dumps({"workflow_runs": []}))
+else:
+    run["looks"] += 1; json.dump(run, open(file, "w"))
+    how = run["how"]   # a run stays what it was started as
+    over = how != "silent" and how != "wrong" and run["looks"] > 3 or run.get("stopped")
+    end = {"green": "success", "other": "success", "red": "failure", "cancelled": "cancelled", "timed": "timed_out", "lost": "failure", "silent": "cancelled", "wrong": "cancelled"}[how]
+    run.update(status="completed" if over else "queued" if how == "silent" else "in_progress", conclusion=end if over else None)
+    job = lambda i, name, c, red: {"id": i, "name": name, "status": run["status"], "conclusion": c if over else None, "runner_name": None if how == "silent" else "box-1", "labels": ["small"] if how == "wrong" else ["big"],
+        "started_at": "2026-01-01T00:00:00Z", "completed_at": "2026-01-01T00:10:00Z" if over else None, "steps": [{"name": "tests", "conclusion": "failure" if red else None if how == "lost" else c}]}
+    if "/jobs" in path: print(json.dumps({"jobs": [job(1, "unit", "success" if end == "failure" else end, False), job(2, "database", end, how == "red"), job(3, "sum", "skipped" if how == "red" else end, False)]}))
+    elif "/workflows/" in path: print(json.dumps({"workflow_runs": [run]}))
+    else: print(json.dumps(run))
+GH
+chmod +x "$CI/bin/gh"; export CI_DIR="$CI" CI_CODE="$TMP/acme/shop.git"; mode47() { echo "$*" > "$CI/mode"; rm -f "$CI/calls"; : > "$COUNT30"; }; mode47 green
+work30 01 f01 "text of 01"; work30 02 f02 "text of 02"; V47="$(g30 rev-parse t01)"; g30 checkout -q t01
+full47() { ( cd "$K30" && PATH="$CI/bin:$PATH" TMPDIR="$TMP" bash "$C/coordinator/checks.sh" full "$@" 2>&1 ) > "$TMP/o47"; echo "rc=$?" >> "$TMP/o47"; }
+here47() { [ -s "$COUNT30" ] && echo ran here || echo not here; }; heads47() { git -C "$TMP/acme/shop.git" for-each-ref --format='%(refname:short)' refs/heads; }
+facts47() { sed -n 's/^RUN .*--run "\(.*\)"$/\1/p' "$TMP/o47"; }; rec47() { t coordinator checked coordinator 01 --commit "$V47" --result "$1" --command full --minutes 10 --root "$K30" --run "$(facts47)"; }
+tq coordinator setting coordinator --key checks.full_by --value '["coordinator", "reviewer", "merger", "qa"]'
+full47; has "no setting: the full check runs on this computer as before" "^ran here" here47; has "... and asks the code host nothing" "^none" bash -c "[ -e '$CI/calls' ] && echo asked || echo none"; cp "$TMP/o47" "$TMP/local47"
+refused "a machine that nobody named is no place" t coordinator ci coordinator --where ci
+refused "a ceiling without a price cannot be counted" t coordinator ci coordinator --where ci --repository acme/shop --workflow heavy.yml --label big --month-most 5
+has "one command sends the heavy checks to the machine" '^HEAVY CHECKS run "ci": on the CI machine alone' t coordinator ci coordinator --where ci --repository acme/shop --workflow heavy.yml --label big --month-most 5 --per-minute 0.1 --jobs 2
+tq coordinator setting coordinator --key checks.ci.wait_minutes --value 1
+( cd "$C/coordinator" && python3 -c "import json; c = json.load(open('config.json')); c['checks']['ci']['wait_minutes'] = 0.02; json.dump(c, open('config.json', 'w'), indent=2)" )
+mode47 green; full47; has "without the owner's right nothing is pushed" "^dev t01 t02 *$" bash -c "git -C '$TMP/acme/shop.git' for-each-ref --format='%(refname:short)' refs/heads | tr '\n' ' '"
+has "... the one line for a person is printed" "^  git push origin $V47:refs/heads/check/" cat "$TMP/o47"; has "... and the run is void" "^rc=5" cat "$TMP/o47"; has "... nothing ran here" "^not here" here47
+refused "the right is the owner's" t coordinator ci coordinator --may-push; ok "the owner's yes is recorded" t coordinator ci coordinator --may-push --owner-said "yes, branches that begin with check"
+echo x > "$K30/loose"; full47; has "a folder with files in no commit is not sent" "NOT STARTED: the CI machine gets the commit" cat "$TMP/o47"; has "... with the code of a wrong use" "^rc=2" cat "$TMP/o47"; rm "$K30/loose"
+full47; has "a green run says so for each job" "^ok database 600s" cat "$TMP/o47"; has "... with the address, the machine and the commit in its facts" "|ci=[0-9]*|url=https://code.example/runs/[0-9]*|place=CI big" facts47
+has "... the computer runs nothing" "^not here" here47; has "... and ends well" "^rc=0" cat "$TMP/o47"; has "... its time and what the month cost" "^TIME 30 min 0 s on box-1, 3.00; 30 minutes on the CI machine this month, 3.00 of at most 5" cat "$TMP/o47"
+has "... the branch holds exactly the commit" "^$V47" bash -c "git -C '$TMP/acme/shop.git' for-each-ref --format='%(objectname) %(refname:short)' refs/heads/check"; has "... the workflow gets the number of jobs" '"jobs": "2"' cat "$CI/run.json"
+has "a new machine decides nothing before a green run of the same commit here" "REFUSED This run is not recorded: the CI machine is new to this project" rec47 pass
+cp "$TMP/o47" "$TMP/green47"; full47 --here; has "--here runs on this computer" "^ran here" here47; F47="$(facts47)"; tq coordinator checked coordinator 01 --commit "$V47" --result pass --command full --minutes 1 --root "$K30" --run "$(printf '%s' "$F47" | sed 's/^load=[^|]*/load=0.1/')"
+cp "$TMP/green47" "$TMP/o47"; has "... with it the run of the machine is recorded" "^Check run of task 01 recorded: pass" rec47 pass
+has "a result that the run did not give is refused" "REFUSED.*gave pass, not fail" rec47 fail
+sed -i.bak "s/|ci=[0-9]*/|ci=999/" "$TMP/o47"; has "a run that the kit did not start is refused" "REFUSED.*no run 999 was started by the kit" rec47 pass
+tq coordinator setting coordinator --key checks.ci.month_most --value 500
+mode47 red; full47; has "a red run is a fail" "^rc=1" cat "$TMP/o47"; has "... it names every job, also the one that did not run" "^DID NOT RUN sum" cat "$TMP/o47"; has "... the lines of the failed test" "^FAILED tests/test_pay.py::test_total" cat "$TMP/o47"; has "... and is recorded as one" "recorded: fail" rec47 fail
+mode47 cancelled; full47; has "a cancelled run is void" "^rc=5" cat "$TMP/o47"; has "... and is recorded as no result" "NOT A RESULT" rec47 void; has "... never as a fail" "REFUSED" rec47 fail
+mode47 timed; full47; has "a run that timed out is void" "^NOT A RESULT: .*time limit" cat "$TMP/o47"; mode47 silent; ( cd "$C/coordinator" && python3 -c "
+import json; run = json.load(open('$CI/run.json')); json.dump({'run': str(run['id'] + 1), 'url': 'u', 'branch': 'check/left', 'commit': '$V47', 'kind': 'full', 'time': '2026-01-01 00:00 UTC', 'seconds': 0, 'result': '', 'by': 'coordinator'}, open('ciruns/%s.json' % (run['id'] + 1), 'w'))
+run.update(id=run['id'] + 1, head_branch='check/left', how='green', looks=0); run.pop('conclusion', None); run.pop('stopped', None); json.dump(run, open('$CI/run.json', 'w'))" ); full47
+has "a command that waited and was stopped: the next one goes on with that run" "^GOING ON with the run of this commit" cat "$TMP/o47"; lacks "... and starts no second one" "dispatches" cat "$CI/calls"; has "... and gives its result" "^rc=0" cat "$TMP/o47"
+mode47 lost; full47; has "a machine that went away is void, not red" "^NOT A RESULT: job database ended without a step that failed" cat "$TMP/o47"
+mode47 other; full47; has "a run on another commit is void" "^NOT A RESULT: it ran on commit ffffffffffff, and ${V47:0:12} was asked for" cat "$TMP/o47"
+mode47 wrong; full47; has "a run on a machine without the label is ended" "^NOT A RESULT: job unit runs on box-1, a machine without the label big" cat "$TMP/o47"; has "... by the kit, its own run" "/cancel" cat "$CI/calls"
+mode47 silent; full47; has "no machine: ci gives void" "^rc=5" cat "$TMP/o47"; has "... and says so" "^NO MACHINE with the label big" cat "$TMP/o47"; has "... nothing ran here" "^not here" here47
+tq coordinator ci coordinator --where ci-then-local; full47; has "no machine: ci-then-local runs on this computer" "^ran here" here47; has "... and says that it did" "^ON THIS COMPUTER: the CI machine did not take the run" cat "$TMP/o47"
+mode47 away; full47; has "the code host does not answer: the same" "^ran here" here47
+mode47 green; KIT_GATE_DIR="$TMP/gate47" bash "$SRC/checks.sh" run -- sleep 20 >/dev/null 2>&1 & P47=$!; sleep 1; AT=$SECONDS; KIT_GATE_DIR="$TMP/gate47" full47; ok "a run on the machine waits for no place of this computer" [ $((SECONDS - AT)) -lt 18 ]; kill "$P47" 2>/dev/null; wait "$P47" 2>/dev/null
+( cd "$K30" && PATH="$CI/bin:$PATH" bash "$C/coordinator/checks.sh" quick > "$TMP/q47" 2>&1 ); lacks "the quick check stays on the computer" "CI machine" cat "$TMP/q47"
+tq coordinator setting coordinator --key checks.where_database --value local; ( cd "$K30" && PATH="$CI/bin:$PATH" bash "$C/coordinator/checks.sh" run --kind database -- touch "$TMP/db47" ) >/dev/null 2>&1; ok "the setting of one kind goes before the one for all" [ -e "$TMP/db47" ]
+tq coordinator setting coordinator --key checks.ci.month_most --value 5; rm -f "$CI/calls"; full47; has "at the ceiling nothing starts" "NOT STARTED: .* of at most 5" cat "$TMP/o47"; ok "... and nothing is asked of the machine" [ ! -e "$CI/calls" ]
+s coordinator > "$TMP/s47" 2>&1; has "the records of the runs are saved" "^State saved" cat "$TMP/s47"; t coordinator board >/dev/null; has "the page shows the month" "minutes on the CI machine this month" cat "$C/coordinator/DASHBOARD.html"
+has "a folder that is not the code is named, not counted as no branch" "REFUSED The check branches are read through the working copy" t coordinator ci coordinator --clean --root "$TMP"
+mkdir -p "$K30/.claude"; g30 push -q origin t02:refs/heads/check/by-hand 2>/dev/null; N47="$(heads47 | grep -c ^check/)"; ( cd "$K30" && PATH="$CI/bin:$PATH" t coordinator ci coordinator --clean --root "$K30" ) > "$TMP/c47"; has "only branches of the kit whose run is recorded are deleted" "^DELETED check/" cat "$TMP/c47"
+has "... a branch that somebody else made stays" "^check/by-hand" heads47; has "... and one whose run is not recorded yet" "not recorded yet" t coordinator ci coordinator --branches --root "$K30"
+PATH="$CI/bin:$PATH" t coordinator doctor coordinator --code "$K30" > "$TMP/d47" 2>&1; has "doctor: the sign-in" "^ok .*the sign-in works for acme/shop" cat "$TMP/d47"; has "doctor: started by hand" "^ok .*heavy.yml can be started by hand" cat "$TMP/d47"; has "doctor: the label" "^ok .*the machine label big: a machine has it" cat "$TMP/d47"
+has "going back is one command" '^HEAVY CHECKS run "local"' t coordinator ci coordinator --where local; mode47 green; full47; has "... the check runs here again" "^ran here" here47; ok "... and no record is lost" [ -n "$(ls "$C/coordinator/ciruns")" ]
+whole; fi
+
+if part 48; then
+echo; echo "--- 3.2: the queue of the computer. What a run waits for is what it uses, and the numbers are read while it waits"
+TMP="$TMP/p48"; mkdir "$TMP"; export KIT_CHECKS_LOAD=0.5 KIT_GATE_DIR="$TMP/gate" KIT_GATE_PROCS=18; unset KIT_GATE_HELD; W48="$TMP/work"; mkdir "$W48"; echo '{"checks": {"parallel": 1}}' > "$W48/c.json"
+run48() { ( cd "$W48" && exec bash "$SRC/checks.sh" run "$@" ) 2>&1; }; stop48() { for P in "$@"; do kill "$P" 2>/dev/null; wait "$P" 2>/dev/null; done; }; quick48() { [ "$(sed -n 's/^waited \([0-9]*\)s.*/\1/p' "$1")" -le "$2" ]; }
+run48 c.json -- sleep 30 > "$TMP/a" & A48=$!; sleep 1; run48 c.json -- touch "$W48/second" > "$TMP/b" & B48=$!; sleep 2
+ok "one heavy run at a time: the second waits" [ ! -e "$W48/second" ]
+echo '{"checks": {"parallel": 2}}' > "$W48/c.json"; wait "$B48"; ok "a run that waits reads the raised number by itself and starts" quick48 "$TMP/b" 12
+echo '{"checks": {"parallel": 1}}' > "$W48/c.json"; run48 c.json --kind database -- sleep 25 > "$TMP/d" & D48=$!; sleep 2; has "a database run has a place of its own beside the heavy one" "for a place (at most 1 database run" cat "$TMP/d"
+run48 c.json --kind database -- touch "$W48/data2" > "$TMP/e" & E48=$!; sleep 2; ok "... and one limit of its own: the second one waits" [ ! -e "$W48/data2" ]
+has "... the queue names the class of each" "^PLACE data: " bash "$SRC/checks.sh" queue; stop48 "$E48" "$D48"
+( cd "$W48" && KIT_GATE_DIR="$TMP/gate2" bash "$SRC/checks.sh" run c.json -- true >/dev/null 2>&1 ); cp "$TMP/gate2/took-"* "$TMP/gate/"; run48 c.json -- true > "$TMP/s"; has "a command that was short the last time does not wait behind a long one" "^SHORT: " cat "$TMP/s"; ok "... it had a place at once" quick48 "$TMP/s" 2; stop48 "$A48"
+echo '{"checks": {"parallel": 1, "short_seconds": 1}}' > "$W48/c.json"; run48 --light c.json -- sleep 3 >/dev/null; run48 --light c.json -- sleep 3 > "$TMP/l"; has "a command that was called light and was long takes the place of a heavy one" "^HEAVY: this command took [34] s here the last time" cat "$TMP/l"
+has "... a run that failed says nothing about its length" "^0" bash -c "cd '$W48' && bash '$SRC/checks.sh' run c.json -- false >/dev/null 2>&1; bash '$SRC/checks.sh' run c.json -- false 2>&1 | grep -c '^SHORT'"
+has "a heavy run inside a short one could wait for ever: refused" "^REFUSED A heavy run inside" bash -c "cd '$W48' && KIT_GATE_HELD='short:$$' bash '$SRC/checks.sh' run c.json -- sleep 1"
+code30; team q48 g30r; export KIT_MEMORY_GB=64
+has "a number is suggested from the size of the computer" "^QUEUE: one heavy run at a time is allowed, and this computer (18 processors, 64 GB) carries 3: team.py setting coordinator --key checks.parallel --value 3" t coordinator cycle
+has "... memory counts too" "carries 2" bash -c "cd '$C/coordinator' && KIT_MEMORY_GB=12 python3 team.py cycle"; has "... the doctor says it" "carries 3" t coordinator doctor coordinator
+KIT_MEMORY_GB=64 KIT_GATE_PROCS=4 lacks "... a small computer is asked nothing" "one heavy run at a time is allowed" bash -c "cd '$C/coordinator' && KIT_GATE_PROCS=4 python3 team.py cycle"
+tq coordinator setting coordinator --key checks.parallel --value 1; lacks "... and a number that was chosen is left alone" "one heavy run at a time is allowed" t coordinator cycle
+echo '{"checks": {"parallel": 1, "short_seconds": 1}}' > "$W48/c.json"; run48 c.json -- sleep 30 >/dev/null & A48=$!; sleep 1; run48 c.json -- sleep 5 >/dev/null & B48=$!; sleep 1; for F in "$TMP"/gate/who-*; do echo "builder-1|run|$(($(date +%s) - 600))" > "$F"; done
+has "runs wait and the computer has room: the coordinator hears it, with the command" "^QUEUE: 1 heavy run(s) wait, the longest for 10 min, and the computer has room (load 0.5 of 18 processors): team.py setting coordinator --key checks.parallel --value 2" t coordinator cycle
+lacks "... at a high load nobody is told to add runs" "the computer has room" bash -c "cd '$C/coordinator' && KIT_CHECKS_LOAD=17 python3 team.py cycle"; stop48 "$B48" "$A48"; unset KIT_MEMORY_GB
+whole; fi
+
+if part 49; then
+echo; echo "--- 3.2: a small change of a list, findings on the card they belong to, shared counters, the order for the documents, the speed"
+team g49 base
+tq product-manager criterion product-manager 02 --id A1 --text "the page lists every order" --check "open the page" --expect "ten orders stand there"; sq product-manager
+whole49() { tq coordinator list-check coordinator 02 --result pass --evidence "read it against the plan"; sq coordinator; tq product-manager list-final product-manager 02 --traits "none: it only shows"; sq product-manager; pull reviewer-1; tq reviewer-1 list-read reviewer-1 02; sq reviewer-1; }
+whole49; pull product-manager; tq product-manager criterion product-manager 02 --id A1 --text "the page lists every open order" --check "open the page" --expect "ten orders stand there"; sq product-manager; pull reviewer-1
+has "G: after a small change one step is left, and it is the reviewer's" "^reviewer-1: .*list-read reviewer-1 02 --change" bash -c "cd '$C/reviewer-1' && python3 -c \"
+import team; from team_core import load; from team_evid import list_steps
+print('\n'.join(r + ': ' + t for r, t in list_steps(load('tasks/02.json'))))\""
+refused "G: ... nobody else takes it" t builder-1 list-read builder-1 02 --change --evidence "it can be checked"
+refused "G: ... and it says what was checked" t reviewer-1 list-read reviewer-1 02 --change
+t reviewer-1 list-read reviewer-1 02 --change --evidence "the word open can be checked on the page" > "$TMP/read49"; has "G: ... the reviewer sees the difference" "^  was: the page lists every order " cat "$TMP/read49"
+has "G: ... the list lacks nothing now" "^\[\]" bash -c "cd '$C/reviewer-1' && python3 -c \"
+import team; from team_core import load; from team_evid import list_steps
+print(list_steps(load('tasks/02.json')))\""
+ok "G: ... and the record is saved" s reviewer-1; pull product-manager
+for I in 2 3; do tq product-manager criterion product-manager 02 --id A$I --text "point number $I holds" --check "run it" --expect "it prints $I"; done; sq product-manager; pull reviewer-1
+has "G: three points that differ from the text that went the whole way are no small change" "REFUSED The short way is not open.*more than 2 points" t reviewer-1 list-read reviewer-1 02 --change --evidence "all of it can be checked"
+team f49 reported; NP=(finish reviewer-1 --task 01 --result "NOT PASS" --subject "one defect in task 01" --well ran --ref commit=c0ffee1 --body V --defect "acceptance: the sum is off by one")
+tq reviewer-1 verify reviewer-1 01 --id A1 --passes no --evidence "the output is another" --commit c0ffee1
+t reviewer-1 "${NP[@]}" --follow-up "02: the page has no title" --follow-up "the help text is old" --follow-up "the log is long" > "$TMP/o49"
+has "16: a finding that names a card is a point on that card" "^Point F1 written on the list of task 02: the page has no title" cat "$TMP/o49"; has "16: ... it stands on the list" "the page has no title" cat "$C/reviewer-1/acceptance/02.json"
+has "16: several small ones are one card" "(1) the help text is old; (2) the log is long" cat "$C/reviewer-1/tasks/01-f1.json"; ok "16: ... and no second one" [ ! -e "$C/reviewer-1/tasks/01-f2.json" ]
+has "16: ... the save of the reviewer takes the point" "^State saved" s reviewer-1
+team p49 passed; do_land 01; pull coordinator; tq coordinator route coordinator 01; sq coordinator; pull release-docs
+has "28: the order for the documents names the merge" "Merged as: a000001 into dev" bash -c "cd '$C/release-docs' && cat messages/*.json | grep documents -A3 -B12"
+has "28: ... and the verdict with its commit" "Verdict: PASS by reviewer-1 on c0ffee1" bash -c "cd '$C/release-docs' && cat messages/*.json"
+has "30: one command shows the speed" "^SPEED: 0 tasks done today .* Middle minutes of each step: .*Most open tasks stand at '7 Refresh dashboard' now (1)" t coordinator pace
+has "30: ... the time of each step" "^STEP 5 Independently verify: " t coordinator pace; t coordinator board >/dev/null; has "30: ... and one line on the page" "SPEED: 0 tasks done today" cat "$C/coordinator/DASHBOARD.html"; do_docs 01; pull reviewer-1; tq reviewer-1 docs-check reviewer-1 01 --evidence "every sentence is backed"; sq reviewer-1; pull coordinator; tq coordinator route coordinator 01; sq coordinator
+has "30: a task that is done counts today" "^SPEED: 1 tasks done today" t coordinator pace
+code30; team c49 g30r; work30 01 f01 "text of 01"; g30 checkout -q dev; printf 'title\nlast number: 7\nkeep\n' > "$K30/ids.txt"; g30 add ids.txt; g30 commit -qm ids; g30 push -q origin dev
+g30 checkout -q -b cnt; printf 'title\nlast number: 8\nkeep\n' > "$K30/ids.txt"; g30 commit -qam "next number"; C49="$(g30 rev-parse HEAD)"; printf 'title\nlast number: 9\nother\n' > "$K30/ids.txt"; g30 commit -qam "more than the rule"; D49="$(g30 rev-parse HEAD)"; mkdir -p "$K30/.claude"
+add49() { ( cd "$K30" && PYTHONPATH="$C/coordinator" python3 -B -c "
+import sys; from team_land import added_only
+from team_core import Refused
+try: print(added_only({'task': '01', 'adds': ['ids.txt'], 'holds': []}, sys.argv[1]))
+except Refused as why: print('REFUSED', why)" "$1" ); }
+has "18: a shared counter without a rule: a changed line is refused" "^REFUSED Task 01 only adds lines to ids.txt" add49 "$C49"
+tq coordinator setting coordinator --key counters.ids.txt --value "^last number: "; has "18: with the rule the line may change" "^checked at" add49 "$C49"; has "18: ... and no other one" "^REFUSED" add49 "$D49"
+has "18: two tasks that both change the counter do not wait for each other" "^False True" bash -c "cd '$C/coordinator' && python3 -c \"
+from team_check import clash
+print(bool(clash({'holds': ['ids.txt']}, {'holds': ['ids.txt']})), bool(clash({'holds': ['a.py']}, {'holds': ['a.py']})))\""
+whole; fi
+
+if part 50; then
+echo; echo "--- 3.2: the brief of a chat with many rules, refusals that name the way out, the search program of the computer"
+team b50 base; tq coordinator start coordinator 01; tq coordinator card coordinator 01 --status "In progress" --step "2 Confirm pickup" --held-by builder-1; tq coordinator send coordinator --to builder-1 --type question --task 01 --subject "which of the two texts" --need "one word"; sq coordinator
+( cd "$C/coordinator" && python3 -c "
+import json
+open('lessons.jsonl', 'a').write(''.join(json.dumps({'text': f'Rule number {i}: ' + 'look at the file before you change it, and say what you saw there. ' * 9, 'class': 'any', 'as': 'text', 'by': 'coordinator', 'time': '2026-01-01 00:00 UTC'}) + '\n' for i in range(40)))
+c = json.load(open('config.json')); c['project_rules'] = c.get('project_rules', []); json.dump(c, open('config.json', 'w'), indent=2)" ); cp "$C/coordinator/lessons.jsonl" "$C/builder-1/lessons.jsonl"; pull builder-1; t builder-1 brief builder-1 > "$TMP/o50"
+ok "20: the brief is under 8 KB" [ "$(wc -c < "$TMP/o50")" -lt 8192 ]
+has "20: ... the task and the messages stand before the rules" "^ok" python3 -c "
+t = open('$TMP/o50').read(); a, b, c = t.find('Holds task'), t.find('Open messages'), t.find('Rule number')
+print('ok' if 0 <= a < b and (c < 0 or b < c) else (a, b, c))"
+ok "20: show is under 8 KB too" [ "$(t builder-1 show builder-1 | wc -c)" -lt 8192 ]
+code30; team r50 g30r; mkdir -p "$TMP/other/.claude"; git init -q "$TMP/other"
+has "25: a commit that is not in this folder: the refusal names the folder and --root" "no commit deadbeef.*--root <folder>" bash -c "cd '$C/coordinator' && python3 -c \"
+from team_land import shared_lack
+print(shared_lack('deadbeef1234', '$TMP/other'))\""
+work30 01 f01 "text of 01"; V50="$(g30 rev-parse t01)"; tq builder-1 checked builder-1 01 --commit "$V50" --result pass --command quick --minutes 1 --root "$K30" --run "commit=$V50|load=0.1|processors=4"; sq builder-1; pull reviewer-1
+has "25: the reviewer records its own run beside the builder's" "^Check run of task 01 recorded: pass" t reviewer-1 checked reviewer-1 01 --commit "$V50" --result pass --command quick --minutes 1 --root "$K30" --run "commit=$V50|load=0.1|processors=4"
+tq coordinator setting coordinator --key checks.prepare --value "make packages"; sq coordinator; pull reviewer-1
+has "29: a new working copy names the one line that makes it ready" "^READY it once, in its folder, .*: make packages" t reviewer-1 copy reviewer-1 01 --commit "$V50" --root "$K30"
+has "24: the search program of the computer is told from a program that somebody left" "^True False" bash -c "cp \"\$(command -v sleep)\" '$TMP/mdworker'; '$TMP/mdworker' 20 & P=\$!; sleep 20 & Q=\$!; sleep 0.3; cd '$C/coordinator' && python3 -c \"
+from team_programs import indexes; import sys
+print(indexes(\$P), indexes(\$Q))\"; kill \$P \$Q"
+whole; fi
+
+[ -z "${ATTACK_PART:-}" ] || { [ -z "$WHOLE" ] || echo "$N $FAIL $BUSY counted"; exit 0; }
 echo; busy_said
 echo "$N cases, $FAIL failed."
 exit $((FAIL > 0))

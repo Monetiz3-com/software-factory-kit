@@ -24,7 +24,7 @@ This page explains the design. [Build flow](BUILD-FLOW.md) follows a task throug
 | Life of a task | Created and then eight steps, one table of moves, and the proof for each move | The tool |
 | Scheduler and routing | Makes the routine moves and sends each duty to the role that has it | The tool; the coordinator sets it on or off |
 | Plan and settings | What may start and why not; every setting in one table | The coordinator; the product manager for requirements, components and lists |
-| Checks | Your project's own test commands, run through one queue on each computer; a run is recorded for a version of the code, so it need not be repeated | The coordinator names them; reviewer, merger and quality run the full set, unless you set `checks.full_by` |
+| Checks | Your project's own test commands, run through one queue on each computer, or on a CI machine for exactly one commit; a run is recorded for a version of the code, so it need not be repeated | The coordinator names them; reviewer, merger and quality run the full set, unless you set `checks.full_by` |
 | Views | The brief, the cycle, the plan report, the doctor, the dashboard | Nobody: they are built, never edited |
 | Hooks | Small scripts that Claude Code runs around a turn | The installer places them; no agent edits them |
 | Install and upgrade | One script for both | You start it |

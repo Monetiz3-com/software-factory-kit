@@ -40,6 +40,8 @@ The rules of the tool, the hooks, the installer and upgrades were run by scripts
 
 On a Mac (macOS 26, Apple silicon) an independent run on 28 December 2026 used the tool, the hooks and the installer as they were in version 3.1. The install ended well in 203 seconds with 0 faults. `selftest.sh`: 671 cases, 0 failed; `e2e.sh` passed; `test_prove.py`: 37 cases, 0 failed; `test_top.py`: 34 cases, 0 failed. `attack.sh`: 10 of 1,828 cases failed, and `test-hooks.sh`: 1 of 428. All 11 were mistakes in the two test scripts, none in the tool: nine looked for the hooks where only the kit has them, one did not expect the spaces a Mac prints before a count, one could not read a path with a space. The two scripts are corrected and were run again on Linux, in an installed project with a space in its path and with counts printed as a Mac prints them; they were not run again on a Mac.
 
+Version 3.1.1 was run on a Mac too: `test-hooks.sh` passed with 431 cases, and `attack.sh` had no failed case. One part of `attack.sh` had broken off there without saying so; its 11 missing cases passed when that part was run alone. From 3.2 on a part that breaks off is a failure.
+
 ## What the first real projects showed
 
 Two real projects upgraded to version 3.1 and worked with it: one from version 2.0, one from version 3.0 with about 2,000 tasks. Their teams reported what was slow, wrong or refused. Version 3.1.1 repairs it.
@@ -55,11 +57,22 @@ Two real projects upgraded to version 3.1 and worked with it: one from version 2
 | A test that prints "No space left on device" was taken for a full disk | The free space is measured |
 | Notes and faults about things that were in order | They are gone, or say that nothing is to be done |
 
+Later the larger team, ten chats on one computer, sent a second list. Version 3.2 repairs it:
+
+| They saw | In 3.2 |
+|---|---|
+| Heavy tests filled the computer, and one minute of work waited half an hour | They can run on a CI machine. On the computer, short runs and database runs have places of their own |
+| Cards became Done without the check of their documents | Every card needs it, and no card moves by itself while the scheduler is off |
+| A wrong PASS could not be taken back | One command, before the merge |
+| A failed test was refused as "not a result" on a busy computer | It counts as a failure. Only a time-out does not |
+| Every hand-over waited for a slow save | With ten chats that save at once the last one waits less than half as long |
+
 What went well there: the full check stayed green, and work that reached the main branch was recorded by itself.
 
 ## Not tested
 
-- **Version 3.1.1 in a real project.** Its repairs were tested on invented data, and on a Mac nothing of them was run.
+- **Version 3.2 in a real project.** Its repairs were tested on invented data, and on a Mac nothing of them was run.
+- **Long tests on a real CI machine.** One short check ran on one, from the start to the record. Red, cancelled and lost runs, limits of time and money were run with a stand-in for the code host.
 
 - **Windows.** Nothing was run there.
 - **A new project from start to end with real chats.** Two teams of real chats worked with 3.1 in projects that existed before. So whether agents follow the written rules, where no tool checks them, is known only in part.
@@ -69,8 +82,8 @@ What went well there: the full check stayed green, and work that reached the mai
 - **The runner and the waiting at the end of a turn** with real chats and real costs. No product's own usage limit was read.
 - **Full checks of several roles at once** with real test suites.
 - **A real code host with two accounts**, reading an approval from it, a protected branch and its squash or rebase buttons, and real issues.
-- **The upgrade of a real project to 3.1.1.** Upgrades from 2.0, 3.0 and 3.1 were run with invented projects. Real ones went from 2.0 and from 3.0 to 3.1. The upgrade from 1.1 was not run on this build. The upgrade from 1.0 has no test of its own.
-- **Taking back an upgrade** from 1.1. It was run from 2.0, 3.0 and 3.1.
+- **The upgrade of a real project to 3.2.** Upgrades from 2.0, 3.0, 3.1 and 3.1.1 were run with invented projects. Real ones went from 2.0 and from 3.0 to 3.1. The upgrade from 1.1 was not run on this build. The upgrade from 1.0 has no test of its own.
+- **Taking back an upgrade** from 1.1. It was run from 2.0, 3.0, 3.1 and 3.1.1.
 - **Whether the hooks also act on helpers** that a chat starts.
 - **Cloud sessions with several repositories.** The hooks may not run there.
 - **The dashboard** in other browsers, and in print.
@@ -79,9 +92,10 @@ What went well there: the full check stayed green, and work that reached the mai
 ## Known limits
 
 - Two projects cannot share one `state` folder. Give each project its own parent folder.
-- The kit does not measure money. It counts tasks, reviews and turns.
+- The kit does not measure what the chats cost. It counts tasks, reviews and turns. For a CI machine it adds up the minutes and the price you named.
+- Your own CI machine must not serve a public repository: a pull request of a stranger could run its code there.
 - Several chats use more tokens than one.
-- Commands and saves get slower in a very large project. Version 3.1.1 keeps what a computer has read. On an invented project with 2,000 tasks and 9,000 messages (Linux) a usual command opens about 20 record files instead of 20,000, and a save about 2,000 instead of 46,000. A save took about 2 seconds there. On a Mac, or with the real projects, it was not measured yet.
+- Commands and saves get slower in a very large project. Since version 3.1.1 a computer keeps what it has read. On an invented project with 2,000 tasks and 9,000 messages (Linux) a usual command opens about 20 record files instead of 20,000, and a save about 2,000 instead of 46,000. A save took about 2 seconds there. On a Mac, or with the real projects, it was not measured yet.
 - A proof says that one test saw one fault on one commit. It does not say that the test is good.
 - When a file is renamed and rewritten at once, the tool may ask whether a finished task is still there although it is. Answer the question once.
 - A journey run is a record of the merge role. The tool does not see the run itself.

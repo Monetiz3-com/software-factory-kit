@@ -129,7 +129,9 @@ def typed_answers(typed, root, commit):
             raise Refused(f"A test that is gone is named so: {GONE}. '{text[:80]}' is not of that form")
         what, how, why = m.group(1).strip(), m.group(2), " ".join(m.group(3).split())
         if how == "replaced by" and not any(covers(why, n) for n in inventory(root, commit)):
-            raise Refused(f"'{why}' is no test of commit {commit[:12]}, so nothing replaces {what}. Name one that is there, or say --gone {quoted(what + '=taken away because <why>')}")
+            there = sorted(inventory(root, commit))
+            near = [n for n in there if why.rsplit("::", 1)[-1].rsplit("/", 1)[-1] in n] or [n for n in there if n.split("::")[0] == what.split("::")[0]] or there
+            raise Refused(f"'{why}' is no test of commit {commit[:12]}, so nothing replaces {what}. A test is named as the tool lists it, <file>::<name>" + (f", here for example {near[0]}" if near else "") + f". Name one that is there, or say --gone {quoted(what + '=taken away because <why>')}")
         out[what] = f"{how} {why}"
     return out
 
@@ -217,6 +219,22 @@ def holds_test(path, text):
     if any(name.endswith(end) and form.search(text) for end, form in SCRIPTS.items()) or name.endswith(".py") and called and SAYS.search(text):
         return True
     return bool(BEGINS.search(text)) and name != "conftest.py" if name.endswith(FORMED) else not name.endswith(DATA) and called
+
+
+def tied(cfg, code):
+    """{name: command} of checks.ties whose files this branch, or the folder as it is, changes against the development branch: a kind of change that breaks something its own tests do not see."""
+    from team_settings import matches
+    ties, dev = (cfg.get("checks") or {}).get("ties") or {}, (cfg.get("merge") or {}).get("dev") or "dev"
+    if not ties:
+        return {}
+    ask = lambda *args: subprocess.run(["git", "-C", str(code), *args], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    files = ask("status", "--porcelain", "-z", "--untracked-files=all").stdout.decode("utf-8", "surrogateescape").split("\0")
+    files = [f[3:] for f in files if len(f) > 3]
+    got = next((g for g in (ask("diff", "--name-only", "-z", "--no-renames", f"{base}...HEAD") for base in (f"refs/remotes/origin/{dev}", f"refs/heads/{dev}")) if not g.returncode), None)
+    if got is None:   # nobody can say what changed: every tie holds
+        return {name: t["run"] for name, t in ties.items()}
+    files += [f for f in got.stdout.decode("utf-8", "surrogateescape").split("\0") if f]
+    return {name: t["run"] for name, t in ties.items() if any(matches(f, p) or f.startswith(p.rstrip("/") + "/") for f in files for p in t["paths"])}
 
 
 def touched_command(cfg, code):

@@ -35,14 +35,14 @@ MOVES = [
      "a PASS gives the card to the merger; a NOT PASS gives it back to its builder"),
     (CLOSE, REFRESH, "close", "a PASS on one commit, the record of the merge of that task (team.py landed), every task of --passes-after Done, and tests the reviewer wrote itself read by the builder; where the base moved and the project names a full check, one recorded pass of it on the merged tree",
      "merger (the coordinator when the project has none)", "team.py landed <role> NN --branch <branch> --commit <id> --head <id>", "the merge record closes the card and sends each document owner its duty"),
-    (REFRESH, SELECT, "done", "every required document is recorded, each commit a document was updated at is merged (the code's merge, or team.py landed ... --for documents), and the documents are checked by a role that did not write them (team.py docs-check); the tool rebuilds the dashboard and runs the scheduler",
+    (REFRESH, SELECT, "done", "every required document is recorded, the documents are checked by a role that did not write them (team.py docs-check), and then each commit a document was updated at is merged (the code's merge, or team.py landed ... --for documents); the tool rebuilds the dashboard and runs the scheduler",
      "document owners, then the reviewer", "team.py doc <role> NN --file <document> --state updated|no-change ... ; team.py docs-check <reviewer> NN --evidence ...",
      "the last document record asks the reviewer to check them; its hand-over makes the card Done"),
     # the named returns
     (VERIFY, REPORT, "not pass", "a verdict NOT PASS of the card's reviewer", "reviewer", "team.py finish <reviewer> --task NN --result \"NOT PASS\" --defect \"<class>: ...\"", "gives the card back to its builder"),
     (REPORT, VERIFY, "fix", "the builder's hand-over after a NOT PASS, which answers every defect (--fixed); Settle is passed because the defect list is closed",
      "builder", "team.py finish <builder> --task NN --result done --ref commit=<head> --fixed ...", "gives the card to its reviewer again"),
-    (CLOSE, VERIFY, "late push", "a report of the builder that names another commit than the one the PASS stands on", "builder", "team.py finish <builder> --task NN --result done --ref commit=<new head> ...",
+    (CLOSE, VERIFY, "late push", "a report of the builder that names another commit than the one the PASS stands on, or the PASS taken back before its merge", "builder, or the reviewer", "team.py finish <builder> --task NN --result done --ref commit=<new head> ... ; team.py retract <reviewer> NN --reason \"...\"",
      "gives the card back to its reviewer"),
     (CLOSE, REPORT, "merge fail", "a failed check that the merge role recorded for this task alone, after the last PASS (team.py checked; a batch that failed is split first, a void run says nothing)", "merger (the coordinator when the project has none)",
      "team.py checked <role> NN --commit <id> --result fail --command ... --minutes N --body \"<its last lines>\"", "gives the card back to its builder with the command, the load, the minutes and the last lines of that run"),
@@ -293,7 +293,8 @@ def evidence(name, card, given=None):
                                      or any(m.get("seq", 0) > seen[-1].get("seq", 0) for m in found))
         return "" if ok else "no hand-over of the builder that answers the defects of a NOT PASS (--fixed)"
     if name == "late push":
-        return "" if late_push(task, builder, given if given.get("refs") or given.get("commit") else None) or given.get("commit") else "no report of the builder that names another commit than the PASS"
+        from team_evid import retraction
+        return "" if retraction(card) or late_push(task, builder, given if given.get("refs") or given.get("commit") else None) or given.get("commit") else "no report of the builder that names another commit than the PASS"
     if name == "merge fail":
         from team_evid import batch_fail, merge_fails
         return "" if merge_fails(card) else ("no failed check of the merge role for this task alone" + (
@@ -313,10 +314,8 @@ def evidence(name, card, given=None):
             return unread_tests(task)
         return "" if merged else "no record of the merge: " + landed_form(merge_role(), task)
     if name == "done":
-        from team_evid import docs_missing
-        from team_depth import strict
-        from team_evid import docs_checked, docs_merge_lack
-        return f"no document record for {docs_missing(task)}" if docs_missing(task) else docs_merge_lack(task) or (docs_checked(card, given) if strict(card) else "")
+        from team_papers import docs_missing, docs_checked, docs_merge_lack
+        return f"no document record for {docs_missing(task)}" if docs_missing(task) else docs_checked(card, given) or docs_merge_lack(task)
     return ""
 
 

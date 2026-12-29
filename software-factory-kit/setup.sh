@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Software Factory Kit 3.1.1: installs the kit into a git repository, or upgrades an earlier version. One command for both.
+# Software Factory Kit 3.2: installs the kit into a git repository, or upgrades an earlier version. One command for both.
 # Usage:  ./setup.sh [/path/to/your/repo] [dev-branch]        (defaults: the current folder, and "dev")
 #         ./setup.sh --verify [/path/to/your/repo] [dev-branch]   changes nothing: prints each setting this version
 #                                                                 needs and where its value comes from.
@@ -42,15 +42,16 @@ made() { local D; D="$(mktemp -d "${TMPDIR:-/tmp}/tmp.XXXXXXXXXX")" && ( cd "$D"
 # typed <path>: the path as it is typed in a shell. Every command that this script prints holds its paths this way, so that it can be copied as it stands.
 typed() { case "$1" in *[!A-Za-z0-9_./:@%+=,-]*|"") printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")" ;; *) printf '%s' "$1" ;; esac; }
 GIVEN=""; for A in "$@"; do GIVEN="$GIVEN $(typed "$A")"; done   # what was typed after the name of this script, to print it again
-VERIFY=""; UNDO=""; FULL_TESTS=""; ROLE_NEW=""; TEAM_DIR=""; ROLE_MODEL=""
+VERIFY=""; UNDO=""; FULL_TESTS=""; ROLE_NEW=""; TEAM_DIR=""; ROLE_MODEL=""; REPO=""; DEV=""   # an option counts wherever it stands: one that was passed over in silence would install where --undo was typed
 while [ $# -gt 0 ]; do case "$1" in
   --verify) VERIFY=1; shift ;;
   --undo) UNDO=1; shift ;;
   --full-tests) FULL_TESTS=1; shift ;;
   --role|--team|--model) [ $# -ge 2 ] || { echo "STOPPED, nothing was changed. $1 needs a value: $1 <${1#--}>"; exit 1; }
     case "$1" in --role) ROLE_NEW="$2" ;; --team) TEAM_DIR="$2" ;; --model) ROLE_MODEL="$2" ;; esac; shift 2 ;;
-  *) break ;; esac; done
-V=3.1.1; KIT="$(cd "$(dirname "$0")" && pwd)"; REPO="${1:-.}"; DEV="${2:-dev}"; CALLED_FROM="$PWD"; INSTALLER="bash $(typed "${KIT_CALLED_AS:-$KIT/setup.sh}")"
+  --?*) echo "STOPPED, nothing was changed. There is no option $1. The options: --verify, --undo, --full-tests, --role <name>, --team <folder>, --model <name>"; exit 1 ;;
+  *) if [ -z "$REPO" ]; then REPO="$1"; elif [ -z "$DEV" ]; then DEV="$1"; else echo "STOPPED, nothing was changed. '$1' is one word too many: a folder and a development branch are all it takes"; exit 1; fi; shift ;; esac; done
+V=3.2; KIT="$(cd "$(dirname "$0")" && pwd)"; REPO="${REPO:-.}"; DEV="${DEV:-dev}"; CALLED_FROM="$PWD"; INSTALLER="bash $(typed "${KIT_CALLED_AS:-$KIT/setup.sh}")"
 stopped() { echo "STOPPED, nothing was changed. $1"; shift; for LINE in "$@"; do echo "$LINE"; done; exit 1; }
 command -v git >/dev/null || stopped "git is needed and was not found."
 command -v python3 >/dev/null || stopped "python3 is needed and was not found."
@@ -660,6 +661,21 @@ if [ "$MODE" = upgrade ] && ! grep -q '"paused"' "$STATE/config.json"; then
   case "$KIT_PAUSED" in [Nn]|[Nn]o|NO|[Nn]o.) KIT_PAUSED="" ;; [Yy]|[Yy]es|YES|[Yy]es.) KIT_PAUSED="Yes, the team is stopped now" ;; esac   # an answer to the question, and no words of a stop
   ( cd "$STATE" && if [ -n "$KIT_PAUSED" ]; then python3 team.py pause coordinator --owner-said "$KIT_PAUSED"; git add -A; git commit -qm "The owner's pause recorded at setup"
     else echo "The team counts as working. If it is stopped, record that, or every chat that rests counts as one that hangs:"; echo "  python3 ../state/team.py pause coordinator --owner-said \"<your words>\"   (in the coordinator's chat, or KIT_PAUSED=\"<your words>\" in front of this command)"; fi )
+fi
+# Where the heavy tests run is asked once, at the first setup or the first upgrade to a version that knows the answer; an answer is kept, also the usual one.
+if ! ( cd "$STATE" && [ -n "$(python3 team.py setting --get checks.where 2>/dev/null)" ] ); then
+  [ -n "${KIT_WHERE:-}" ] || [ ! -t 0 ] || printf '%s\n' "Where shall the heavy tests run?" "  1. On this computer (works without anything else)" "  2. On a CI machine in the cloud" "  3. On the CI machine, and on this computer when the machine does not answer"
+  ask KIT_WHERE "1, 2 or 3. Or press Enter for 1"
+  WAY=""; case "${KIT_WHERE:-}" in "") [ ! -t 0 ] || WAY=local ;; 1|local) WAY=local ;; 2|ci) WAY=ci ;; 3|ci-then-local) WAY=ci-then-local ;; *) echo "  NOT RECORDED: '$KIT_WHERE' is none of 1, 2 and 3. The heavy tests run on this computer." ;; esac
+  if [ "$WAY" = ci ] || [ "$WAY" = ci-then-local ]; then
+    ask KIT_CI_REPOSITORY "The repository on GitHub, as owner/name"; ask KIT_CI_WORKFLOW "The workflow file that runs the tests there, for example heavy.yml"; ask KIT_CI_LABEL "The label of the machine, for example ubuntu-24.04 or the word you gave your own"
+    ask KIT_CI_MONTH "The most money for it in one month, as a number. 0 or Enter: no ceiling"; case "${KIT_CI_MONTH:-0}" in 0|"") ;; *) ask KIT_CI_MINUTE "What one minute of that machine costs, for example 0.008" ;; esac
+  fi
+  if [ -n "$WAY" ]; then ( cd "$STATE"; set -- --where "$WAY"
+    [ "$WAY" = local ] || set -- "$@" --repository "$KIT_CI_REPOSITORY" --workflow "$KIT_CI_WORKFLOW" --label "$KIT_CI_LABEL" --month-most "${KIT_CI_MONTH:-0}" --per-minute "${KIT_CI_MINUTE:-0}"
+    python3 team.py ci coordinator "$@" 2>&1 | sed 's/^/  /' || true
+    if [ -z "$(python3 team.py setting --get checks.where 2>/dev/null)" ]; then echo "  NOT RECORDED, so the heavy tests run on this computer. The coordinator can set it later: team.py ci coordinator --where ci ..."; fi
+    git add -A; git diff --cached --quiet || git commit -qm "Where the heavy tests run, asked at setup" ); fi
 fi
 ( cd "$STATE" && git rev-parse -q --verify HEAD > "$(git rev-parse --git-path team-saved)" 2>/dev/null || true )   # what setup itself wrote is saved
 # What a person does now stands on the screen. Everything else (blanks that the coordinator fills in, how the parts work) goes into a file.

@@ -8,7 +8,8 @@ from team_cards import write_card
 from team_check import blockers, card_index
 from team_core import HUB, ROOT, Refused, dump, emit, load, now, on, over, post, records
 from team_inbox import assign
-from team_evid import batch_fail, builder_of, docs_checked, docs_merge_lack, docs_missing, merge_fail, same, thread, unread_tests, verdicts, verified, waits_for
+from team_evid import batch_fail, builder_of, merge_fail, same, thread, unread_tests, verdicts, verified, waits_for
+from team_papers import docs_checked, docs_merge_lack, docs_missing
 from team_depth import depth_of
 from team_flow import is_fix, merge_text
 from team_life import CLOSE, PICKUP, REFRESH, REPORT, SCHEDULER, SELECT, SETTLE, TABLE, VERIFY, check as life_check, in_work, missing, open_numbers, open_questions, stage_of
@@ -174,18 +175,17 @@ def from_close(card, task, builder, reviewer, said, given):
 
 
 def from_refresh(card, task, builder, reviewer, said, given):
-    from team_depth import strict
     who, last = merge_role(), said[-1] if said else None
     if docs_missing(task):
         return Hand(f"documents are not recorded yet: {', '.join(docs_missing(task))}", "")
+    if docs_checked(card, given):
+        return Hop("", {**card, "held_by": reviewer, "next": "check the recorded documents (team.py docs-check): then they are merged, and the card becomes Done"}, reviewer, "documents-check", last,
+                   f"Check the documents of task {task} against the verdict, then record it: team.py docs-check {reviewer} {task} --evidence \"<what you compared>\"", "")
     if docs_merge_lack(task):
         if who == HUB:
             return Hand(docs_merge_lack(task).split(". The merge")[0], docs_merge_lack(task).split("The merge is recorded: ")[-1])
         return Hop("", {**card, "held_by": who, "next": "merge the documents, then record it: team.py landed ... --for documents"}, who, "documents-merge", last,
                    f"Merge the documents of task {task}, then record it: " + docs_merge_lack(task).split("The merge is recorded: ")[-1], "")
-    if strict(card) and docs_checked(card, given):
-        return Hop("", {**card, "held_by": reviewer, "next": "check the recorded documents (team.py docs-check): the card becomes Done"}, reviewer, "documents-check", last,
-                   f"Check the documents of task {task} against the verdict, then record it: team.py docs-check {reviewer} {task} --evidence \"<what you compared>\"", "")
     return Hop("done", {**card, "status": "Done", "step": SELECT, "held_by": HUB, "next": "none"}, HUB, "", last, "", "")
 
 
@@ -228,7 +228,7 @@ def handed_over(role, card, given):
         steps, keeps = [REPORT], True
     elif at == REPORT and not is_fix(card, role, last):
         steps = [SETTLE]
-    elif at == VERIFY and given["result"] != "NOT PASS":
+    elif at == VERIFY and given["result"] != "NOT PASS" and role != builder_of(card):
         steps = [CLOSE]
     new = {**card, "held_by": role if keeps else HUB, "next": "build, then report with team.py finish" if keeps else f"the standard move after '{card['step']}': team.py route {HUB} {card['task']}"}
     new.update({"step": steps[0]} if steps else {}, **({"status": "In review"} if steps == [CLOSE] else {}))
@@ -285,8 +285,11 @@ def with_hub(cards):
 
 def late_hops(role):
     """The standard moves of cards that waited with the coordinator longer than the setting wait_limit_minutes: any role's
-    run makes them, also when schedule = coordinator. What needs a decision stays with the coordinator, which owes it by name."""
+    run makes them. With schedule = coordinator the tool moves no card by itself: the coordinator is woken for what it owes.
+    What needs a decision stays with the coordinator too."""
     from team_speed import minutes
+    if not auto():
+        return []
     made = []
     for card in [c for c in with_hub(records("card")) if c["held_by"] == HUB and minutes(c.get("updated", "")) > setting("wait_limit_minutes")]:
         try:

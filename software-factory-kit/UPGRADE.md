@@ -1,11 +1,11 @@
-# Upgrading a project to Software Factory Kit 3.1.1
+# Upgrading a project to Software Factory Kit 3.2
 
 **First, every chat saves.** In each role folder: `cd <role>/state && ./sync.sh <role> "before the upgrade"`. The upgrade replaces the state tool on the shared branch, and a folder that still holds work of its own meets it half way. Setup looks at the folder `team` beside the repository (another place: `--team <folder>`) and at the records on the server, and stops with the name of each folder that has not saved. It cannot see folders on another computer: ask there.
 
 The kit was called "agent team kit" before; the upgrade finds an earlier version by the marks it left, whatever its name. Put the installer beside the repository, not inside it, and run the same command as for a new project, from the root of the repository:
 
 ```bash
-bash ../software-factory-kit-3.1.1.sh . <your development branch>
+bash ../software-factory-kit-3.2.sh . <your development branch>
 ```
 
 What it does, and what it never does:
@@ -15,8 +15,8 @@ What it does, and what it never does:
 2a. A tool file of the older version that 3.1 does not have is removed. A tool file your project changed is named (`CHANGED by your project`) and kept in `archive/tool-<version>/` on the state branch: put your change into the new file if it is still needed.
 3. It replaces the hooks, skills and checker agents. Your old copies go to `.claude/kit-backup`. Your `.claude/settings.json` is not replaced: the kit's rules and hooks are joined into it and your own lines stay. A hook entry of an earlier kit version is replaced, not added a second time; each one removed is printed.
 3a. It fills the project's name, your development branch, the rules file and the paths of your documents into every installed instruction file. A role's own rules under "Project additions" are moved into `.claude/skills/<role>/PROJECT.md`, which the kit never replaces, and are put back into the skill at every install.
-3b. It records each setting this version needs: carried over from your state, else worked out from the repository, else asked for. It prints each one it adds. To see them without changing anything: `bash ../software-factory-kit-3.1.1.sh --verify . <your development branch>`.
-4. It never overwrites rules you changed. When your `CLAUDE.md` differs from the new one, the new one is placed beside it as `CLAUDE.kit-3.1.1.md`, and setup prints what changed in the kit's rules (all of it in `.claude/kit-backup/rules-3.1.1.diff`). To keep the team rules out of `CLAUDE.md`, run setup with `KIT_RULES=.claude/rules/team.md`: `CLAUDE.md` is then not touched.
+3b. It records each setting this version needs: carried over from your state, else worked out from the repository, else asked for. It prints each one it adds. To see them without changing anything: `bash ../software-factory-kit-3.2.sh --verify . <your development branch>`.
+4. It never overwrites rules you changed. When your `CLAUDE.md` differs from the new one, the new one is placed beside it as `CLAUDE.kit-3.2.md`, and setup prints what changed in the kit's rules (all of it in `.claude/kit-backup/rules-3.2.diff`). To keep the team rules out of `CLAUDE.md`, run setup with `KIT_RULES=.claude/rules/team.md`: `CLAUDE.md` is then not touched.
 5. If no project is recorded yet, it asks for it: name, goal, details file, task list, builder account, reviewer account. What you leave open is owed to the coordinator.
 6. It commits nothing on your development branch, pushes nothing and never touches `main`.
 
@@ -57,6 +57,22 @@ New rules that can stop work until you act:
 | A record whose text looks like a key or password is refused | Name where the secret is stored, never the value |
 | One full check or heavy run at a time on one computer, two thirds of the processors for it; quick checks have places too, and every project on the computer shares one queue | Nothing, or your own numbers: `checks.parallel`, `checks.workers`, `checks.light`. Numbers you recorded before stay |
 | No check and no heavy run starts under 10 GB of free disk (or a twentieth of the disk, when that is less) | Make room, or set `disk_floor_gb`; 0 turns it off |
+
+## From 3.1.1 to 3.2
+
+No record is changed by hand, and every setting stays as it is. Upload the upgrade, then each role folder takes it in at its next turn.
+
+| What you may meet | What to do |
+|---|---|
+| Setup asks once where the heavy tests run (`KIT_WHERE=1`, `2` or `3` answers it) | Press Enter for this computer: everything runs as before. Later: `team.py ci coordinator --where ...` |
+| With the scheduler off a card that waits is no longer moved by the save of another role | The coordinator moves it: `team.py route coordinator --all`. Or turn the scheduler on: `team.py setting coordinator --key schedule --value auto` |
+| A card that is Closed and has no check of its documents does not become Done | Its reviewer checks them: `team.py docs-check <role> NN --evidence "..."`, then the documents are merged. A card that is Done stays Done |
+| The cycle names a number for `checks.parallel` | It fits the size of this computer. Type the command it prints, or name your own number |
+| A command that you started with `--light` takes a heavy place, or a heavy one a short place | It took more, or less, than `checks.short_seconds` the last time it ran here |
+| A failed test counts as a failure at any load | Nothing. A time-out on a busy computer is still no result |
+| Commands without the role in front (`clear`, `lesson`, `decide`) | They are read for one more version, with a note |
+
+**To go back:** run setup with `--undo`. It brings the records, the tool and the files of the agents back as they were, as long as nothing was saved with the new version. After that only a person can go back, with the folders that setup kept. To take back just the CI machine: `team.py ci coordinator --where local`, at any time.
 
 ## From 3.1 to 3.1.1
 

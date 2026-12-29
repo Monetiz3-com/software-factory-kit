@@ -1,7 +1,7 @@
 """The records that are evidence, read and never written here: the verdicts and reports of a task, its verified points,
 its documents and their check, the hash of its acceptance list and the amendments to it. The table of moves
 (team_life.py) asks these functions; so do the save check and the views."""
-from team_core import VERIFY, is_verdict, ROOT, lines_of, load, messages_of, over, records, replied, HUB, finished, cancelled, there
+from team_core import VERIFY, emit, is_verdict, ROOT, lines_of, load, messages_of, over, records, replied, HUB, finished, cancelled, there
 from team_depth import depth_of
 import hashlib
 import json
@@ -38,56 +38,12 @@ def list_fault(card):
             f"(team.py criterion product-manager {card['task']} --id <point> --text \"...\" --amend --reason \"...\")")
 
 
-def docs_checked(card, given=None, messages=None):
-    """A text when the documents of a closed task have no check by a role that did not write them."""
-    task, reviewer = card["task"], card.get("reviewer")
-    path = ROOT / f"docs/{task}.json"
-    writers = {e.get("by") for e in (load(path).get("files", {}) if path.exists() else {}).values()}
-    may = {reviewer} | ({"product-manager"} if depth_of(card) == "light" else set())
-    seen = ROOT / f"docchecks/{task}.json"
-    found = [load(seen).get("by")] if seen.exists() else []
-    found += [m["from"] for m in list(records("message") if messages is None else messages) + ([given] if given and given.get("type") == "handover" else []) if m.get("task") == task and m["type"] == "handover" and m.get("result") == "done" and (m.get("refs") or {}).get("doc")]
-    ok = [r for r in found if r in may and (r not in writers or r == "product-manager" and depth_of(card) == "light")]
-    return "" if ok else (f"the documents of task {task} are not checked by a role that did not write them: team.py docs-check {reviewer or '<the reviewer>'} {task} "
-                          "--evidence \"<every sentence that says something was run or works is backed by the verdict>\"")
-
-
 def own_review(old, new):
     """True when this change makes one role the builder and the reviewer of a card, whichever of the two it names, or gives the review to the builder."""
     if new["held_by"] != HUB and new.get("step") == VERIFY and new["held_by"] == builder_of(new) and (not old or (old["held_by"], old.get("step")) != (new["held_by"], VERIFY)):
         return True
     pair = lambda c: (c.get("reviewer"), c["held_by"] if c["held_by"] != HUB and str(c.get("step", ""))[:1] in ("1", "2", "3") else builder_of(c))
     return bool(new.get("reviewer")) and new.get("status") != "Specified" and not over(new) and len(set(pair(new))) == 1 and (not old or old.get("status") == "Specified" or pair(old) != pair(new))
-
-
-DOC_RULES = 2   # a documents record first written by this version: an updated document counts once its commit is merged
-
-
-def docs_unmerged(task):
-    """Commits of documents recorded as updated that no merge record of the task shows: not the commit or the head of
-    the code's merge (documents that went with the code), and not covered by a merge of the documents. Empty for a
-    record of an earlier version."""
-    path = ROOT / f"docs/{task}.json"
-    record = load(path) if path.exists() else {}
-    if record.get("rules", 0) < DOC_RULES:
-        return []
-    merged = [load(p) for p in sorted((ROOT / "landed").glob(f"{task}--*.json"))] if (ROOT / "landed").is_dir() else []
-    have = [c for m in merged for c in [m.get("commit"), m.get("head"), *m.get("covers", [])] if c]
-    return sorted({e["commit"] for e in record.get("files", {}).values() if e.get("state") == "updated" and e.get("commit") and not any(same(e["commit"], h) for h in have)})
-
-
-def docs_merge_lack(task):
-    """A text when a document of the task was updated at a commit that no merge record shows."""
-    from team_roles import merge_role
-    left = docs_unmerged(task)
-    return "" if not left else (f"the documents of task {task} are not merged: commit {', '.join(left)} is in no merge record. The merge is recorded: "
-                                + landed_form(merge_role(), task, documents=True))
-
-
-def docs_missing(task):
-    path = ROOT / f"docs/{task}.json"
-    done = load(path)["files"] if path.exists() else {}
-    return [name for name in config()["required_docs"] if name not in done]
 
 
 def same(one, two):
@@ -182,7 +138,7 @@ def unread_tests(task):
 
 def reported(task, builder):
     """The commit the builder named last on this task, or a later one of a PASS that adds the reviewer's own tests to it; or None."""
-    named = [m for m in thread(task) if (m["from"] == builder or m.get("own_tests")) and m.get("refs", {}).get("commit")]
+    named = [m for m in thread(task) if (m["from"] == builder and (m["type"] == "handover" or m.get("refs", {}).get("replaces")) or m.get("own_tests") or m["type"] == "assign" and m["refs"].get("for") == "difference") and m.get("refs", {}).get("commit")]   # a word on another commit is no report; one after a PASS is, and the reviewer got the difference to check
     return named[-1]["refs"]["commit"] if named else None
 
 
@@ -222,6 +178,15 @@ def batch_fail(card):
     return runs[-1] if runs and runs[-1]["result"] == "fail" and runs[-1].get("tasks") else None
 
 
+def retraction(card):
+    """The record that takes the last PASS of this card back, or None."""
+    from team_checks import taken_back
+    seen = verdicts(card["task"])
+    if not seen or seen[-1]["result"] != "PASS":
+        return None
+    return next((r for r in taken_back(card["task"]) if not r.get("strikes") and r["seq"] >= seen[-1].get("seq", 0)), None)
+
+
 def returned(card):
     """What brought the card back after its last verdict: (the number of the message it came after, the reason in words), or None.
     A NOT PASS, a failed check of the merge role, or a report that names another commit than the PASS."""
@@ -233,6 +198,9 @@ def returned(card):
         return last["seq"], f"{last['id']} says NOT PASS"
     if fail:
         return fail["seq"], (f"{fail['by']} looked at the same commit {fail['commit']} after the PASS and says no" if fail["command"] == "review" else f"the merge check failed for this task after the PASS ({fail['command']}, commit {fail['commit']})")
+    back = retraction(card)
+    if back:
+        return back["seq"], f"{back['by']} took the PASS back: {back.get('body', '')}"
     on = last.get("refs", {}).get("commit") or verified(task)
     moved = [m for m in thread(task) if m["type"] in ("handover", "info") and m["from"] in (builder_of(card), HUB) and m.get("seq", 0) > last.get("seq", 0)
              and m.get("refs", {}).get("commit") and on and not same(m["refs"]["commit"], on)]
@@ -248,6 +216,8 @@ def stale_pass(task):
     card = load(ROOT / f"tasks/{task}.json")
     if merge_fail(card):
         return f"Task {task} cannot be merged: {returned(card)[1]}. It goes back to its builder; a new commit is reported and reviewed first"
+    if retraction(card):
+        return f"Task {task} cannot be merged: {returned(card)[1]}. Its reviewer gives a new verdict first"
     pr = (seen[-1]["refs"].get("pr") if seen else None) or card.get("pr")
     head, commit = head_of(pr, messages) if pr else reported(task, builder_of(card)), verified(task)
     if head and commit and not same(head, commit):
@@ -324,6 +294,8 @@ def list_lacks(card, text=None):
     if text is None and points_lack(task):
         return ["a list whose every point can be checked: " + points_lack(task)]
     now_hash, checks = text or list_hash(task), list_records(task, "check")
+    if any(r.get("hash") == now_hash and r.get("change_of") and r.get("by") == card.get("reviewer") for r in list_records(task, "read")):   # a small change, read and answered for in one step (team_small)
+        return []
     mine = [r for r in checks if r.get("hash") == now_hash]
     said = lambda r: f"{r.get('result')} on {r.get('time')}, by {r.get('by')}: {shorten(str(r.get('evidence', '')), 160)}"
     lacks = [] if mine else ["a check of its acceptance list as it reads now (" + (f"the last check, {said(checks[-1])}, was of an earlier text; " if checks else "")
@@ -345,6 +317,8 @@ def list_steps(card):
     from team_roles import settle_role
     if not (ROOT / f"acceptance/{card['task']}.json").exists():
         return [(settle_role(), f"an acceptance list (team.py criterion {settle_role()} {card['task']} --id A1 --text ... --check ... --expect ...); then it is checked by another role, called final, and read by the reviewer")]
+    for text in filter(None, emit("small-change", card) if list_lacks(card) else []):
+        return [(card["reviewer"], text)]
     return [(checker_for(card) if x.startswith("a check of its acceptance list as it reads now") else card["reviewer"] if x.startswith("the reading") else settle_role(), x) for x in list_lacks(card)]
 
 

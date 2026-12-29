@@ -1,12 +1,13 @@
 **[Home](Home.md)**
 
 **Start**
+- [Why it is different](Why-it-is-different.md)
 - [Getting started](Getting-started.md)
 - [Owner's decisions](Owner's-decisions.md)
 - [Dashboard](Dashboard.md)
 
 **How it works**
-- [Roles](Roles.md)
+- [The agents](Roles.md)
 - [Life of a task](Life-of-a-task.md)
 - [Messages between agents](Messages-between-agents.md)
 

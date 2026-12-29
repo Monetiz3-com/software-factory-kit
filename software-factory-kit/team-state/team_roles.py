@@ -36,6 +36,13 @@ def stored_role():
     return stored or named, named if stored and named and named != stored else ""
 
 
+def ci_prefix(cfg):
+    """[the beginning of the branches that carry a commit to the CI machine, did the owner allow that push], or [] where no check runs there."""
+    ci = (cfg.get("checks") or {}).get("ci") or {}
+    prefix = ci.get("prefix") or "check/"
+    return [prefix, (ci.get("may_push") or {}).get("prefix") == prefix] if ci.get("repository") else []
+
+
 def hook_facts(role):
     """What the hooks need to know, read in one place: the kind of the role, the names of the protected branches and the
     never list. A config.json that cannot be read raises: the guard then refuses, it never guesses."""
@@ -55,7 +62,7 @@ def hook_facts(role):
     serial = [str(v).strip().rstrip("=") for v in checks.get("serial_vars", []) if str(v).strip().rstrip("=")] if isinstance(checks.get("serial_vars", []), list) else []
     for pattern in never + heavy:
         re.compile(pattern)
-    return {"role": role, "kind": kind_of(role, cfg), "main": merge.get("main") or "main", "dev": merge.get("dev") or "dev", "never": never,
+    return {"role": role, "kind": kind_of(role, cfg), "main": merge.get("main") or "main", "dev": merge.get("dev") or "dev", "never": never, "checks_on": ci_prefix(cfg),
             "heavy": heavy, "light": light, "serial_vars": serial, "private": [p for p in cfg.get("private", []) if isinstance(p, str) and p.strip()] if isinstance(cfg.get("private", []), list) else []}
 
 

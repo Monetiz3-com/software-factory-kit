@@ -362,7 +362,7 @@ def main_seen(a):
 def landed_documents(a):
     """Record that the documents of a closed task were merged: every commit a document was recorded at is covered by it."""
     from team_core import journal, now
-    from team_evid import docs_missing, docs_unmerged
+    from team_papers import docs_missing, docs_unmerged
     from team_life import REFRESH, stage_of
     from team_land import git, stamp
     card = card_of(a.task)

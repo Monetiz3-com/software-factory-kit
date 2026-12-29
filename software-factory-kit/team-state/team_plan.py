@@ -5,7 +5,8 @@ from team_core import HUB, Refused, records, over, finished, cancelled
 from team_roles import kind_of
 from team_gate import close_problem
 from team_settings import config
-from team_evid import docs_missing, own_review
+from team_evid import own_review
+from team_papers import docs_missing
 from team_check import ACTIVE, card_index, holds_up, holds_up_text
 from team_queue import by_chain, chain_behind
 from team_start import WHOLE, memo_of, reasons, start_lacks, wait_reason

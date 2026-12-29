@@ -98,7 +98,6 @@ for F in README.md docs/GUIDE.md CHANGELOG.md docs/TASKS.md; do ok "release-docs
 ackall release-docs; ok "release-docs saves" save release-docs
 for F in docs/PRD.md docs/ARCHITECTURE.md; do ok "product manager records $F" run product-manager doc product-manager 01 --file "$F" --state no-change --reason "nothing changed"; done
 ackall product-manager; ok "product manager saves" save product-manager
-has "C15a: the documents were updated at a commit no merge record holds: their check waits for the merge" "REFUSED The documents are checked as they are merged, and the documents of task 01 are not merged: commit def0001 is in no merge record" run reviewer-1 docs-check reviewer-1 01 --evidence "every sentence that says it works is in the verdict"
 has "C15a: ... the coordinator, which merges here, records the merge of the documents" "The documents of task 01 are recorded as merged into dev" run coordinator landed coordinator 01 --branch dev --commit def0002 --for documents; save coordinator >/dev/null
 refused "task 01 is not done before a role that did not write the documents checked them" run coordinator card coordinator 01 --status Done --held-by coordinator --next none
 refused "... a role that recorded a document cannot be that role" run release-docs docs-check release-docs 01 --evidence "every claim is in the verdict"
@@ -123,8 +122,8 @@ import json
 d = json.loads(open('decisions.jsonl').read().splitlines()[-1]); l = json.loads(open('lessons.jsonl').read().splitlines()[-1])
 print(d['decided_by'], d['role'], '|', l['role'], '|', json.load(open('status/builder-1.json'))['needs_coordinator'], '|', json.load(open('config.json'))['hold_limit'])\""
 for OLD in "role --name builder-2 --model sonnet" "decide --asked-by owner --question q --decision d --reason r" "clear builder-1"; do
-  has "C16: the form without the role is read for this version, with one note: ${OLD%% *}" "^NOTE: from 3.2 this command is team.py ${OLD%% *} <role> ...: the role that writes the record comes first (team.py ${OLD%% *} coordinator ...).$" c16 $OLD; done
-has "C16: ... and lesson" "^NOTE: from 3.2 this command is team.py lesson <role>" c16 lesson --text "name the file before changing it" --check "none: it is a matter of judgement" --scope all --cost "1 minute"
+  has "C16: the form without the role is read for this version, with one note: ${OLD%% *}" "^NOTE: from 3.3 this command is team.py ${OLD%% *} <role> ...: the role that writes the record comes first (team.py ${OLD%% *} coordinator ...).$" c16 $OLD; done
+has "C16: ... and lesson" "^NOTE: from 3.3 this command is team.py lesson <role>" c16 lesson --text "name the file before changing it" --check "none: it is a matter of judgement" --scope all --cost "1 minute"
 has "C16: ... what the old form wrote is the coordinator's record" "^coordinator$" bash -c "cd '$C16D' && python3 -c \"import json; print(json.loads(open('lessons.jsonl').read().splitlines()[-1])['role'])\""
 has "C16: another role in the first place is refused: these records are the coordinator's" "REFUSED A lesson (a rule, a refused proposal, a retired rule) is recorded by the coordinator alone: team.py lesson coordinator" c16 lesson builder-1 --text "name the file before changing it" --check "none: it is a matter of judgement"
 ok "search finds a record of another agent" bash -c "cd '$TMP/builder-2' && git pull -q --rebase origin team-state 2>/dev/null; python3 team.py search 'saw output' | grep -q '1 records found'"

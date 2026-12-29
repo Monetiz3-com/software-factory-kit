@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 from team_core import HUB, ROOT, Refused, dump, is_copy, lines_of, load, now, on, open_by_role, post, put, read_time, records
 from team_rest import rests
+from team_roles import kind_of
 from team_settings import auto, config
 from team_short import shorten
 
@@ -52,6 +53,13 @@ def going(role, turns, wakes, asks=None):
         return True
     mine = [w[role] for w in wakes.values() if role in w and w[role].get("turn") == turn.get("ended", 0) and fresh(w[role].get("at"), WOKEN)]
     return bool(mine) and not set((asks or {}).get(role, ())) - {one for w in mine for one in w.get("named", ())}
+
+
+def reach(role, found, hub_goes):
+    """Whom this role wakes itself, of those that need it. Chats of one kind, two builders say, do not write to each other: such a wake goes to the
+    coordinator. The other chat gets no wake record here, so the save that ends the coordinator's turn names it."""
+    own = [r for r in found if r == role or kind_of(r) not in {kind_of(role)} - {"other"}]
+    return own if len(own) == len(found) or HUB in own or hub_goes else sorted([*own, HUB])
 
 
 def asking(messages=None):
@@ -135,7 +143,7 @@ def cmd_after_join(a):
         turn(a.role, False, mine)
     if a.role == HUB and not (kept("turns").get(HUB) or {}).get("open"):   # its turn is over: it had the list
         dump(f"turns/{HUB}.json", {**kept("turns")[HUB], "told": sorted(person_items())})
-    found = sleepers(owes, turns, wakes, asks)
+    found = reach(a.role, sleepers(owes, turns, wakes, asks), going(HUB, turns, wakes, asks))
     if found:
         own = {r: w for r, w in wakes.get(a.role, {}).items() if fresh(w.get("at"))}
         own.update({r: {"turn": (turns.get(r) or {}).get("ended", 0), "at": now(), "named": asks.get(r, [])} for r in found})

@@ -111,11 +111,20 @@ python3 ../state/team.py setting coordinator --key checks.full.tests --value "py
 
 ## The checks say `NOT A RESULT`
 
-The computer was too busy, or the disk was full. It says nothing about the task. Run the check again.
+A time-out on a busy computer, or a full disk. It says nothing about the task. Run the check again. A test that fails by itself is a failure, however busy the computer is.
+
+## The heavy tests do not run on the CI machine
+
+```bash
+python3 ../state/team.py ci coordinator
+python3 ../state/team.py doctor
+```
+
+The first shows the setting, the runs and the money of the month. The second names what is wrong: the sign-in, a workflow that cannot be started by hand, a machine label that does not exist, or your yes that is missing. One run on this computer: `../state/checks.sh full --here`. Back for good: `team.py ci coordinator --where local`.
 
 ## The checks wait
 
-One heavy run at a time is allowed on a computer. This shows who has the place:
+At first one heavy run at a time is allowed on a computer. Short runs and database runs have places of their own. This shows who has the place, and a larger number when the computer has room:
 
 ```bash
 ../state/checks.sh queue

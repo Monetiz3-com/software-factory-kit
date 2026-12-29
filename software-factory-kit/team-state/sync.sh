@@ -97,6 +97,7 @@ on_server() {
 reading() { local OUT; if OUT="$(python3 team.py "$@" 2>&1)"; then [ -z "$OUT" ] || printf '%s\n' "$OUT"; else fault "$1" "$OUT"; fi; }
 fault() { printf 'FAULT %s failed in this save, and the save goes on without it: %s. Tell the coordinator: team.py doctor and this line show where.\n' "$1" "$(printf '%s\n' "$2" | tail -1)"; }
 share_page() {   # a generated page never delays a record: it is built once, after them, and when its push loses the next save brings it
+  if [ -n "$(gate_first save)" ]; then gate_pass; python3 team.py unsaved "$ROLE" --saved "$LINES" >/dev/null || true; return 0; fi   # another save waits for this place, and the last one of the row builds the page for all
   python3 team.py unsaved "$ROLE" --saved "$LINES" --board >/dev/null || return 0   # in one start: the log is cut, then the page is built
   git diff --quiet -- DASHBOARD.html 2>/dev/null && git ls-files --error-unmatch DASHBOARD.html >/dev/null 2>&1 && return 0
   [ -f DASHBOARD.html ] || return 0
@@ -116,7 +117,7 @@ main() {
   SAVED="$(git rev-parse --git-path team-saved)"   # the last commit this script made: without a server, the check compares with it
   trap gate_leave EXIT; trap 'exit 130' INT TERM HUP
   OWED="$(git rev-parse --git-path kit-wakes)"; HALF="$(git rev-parse --git-path kit-run-again)"
-  gate_enter save || true   # before the first look at the records: two saves of one folder go one after the other from here on
+  gate_folder "$(git rev-parse --git-path kit-saving)"   # before the first look at the records: two saves of one folder go one after the other from here on
   git config merge.ours.driver true     # the page is built again, so a conflict in it is never kept
   unlocked rm -q --cached --ignore-unmatch BOARD.md board.json 2>/dev/null || true   # a copy from before 3.1 still tracks them
   git config merge.teamdocs.driver "python3 team_merge.py %O %A %B %P"   # two roles write one record file at once: the entries of both are kept
@@ -132,6 +133,7 @@ main() {
   LINES="$(save_log)"; commit_all "$ROLE: $MSG"
   git rev-parse -q --verify HEAD > "$SAVED" 2>/dev/null || true
   git remote get-url origin >/dev/null 2>&1 || { python3 team.py unsaved "$ROLE" --saved "$LINES"; stay "the shared copy cannot be reached: this folder has no server (git remote origin)." "Without one, the save on this computer is the whole save."; }
+  gate_enter save || true   # what is looked at up to here is this folder alone; from here on the saves of this computer go one after the other
   DEADLINE=$((SECONDS + LIMIT_SAVE))
   while :; do
     rm -f .merge-clash

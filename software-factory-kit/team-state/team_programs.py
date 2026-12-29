@@ -209,3 +209,15 @@ def session_of(pid):
     with contextlib.suppress(ProcessLookupError):   # it ended just now
         return os.getsid(pid)
     return 0
+
+
+INDEXERS = ("mds", "mds_stores", "mdworker", "mdworker_shared", "fseventsd", "updatedb", "tracker-miner-fs", "tracker-miner-fs-3", "tracker-extract-3", "localsearch-3", "baloo_file", "baloo_file_extractor")
+
+
+def indexes(pid):
+    """Is this the search program of the computer, which looks into every new folder and leaves by itself? Nobody has to stop it."""
+    try:
+        said = subprocess.run(["ps", "-o", "comm=", "-p", str(pid)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=5, universal_newlines=True).stdout
+    except (OSError, subprocess.TimeoutExpired) as why:
+        return print(f"NOTE ps gave no answer ({type(why).__name__})")
+    return said.strip().rsplit("/", 1)[-1] in INDEXERS

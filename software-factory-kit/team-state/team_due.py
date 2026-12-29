@@ -3,12 +3,14 @@ standing(): while a task is left, somebody owes something, a person is asked, or
 import sys
 from types import SimpleNamespace
 
+import re
+
 from team_agent import agent_state, job_text, own_job, seen_now
 from team_core import HUB, ROOT, load, on, open_by_role, open_messages, over, records
 from team_depth import depth_of
 from team_design import design_step
 from team_docs import based_on, batches
-from team_evid import docs_checked, docs_merge_lack, docs_missing
+from team_papers import docs_checked, docs_merge_lack, docs_missing
 from team_life import CREATED, REFRESH, REPORT, SETTLE, at, in_work
 from team_loop import limit_note, owed
 from team_owner import person_lines, person_list, hold, waiting
@@ -17,6 +19,7 @@ from team_place import place_due
 from team_plan import summary
 from team_roles import merge_role
 from team_rest import paused, resting, rests
+from team_short import shorten
 from team_settings import config
 
 NO_WORK = ("read the project goal", "copies ")   # nobody is woken for these alone: the first is read with the first task, the other is tidied in a turn
@@ -95,6 +98,9 @@ def why_still(card, cards, messages, agents):
 on("standing", standing)
 
 
+GOES_ON = re.compile(r"(?i)(next: *)?(go(es)? on|going on|continue|carry on|(the )?next part|part \w+\b|then (I |the )?(do|write|build|part))\b")
+
+
 def due_lines(a, cards, agents, messages, waits=None, lists=None, awake=False):
     """What this role owes now, one line each. `waits` and `lists`: waiting() and lists_owed(), for a caller that asks for many roles. An agent that is blocked, or that waits for an answer, owes nothing but the reading of its messages."""
     from team_queue import lists_owed
@@ -121,15 +127,17 @@ def due_lines(a, cards, agents, messages, waits=None, lists=None, awake=False):
                       if c["held_by"] == a.role and in_work(c) and c["task"] not in held_tasks and not (at(c, REPORT) and design_step(c))]
             lines += [f"design: {step[1]}" for c in ordered if at(c, REPORT) for step in [design_step(c)] if step and step[0] == a.role]
             lines += (lists_owed(cards) if lists is None else lists).get(a.role, [])
+            go = status.get("next", "").strip()   # a role that ended its turn in the middle of its own work: nobody else knows of the next part
+            lines += [f"you said that you go on with your own work ({shorten(go, 160)}): do it now, or say what you wait for (team.py status {a.role} --doing waiting --blocked \"<what>\" --next \"<what you do then>\")"] * bool(GOES_ON.match(go) and not lines)
             mine = {name for name, owner in config()["required_docs"].items() if owner == a.role}
             owed_docs = [(c["task"], mine & set(docs_missing(c["task"]))) for c in ordered if at(c, REFRESH)] if mine else []
             bases = batches() if any(names for _, names in owed_docs) else {}
             lines += [f"documents of task {task}: record {sorted(names)} with team.py doc; {based_on(bases, names, task)}" for task, names in owed_docs if names]
             merges = a.role == merge_role()
             lines += place_due(a.role) + owed_lines(a.role) if merges else []
-            lines += [docs_merge_lack(c["task"]) for c in ordered if merges and at(c, REFRESH) and not docs_missing(c["task"]) and docs_merge_lack(c["task"])]
+            lines += [docs_merge_lack(c["task"]) for c in ordered if merges and at(c, REFRESH) and not docs_missing(c["task"]) and docs_merge_lack(c["task"]) and not docs_checked(c, None, messages)]
             lines += [f"documents of task {c['task']}: every one is recorded. Check them against the verdict, then: team.py docs-check {a.role} {c['task']} --evidence \"...\""
-                      for c in ordered if at(c, REFRESH) and not docs_missing(c["task"]) and not docs_merge_lack(c["task"]) and docs_checked(c, None, messages)
+                      for c in ordered if at(c, REFRESH) and not docs_missing(c["task"]) and docs_checked(c, None, messages)
                       and (c.get("reviewer") == a.role or a.role == "product-manager" and depth_of(c) == "light") and f"team.py docs-check {a.role} " in docs_checked(c, None, messages) + f" team.py docs-check {a.role} "]
     from team_copies import copies_due
     job, over_ = own_job(a.role)

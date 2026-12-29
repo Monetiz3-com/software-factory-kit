@@ -212,13 +212,17 @@ def machine():
     """Each computer the recorded check runs name: load, processors, longest wait and the runs that were no result in the
     last day. From the records alone: the page never reads the computer or the queue itself."""
     import datetime
-    from team_checks import computers, used_line
+    from team_checks import computers
+    from team_slots import used_line
+    from team_ci import ci, month_line, runs
+    from team_pace import pace_line
+    there = (f'\n<p class="note">{esc(pace_line())}.</p>' if pace_line() else "") + (f'\n<p class="note">{esc(month_line())}.</p>' if runs() or ci().get("repository") else "")
     day = (datetime.datetime.utcnow() - datetime.timedelta(days=1)).strftime("%Y-%m-%d %H:%M UTC")
     rows = [[esc(host), f'{r["load"]:g}' if r.get("load") is not None else "not recorded", str(r.get("processors") or "not recorded"), f"{longest} s", str(void),
              f'{esc(r["by"])}, {when(r.get("time", ""))}'] for host, r, longest, void in computers(day)]
     return ('\n<h3>The computers the checks ran on</h3>' + table(["Computer", "Load at the newest run", "Processors", "Longest wait for a place", "Runs that were NOT A RESULT, last day", "Newest run"], rows, numbers=(1, 2, 3, 4))
             + (f'<p class="note">{esc(used_line())}.</p>' if used_line() else "") + '<p class="note">From the records of the check runs. A load above the processors means the computer was overloaded: '
-              'a time-out then is not a result and is run again.</p>') if rows else ""
+              'a time-out then is not a result and is run again.</p>') + there if rows else there
 
 
 def flow_part():
@@ -258,7 +262,7 @@ def build_dashboard(summary, cards, agents):
     own lines changed (a task, a verdict, a merge, a question, a decision), so a save that changes none of these commits no dashboard."""
     from team_arch import card_components, components, vision
     from team_owner import owner_questions, owner_texts, person_list
-    from team_evid import docs_missing
+    from team_papers import docs_missing
     from team_checks import disk_lines
     f, disk = gather(summary, cards, agents), disk_lines()
     cfg, known, comps = f["cfg"], {c["task"]: c for c in cards}, components()

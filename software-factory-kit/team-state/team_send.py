@@ -5,7 +5,7 @@ from pathlib import Path
 from team_ahead import rest_of
 from team_arch import pass_problem
 from team_core import HUB, ROOT, Refused, card_of, load, now, post, records, send_fault, twice, there
-from team_evid import builder_of, counted, reported, same
+from team_evid import builder_of, counted, reported, retraction, same
 from team_flow import followup, handover_rules, subject_check
 from team_inbox import assign, cmd_reflect, put_ack, put_status, refs_of
 from team_intake import connection_record
@@ -33,7 +33,8 @@ def evidence():
 
 def handover_check(a, card):
     """Refuse a hand-over that cannot stand, before anything is written."""
-    if card["held_by"] != a.role:
+    again = a.role == builder_of(card) and a.result == "done" and stage_of(card) == VERIFY and retraction(card)   # its PASS was taken back: the builder may answer that with a new commit
+    if card["held_by"] != a.role and not again:
         raise Refused(f"Task {a.task} is held by {card['held_by']}, so {a.role} cannot hand it over. To report other work on it: "
                       f"team.py send {a.role} --to coordinator --type info --task {a.task} --subject \"<what is ready>\" --ref doc=<path> (or --ref pr=<number> --ref commit=<sha>)"
                       + (f". A second reader that found a defect gives the verdict itself, once the coordinator names it the reviewer of the card: team.py card {HUB} {a.task} --reviewer {a.role} --held-by {a.role}" if a.result == "NOT PASS" and stage_of(card) == VERIFY else ""))
@@ -123,8 +124,8 @@ def after_info(a):
     if a.ref:
         return ""
     talk = [m for m in records("message") if m["type"] == "info" and {m["from"], m["to"]} == {a.role, a.to} and m["task"] == a.task and fresh(m["time"])]
-    theirs = next((k for k in range(len(talk) - 1, -1, -1) if talk[k]["from"] == a.to), 0)
-    return talk[theirs]["id"] if any(m["from"] == a.role for m in talk[:theirs]) else ""
+    theirs = next((m["id"] for m in reversed(talk) if m["from"] == a.to), "")
+    return theirs if any(m["from"] == a.role and m["id"][:16] <= theirs[:16] for m in talk) else ""   # an id begins with its second: of two in one second nobody knows the first, and this one is a third either way
 
 
 def permitted(a):

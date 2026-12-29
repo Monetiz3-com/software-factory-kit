@@ -33,7 +33,7 @@ Software Factory Kit is developed in this repository. Every change comes as a pu
 
 ## Reports that help most
 
-Nothing was run on Windows, and no team of real chats has run version 3.1.1. Two teams ran 3.1. What ran on a Mac is on [Safety and limits](docs/wiki/Safety-and-limits.md). A report from any of these is welcome: your system, the versions of git, bash and Python, the exact command and its full output. Remove private names and paths first.
+Nothing was run on Windows, and no team of real chats has run version 3.2. Two teams ran 3.1. What ran on a Mac is on [Safety and limits](docs/wiki/Safety-and-limits.md). A report from any of these is welcome: your system, the versions of git, bash and Python, the exact command and its full output. Remove private names and paths first.
 
 ## Licence
 
