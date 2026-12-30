@@ -56,10 +56,10 @@ You agree the goal and the plan. You answer the few questions that only you can 
 
 You need `git`, `bash`, `python3`, Claude Code, and a git repository with a first commit and a server (`origin`). The server can be a code host or a folder on your computer.
 
-Download the file `software-factory-kit-3.2.sh` from this repository and put it **beside** your project folder. Then, inside your project folder:
+Download the file `software-factory-kit-3.2.1.sh` from this repository and put it **beside** your project folder. Then, inside your project folder:
 
 ```bash
-KIT=../software-factory-kit-3.2.sh
+KIT=../software-factory-kit-3.2.1.sh
 bash "$KIT" . dev
 ```
 
@@ -99,6 +99,8 @@ After the start you talk to the coordinator as you would to a project lead:
 All situations with their commands: [Usage](docs/USAGE.md).
 
 ## New in 3.2
+
+*3.2.1 repairs saves that were too slow after a very large merge.*
 
 - **Heavy tests can run on a CI machine.** One question at setup: on your computer, in the cloud, or in the cloud with your computer as the fallback. A monthly limit for the cost, and every run is tied to one exact version of the code.
 - **See whether the team is fast.** One line on the dashboard shows the tasks done, the time of each step and where work waits.

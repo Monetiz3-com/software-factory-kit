@@ -194,7 +194,7 @@ You do not need these. They are here so that the list is complete.
 
 ## The installer
 
-`KIT=../software-factory-kit-3.2.sh`, in your project folder. `dev` is your development branch.
+`KIT=../software-factory-kit-3.2.1.sh`, in your project folder. `dev` is your development branch.
 
 | Command | What it does |
 |---|---|

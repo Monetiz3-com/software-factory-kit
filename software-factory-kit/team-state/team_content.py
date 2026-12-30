@@ -103,6 +103,14 @@ def muted(gone, came):
     return [line for line in gone if ASSERTS.search(line) and line in said]
 
 
+def added(counters):
+    """The sum of many Counters, in time that grows with their size (`sum` copies the whole for each of them)."""
+    total = Counter()
+    for one in counters:
+        total.update(one)
+    return total
+
+
 def says(lines):
     """How many of these lines assert something; a comment asserts nothing."""
     return sum(n for line, n in lines.items() if ASSERTS.search(line) and not silent(Counter([line])))
@@ -112,7 +120,7 @@ def taken_out(gone, came):
     """The lines of `gone` (a Counter) for which nothing like them came in the same commit: a line that was spaced, split, joined or quoted anew has its words
     there, and one that was changed has at least half of them in a line of its own."""
     words = lambda line: Counter(re.findall(r"\w+", line))
-    pool, rest = sum((words(line) for line in came.elements()), Counter()), []
+    pool, rest = added(words(line) for line in came.elements()), []
     for line in gone.elements():
         if words(line) - pool:
             rest.append(line)
@@ -215,17 +223,22 @@ def fates(root, tip, merged, own):
             continue
         total, lost, whole_ones = 0, 0, []
         where = ("", "")
+        stands = lambda p: text.get(now.get(p, ""), Counter())
+        spread = {c: added(stands(q) for q, v in wide.items() if v[1] in text) for c, _, wide in strange}   # what stands now in all files of that commit: added up once, never anew for each file
+        asserted = {c: says(lines) for c, lines in spread.items()}
         for p, (before, after) in files.items():
             new, gone = text[after] - text[before], text[before] - text[after]
             total += sum(new.values()) + sum(gone.values()) or 1
             if p not in moved:
                 continue
-            here = text.get(now.get(p, ""), Counter())
+            here = stands(p)
             for c, f, wide in strange:
                 if p not in f:
                     continue
                 other = [q for q, v in wide.items() if q != p and v[1] in text]   # moved into another file by the same commit: what stands there now counts
-                elsewhere = sum((text.get(now.get(q, ""), Counter()) for q in other), Counter())
+                mine = here if wide[p][1] in text else Counter()
+                elsewhere = Counter({line: spread[c][line] - mine[line] for line in new})
+                there = asserted[c] - says(mine)
                 out_of, came = text[f[p][0]] - text[f[p][1]], text[f[p][1]] - text[f[p][0]]
                 taken = taken_out((new & out_of) - here - elsewhere, came - gone) + (gone & came & here)
                 if not new and not gone and not held(p, after):
@@ -239,7 +252,7 @@ def fates(root, tip, merged, own):
                     whole_ones.append(f"commit {c[:12]}, which belongs to no task, took a test out of {p}")
                 elif any(map(BEGINS.search, text[after])) and any(map(SKIPS.search, came & here)) and switched_off(text[f[p][0]], left_there):
                     whole_ones.append(f"commit {c[:12]}, which belongs to no task, switched a test off in {p}")
-                elif any(map(BEGINS.search, text[after])) and (any(map(ASSERTS.search, taken)) or muted(out_of, came & here)) and says(here + elsewhere) < says(text[after]) and says(left_there + elsewhere) < says(text[f[p][0]]):
+                elif any(map(BEGINS.search, text[after])) and (any(map(ASSERTS.search, taken)) or muted(out_of, came & here)) and says(here) + there < says(text[after]) and says(left_there) + there < says(text[f[p][0]]):
                     whole_ones.append(f"commit {c[:12]}, which belongs to no task, took out what a test in {p} asserts")
                 if taken:
                     lost, where = lost + sum(taken.values()), (next((d for d, _, g in since if p in g or any(q in g for q in other)), c), p)
