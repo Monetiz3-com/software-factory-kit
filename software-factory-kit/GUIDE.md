@@ -4,13 +4,17 @@ This guide explains how the team works (Part 1) and then lists every file of the
 
 Version: 3.1, 25 December 2026.
 
-**Install or upgrade with one command.** From the root of your repository: `bash ../software-factory-kit-3.2.sh` (the one-file installer, kept beside the repository, not inside it), or `./setup.sh` from the unpacked kit. It installs into a new project, or upgrades an earlier version and keeps every record. It lists the blanks you still have to fill, pushes nothing and never touches your main branch. Without those files, create the files of Parts 2 and 3 by hand, then run `selftest.sh`, `test_tools.sh`, `e2e.sh` in the state folder and `.claude/hooks/test-hooks.sh ../state` in the code folder.
+**Install or upgrade with one command.** From the root of your repository: `bash ../software-factory-kit-3.2.1.sh` (the one-file installer, kept beside the repository, not inside it), or `./setup.sh` from the unpacked kit. It installs into a new project, or upgrades an earlier version and keeps every record. It lists the blanks you still have to fill, pushes nothing and never touches your main branch. Without those files, create the files of Parts 2 and 3 by hand, then run `selftest.sh`, `test_tools.sh`, `e2e.sh` in the state folder and `.claude/hooks/test-hooks.sh ../state` in the code folder.
 
 ---
 
 # Part 1: how the team works
 
-## 0. What is new in 3.2
+## 0. What is new in 3.2.1
+
+**A save after a very large merge no longer runs into its time limit.** When a merge brought in many files and a later commit that belongs to no task changed them again, every save looked at each file against all others. In a real project, after a merge of 74 pull requests, this took about two minutes, and no chat could save (`NOT SHARED`). Now it takes seconds, and the answers are the same. The brief of the coordinator, which 3.2 had made slower in a large project, is as quick as in 3.1.1 again. Two faults of the test suite `attack.sh` that a run on a Mac showed are repaired. Nothing else changed.
+
+## What was new in 3.2
 
 Version 3.2 comes from a team of ten chats with 2,000 tasks on one computer. The eight steps of a task are the same as before.
 
@@ -893,7 +897,7 @@ None yet. The coordinator adds here the rules only this project has. A role's ow
 ## `.claude/kit-version`
 
 ```
-3.2
+3.2.1
 ```
 
 ## `.claude/settings.json`
@@ -4425,7 +4429,8 @@ parts() {
   done; wait
   for P in ${PARTS:-$(seq 1 "$LAST")}; do
     SAID="$(sed -n 's/^\([0-9]* [0-9]* [0-9]*\) counted$/\1/p' "$OUTS/$P")"; grep -v -e "^[0-9]* [0-9]* [0-9]* counted$" -e "^part $P ended$" "$OUTS/$P"
-    if [ -n "$SAID" ]; then set -- $SAID; N=$((N+$1)); FAIL=$((FAIL+$2)); BUSY=$((BUSY+$3)); else echo "FAIL  part $P of the suite did not come to its end: cases of it were not run (what it said stands above)"; FAIL=$((FAIL+1)); fi
+    if [ -n "$SAID" ]; then set -- $SAID "$(grep -c -e "^ok    " -e "^FAIL  " -e "^BUSY  " "$OUTS/$P")" "$(grep -c "^FAIL  " "$OUTS/$P")"   # what was printed counts too: a case in a subshell adds to a number that is gone with it
+      [ "$4" -le "$1" ] || N=$((N+$4-$1)); [ "$5" -le "$2" ] || FAIL=$((FAIL+$5-$2)); N=$((N+$1)); FAIL=$((FAIL+$2)); BUSY=$((BUSY+$3)); else echo "FAIL  part $P of the suite did not come to its end: cases of it were not run (what it said stands above)"; FAIL=$((FAIL+1)); fi
   done; }
 
 # bases <folder>: the three teams that the parts start from
@@ -8694,9 +8699,30 @@ work30 01 f01 "text of 01"; V50="$(g30 rev-parse t01)"; tq builder-1 checked bui
 has "25: the reviewer records its own run beside the builder's" "^Check run of task 01 recorded: pass" t reviewer-1 checked reviewer-1 01 --commit "$V50" --result pass --command quick --minutes 1 --root "$K30" --run "commit=$V50|load=0.1|processors=4"
 tq coordinator setting coordinator --key checks.prepare --value "make packages"; sq coordinator; pull reviewer-1
 has "29: a new working copy names the one line that makes it ready" "^READY it once, in its folder, .*: make packages" t reviewer-1 copy reviewer-1 01 --commit "$V50" --root "$K30"
-has "24: the search program of the computer is told from a program that somebody left" "^True False" bash -c "cp \"\$(command -v sleep)\" '$TMP/mdworker'; '$TMP/mdworker' 20 & P=\$!; sleep 20 & Q=\$!; sleep 0.3; cd '$C/coordinator' && python3 -c \"
-from team_programs import indexes; import sys
-print(indexes(\$P), indexes(\$Q))\"; kill \$P \$Q"
+cat > "$TMP/big50.py" <<'PY'
+import subprocess, sys, time
+import team_content as c
+d, n = sys.argv[1], 150
+g = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *a], cwd=d, check=True, capture_output=True, text=True).stdout.strip()
+def save(message, line):
+    for i in range(n):
+        with open(f"{d}/f{i}.py", "w") as f:
+            f.write("".join(line(i, j) for j in range(150)))
+    g("add", "-A"); g("commit", "-qm", message); return g("rev-parse", "HEAD")
+text = lambda i, j: f"def test_{i}_{j}():\n    assert value_{i}_{j} == {j}\n"
+g("init", "-q", "-b", "main"); g("commit", "-q", "--allow-empty", "-m", "base"); g("checkout", "-qb", "work"); head = save("work", text)
+g("checkout", "-q", "main"); g("merge", "-q", "--no-ff", "-m", "join", head); joined = g("rev-parse", "HEAD")
+tip = save("other", lambda i, j: "# gone\n" if j == 2 else text(i, j))
+began = time.process_time(); said = c.fates(d, tip, {"01": (joined, head)}, {joined: "01", head: "01"})["01"][0]; took = time.process_time() - began
+print("ok" if said == c.UNSURE and took < 15 else f"{said} after {took:.0f} s of work")
+PY
+mkdir "$TMP/big50"; has "a merge of 150 files, all changed again by one commit, is looked at in seconds: a save does not run into its time limit" "^ok$" env PYTHONPATH="$SRC" PYTHONDONTWRITEBYTECODE=1 python3 "$TMP/big50.py" "$TMP/big50"
+has "24: a search program of the computer is known by the name that ps gives for it, and a program that somebody left is not one" "^False True" bash -c "sleep 20 & Q=\$!; sleep 1; cd '$C/coordinator' && python3 -c \"
+import team_programs as p
+said = p.indexes(\$Q); p.INDEXERS += ('sleep',)
+print(said, p.indexes(\$Q))\"; kill \$Q"   # no copy of a system program: macOS stops one at once
+mkdir "$TMP/ps50"; printf '#!/bin/sh\nfor P; do :; done\ncase $P in 1) echo /System/Library/Frameworks/CoreServices.framework/Support/mdworker_shared ;; 2) echo updatedb ;; *) echo /Users/me/bin/mdworker_of_mine ;; esac\n' > "$TMP/ps50/ps"; chmod +x "$TMP/ps50/ps"
+has "24: ... also when ps gives the whole path, as on a Mac, and a name that only begins like it is another program" "^True True False" env PATH="$TMP/ps50:$PATH" PYTHONPATH="$SRC" PYTHONDONTWRITEBYTECODE=1 python3 -c "from team_programs import indexes; print(indexes(1), indexes(2), indexes(3))"
 whole; fi
 
 [ -z "${ATTACK_PART:-}" ] || { [ -z "$WHOLE" ] || echo "$N $FAIL $BUSY counted"; exit 0; }
@@ -15458,11 +15484,12 @@ def unnamed(card, points, by, exists):
 def clash(one, two):
     """True when two cards may not be in work at the same time. A file is held against a second change of the same lines; two cards
     that only add lines to it (field `adds`) do not disturb each other. The one answer for the start, the scheduler and every view."""
+    meet = lambda one, two: overlap(one.get("holds") or [], paths_of(two)) or overlap(one.get("adds") or [], two.get("holds") or [])
+    if not meet(one, two):   # most pairs: the setting below can only take files away, so it is read for a pair that meets and for no other
+        return False
     from team_settings import settings
     free = set(settings().get("counters") or {})   # changed by a rule, by every task: nobody waits for them
-    if free:
-        one, two = ({**c, "holds": [p for p in c.get("holds") or [] if p not in free], "adds": [p for p in c.get("adds") or [] if p not in free]} for c in (one, two))
-    return overlap(one.get("holds") or [], paths_of(two)) or overlap(one.get("adds") or [], two.get("holds") or [])
+    return not free or meet(*({**c, "holds": [p for p in c.get("holds") or [] if p not in free], "adds": [p for p in c.get("adds") or [] if p not in free]} for c in (one, two)))
 
 
 def card_index(cards):
@@ -16349,6 +16376,14 @@ def muted(gone, came):
     return [line for line in gone if ASSERTS.search(line) and line in said]
 
 
+def added(counters):
+    """The sum of many Counters, in time that grows with their size (`sum` copies the whole for each of them)."""
+    total = Counter()
+    for one in counters:
+        total.update(one)
+    return total
+
+
 def says(lines):
     """How many of these lines assert something; a comment asserts nothing."""
     return sum(n for line, n in lines.items() if ASSERTS.search(line) and not silent(Counter([line])))
@@ -16358,7 +16393,7 @@ def taken_out(gone, came):
     """The lines of `gone` (a Counter) for which nothing like them came in the same commit: a line that was spaced, split, joined or quoted anew has its words
     there, and one that was changed has at least half of them in a line of its own."""
     words = lambda line: Counter(re.findall(r"\w+", line))
-    pool, rest = sum((words(line) for line in came.elements()), Counter()), []
+    pool, rest = added(words(line) for line in came.elements()), []
     for line in gone.elements():
         if words(line) - pool:
             rest.append(line)
@@ -16461,17 +16496,22 @@ def fates(root, tip, merged, own):
             continue
         total, lost, whole_ones = 0, 0, []
         where = ("", "")
+        stands = lambda p: text.get(now.get(p, ""), Counter())
+        spread = {c: added(stands(q) for q, v in wide.items() if v[1] in text) for c, _, wide in strange}   # what stands now in all files of that commit: added up once, never anew for each file
+        asserted = {c: says(lines) for c, lines in spread.items()}
         for p, (before, after) in files.items():
             new, gone = text[after] - text[before], text[before] - text[after]
             total += sum(new.values()) + sum(gone.values()) or 1
             if p not in moved:
                 continue
-            here = text.get(now.get(p, ""), Counter())
+            here = stands(p)
             for c, f, wide in strange:
                 if p not in f:
                     continue
                 other = [q for q, v in wide.items() if q != p and v[1] in text]   # moved into another file by the same commit: what stands there now counts
-                elsewhere = sum((text.get(now.get(q, ""), Counter()) for q in other), Counter())
+                mine = here if wide[p][1] in text else Counter()
+                elsewhere = Counter({line: spread[c][line] - mine[line] for line in new})
+                there = asserted[c] - says(mine)
                 out_of, came = text[f[p][0]] - text[f[p][1]], text[f[p][1]] - text[f[p][0]]
                 taken = taken_out((new & out_of) - here - elsewhere, came - gone) + (gone & came & here)
                 if not new and not gone and not held(p, after):
@@ -16485,7 +16525,7 @@ def fates(root, tip, merged, own):
                     whole_ones.append(f"commit {c[:12]}, which belongs to no task, took a test out of {p}")
                 elif any(map(BEGINS.search, text[after])) and any(map(SKIPS.search, came & here)) and switched_off(text[f[p][0]], left_there):
                     whole_ones.append(f"commit {c[:12]}, which belongs to no task, switched a test off in {p}")
-                elif any(map(BEGINS.search, text[after])) and (any(map(ASSERTS.search, taken)) or muted(out_of, came & here)) and says(here + elsewhere) < says(text[after]) and says(left_there + elsewhere) < says(text[f[p][0]]):
+                elif any(map(BEGINS.search, text[after])) and (any(map(ASSERTS.search, taken)) or muted(out_of, came & here)) and says(here) + there < says(text[after]) and says(left_there) + there < says(text[f[p][0]]):
                     whole_ones.append(f"commit {c[:12]}, which belongs to no task, took out what a test in {p} asserts")
                 if taken:
                     lost, where = lost + sum(taken.values()), (next((d for d, _, g in since if p in g or any(q in g for q in other)), c), p)
@@ -33130,6 +33170,29 @@ if __name__ == "__main__":
 
 # Part 4: what is proven and what is not
 
+## Proven by a run of 3.2.1
+
+3.2.1 repairs the speed of two steps and changes no answer. Every suite was run on its sources on 29 December 2026, on Linux only (4 processors, Python 3.13, git 2.43, bash 5).
+
+| What | Result |
+|---|---|
+| `selftest.sh` | `670 cases, 0 failed.` |
+| `test-hooks.sh` | `431 cases, 0 failed.` |
+| `e2e.sh`, all four forms | passed |
+| `test_tools.sh`, with `speed.sh` and `test_prove.py` | `208 cases, 0 failed` |
+| `test-probes.py`, `test-bound.sh` | `170 cases, 0 failed.`, `13 cases, 0 failed.` |
+| `check_arch.py`, `check_safe.py`, `check-skills.sh --kit` | `22 rules, 0 broken.`, `22 scripts, 0 faults.`, `9 skill files, 0 faults.` |
+| `attack.sh` | `2170 cases, 0 failed.` |
+| `test-install.sh`, with the upgrades from 2.0, 3.0, 3.1, 3.1.1 and 3.2, and back | `283 cases, 0 failed.` |
+
+**The save after a very large merge.** 200 files that came in with one merge and were all changed again by one commit: the look at them took 279 seconds in 3.2 and takes 0.4. On 2,411 small repositories made at random both versions gave the same answers. A case in `attack.sh` part 50 (150 files) needs 99 seconds of work on the code of 3.2 and fails there; the limit is 15.
+
+**The brief of the coordinator** with 1,700 cards, five runs each, the middle one: 0.59 seconds in 3.1.1, 0.83 in 3.2, 0.61 in 3.2.1. The first run on a computer, which also prepares the tool, takes about a second in 3.1.1 and in 3.2.1, close to the limit of `speed.sh`. On 200,000 pairs of cards made at random the repaired step gave the same answers.
+
+**3.2 on a Mac** (macOS 26, Apple silicon, 18 processors, bash 3.2, Python 3.15, git 2.54), an independent run on 29 December 2026: `test-hooks.sh` 431 cases and `selftest.sh` 670 cases, 0 failed; `attack.sh` 2,159 cases, 1 failed. The one was a fault of the test: it copied a program of the system, and macOS stops such a copy at once. An install of 3.1.1, the upgrade to 3.2, the way back and the upgrade again worked, and the doctor found no fault. Three cases cannot run there: two with a mounted folder, one with a file name that is not UTF-8. The test is repaired in 3.2.1 and copies no program any more; 3.2.1 itself was not run on a Mac.
+
+The same run showed that `attack.sh` printed six results more than it counted: they stand in a subshell, and a failure there would have been printed and not counted. Now what is printed is counted too. A failure planted there gave `0 failed` before and `1 failed` now.
+
 ## Proven by a run of 3.2
 
 Every suite was run on the sources of 3.2 on 29 December 2026, on Linux only (4 processors, Python 3.13, git 2.43, bash 5).
@@ -33160,7 +33223,7 @@ The new cases are in `attack.sh` parts 46 to 50, `test_prove.py` and the install
 | `show` of a builder | 31 KB | 4 KB |
 | The daily look of the doctor (0.6 s here) | in every chat | once for the team |
 
-One check for a group (point 15) was one record already in 3.1.1. A proof with two or three runs waits for one place in place of one for each run. `team.py fetch` answers in 0.2 seconds on this project with a server on the same computer. `brief` of the coordinator takes about a second in both versions with 1,700 cards.
+One check for a group (point 15) was one record already in 3.1.1. A proof with two or three runs waits for one place in place of one for each run. `team.py fetch` answers in 0.2 seconds on this project with a server on the same computer. `brief` of the coordinator, with 1,700 cards, was a third slower than in 3.1.1 (0.83 seconds in place of 0.60); 3.2.1 repairs it.
 
 **Tests of 3.1.1 that changed, and why:** the late move of cards (`attack.sh` 72 and M1) runs with the scheduler on, because with it off no card moves by itself any more; documents are checked before their merge (C15a in two suites, the order in `e2e.sh`); a save of a builder names no other builder (R8 and R12 in `test-hooks.sh` save as a reviewer); an upgraded card that was Closed becomes Done only after the check of its documents (install trial `up31`); `show` is asked for all cards where a test looks for one of many; two cases of the queue leave out the small files in which a computer remembers how long a command took.
 
@@ -33243,8 +33306,8 @@ Speed limits live in one suite, `speed.sh`, which is run alone on a quiet comput
 - The guard with settings it cannot read was run with a `config.json` cut in the middle and with a state folder without the tool; other ways a settings file can be wrong were not run.
 - The state "stalled" after 6 and 24 hours was run by setting the time in a record by hand, not by waiting.
 - The lock for full checks on one computer was run with stand-in commands and a load given to the test, not with real test suites of several roles at once.
-- No team of real chats has run 3.2. Two teams ran 3.1. The rules that 3.1.1 and 3.2 add were run by scripts only.
-- Nothing of 3.2 ran on a Mac or on Windows. On a Mac `test-hooks.sh` of 3.1.1 passed (431 cases) and `attack.sh` of 3.1.1 had no failed case, but about 11 of its cases were not run (see above).
+- No team of real chats has run 3.2 or 3.2.1. Two teams ran 3.1. The rules that 3.1.1 and 3.2 add were run by scripts only.
+- Nothing ran on Windows, and 3.2.1 did not run on a Mac. What 3.2 did there stands above. On a Mac `test-hooks.sh` of 3.1.1 passed (431 cases) and `attack.sh` of 3.1.1 had no failed case, but 11 of its cases were not run in that run (see above); run alone they passed.
 - A CI machine with a real, long test suite, a database run there, several runs side by side, and the price of a month.
 - The scheduler and the table of moves were run by scripts with a stand-in for the agent command. How the teams that ran 3.1 used `schedule = auto` was not measured.
 - The merge record with `--root`: run on a small repository made by the test, with merge commits. A squash merge gives another tree than the verdict's commit only when the base moved; that case was run once, in the test of the second change to one component.

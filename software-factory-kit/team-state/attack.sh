@@ -138,7 +138,8 @@ parts() {
   done; wait
   for P in ${PARTS:-$(seq 1 "$LAST")}; do
     SAID="$(sed -n 's/^\([0-9]* [0-9]* [0-9]*\) counted$/\1/p' "$OUTS/$P")"; grep -v -e "^[0-9]* [0-9]* [0-9]* counted$" -e "^part $P ended$" "$OUTS/$P"
-    if [ -n "$SAID" ]; then set -- $SAID; N=$((N+$1)); FAIL=$((FAIL+$2)); BUSY=$((BUSY+$3)); else echo "FAIL  part $P of the suite did not come to its end: cases of it were not run (what it said stands above)"; FAIL=$((FAIL+1)); fi
+    if [ -n "$SAID" ]; then set -- $SAID "$(grep -c -e "^ok    " -e "^FAIL  " -e "^BUSY  " "$OUTS/$P")" "$(grep -c "^FAIL  " "$OUTS/$P")"   # what was printed counts too: a case in a subshell adds to a number that is gone with it
+      [ "$4" -le "$1" ] || N=$((N+$4-$1)); [ "$5" -le "$2" ] || FAIL=$((FAIL+$5-$2)); N=$((N+$1)); FAIL=$((FAIL+$2)); BUSY=$((BUSY+$3)); else echo "FAIL  part $P of the suite did not come to its end: cases of it were not run (what it said stands above)"; FAIL=$((FAIL+1)); fi
   done; }
 
 # bases <folder>: the three teams that the parts start from
@@ -4407,9 +4408,30 @@ work30 01 f01 "text of 01"; V50="$(g30 rev-parse t01)"; tq builder-1 checked bui
 has "25: the reviewer records its own run beside the builder's" "^Check run of task 01 recorded: pass" t reviewer-1 checked reviewer-1 01 --commit "$V50" --result pass --command quick --minutes 1 --root "$K30" --run "commit=$V50|load=0.1|processors=4"
 tq coordinator setting coordinator --key checks.prepare --value "make packages"; sq coordinator; pull reviewer-1
 has "29: a new working copy names the one line that makes it ready" "^READY it once, in its folder, .*: make packages" t reviewer-1 copy reviewer-1 01 --commit "$V50" --root "$K30"
-has "24: the search program of the computer is told from a program that somebody left" "^True False" bash -c "cp \"\$(command -v sleep)\" '$TMP/mdworker'; '$TMP/mdworker' 20 & P=\$!; sleep 20 & Q=\$!; sleep 0.3; cd '$C/coordinator' && python3 -c \"
-from team_programs import indexes; import sys
-print(indexes(\$P), indexes(\$Q))\"; kill \$P \$Q"
+cat > "$TMP/big50.py" <<'PY'
+import subprocess, sys, time
+import team_content as c
+d, n = sys.argv[1], 150
+g = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *a], cwd=d, check=True, capture_output=True, text=True).stdout.strip()
+def save(message, line):
+    for i in range(n):
+        with open(f"{d}/f{i}.py", "w") as f:
+            f.write("".join(line(i, j) for j in range(150)))
+    g("add", "-A"); g("commit", "-qm", message); return g("rev-parse", "HEAD")
+text = lambda i, j: f"def test_{i}_{j}():\n    assert value_{i}_{j} == {j}\n"
+g("init", "-q", "-b", "main"); g("commit", "-q", "--allow-empty", "-m", "base"); g("checkout", "-qb", "work"); head = save("work", text)
+g("checkout", "-q", "main"); g("merge", "-q", "--no-ff", "-m", "join", head); joined = g("rev-parse", "HEAD")
+tip = save("other", lambda i, j: "# gone\n" if j == 2 else text(i, j))
+began = time.process_time(); said = c.fates(d, tip, {"01": (joined, head)}, {joined: "01", head: "01"})["01"][0]; took = time.process_time() - began
+print("ok" if said == c.UNSURE and took < 15 else f"{said} after {took:.0f} s of work")
+PY
+mkdir "$TMP/big50"; has "a merge of 150 files, all changed again by one commit, is looked at in seconds: a save does not run into its time limit" "^ok$" env PYTHONPATH="$SRC" PYTHONDONTWRITEBYTECODE=1 python3 "$TMP/big50.py" "$TMP/big50"
+has "24: a search program of the computer is known by the name that ps gives for it, and a program that somebody left is not one" "^False True" bash -c "sleep 20 & Q=\$!; sleep 1; cd '$C/coordinator' && python3 -c \"
+import team_programs as p
+said = p.indexes(\$Q); p.INDEXERS += ('sleep',)
+print(said, p.indexes(\$Q))\"; kill \$Q"   # no copy of a system program: macOS stops one at once
+mkdir "$TMP/ps50"; printf '#!/bin/sh\nfor P; do :; done\ncase $P in 1) echo /System/Library/Frameworks/CoreServices.framework/Support/mdworker_shared ;; 2) echo updatedb ;; *) echo /Users/me/bin/mdworker_of_mine ;; esac\n' > "$TMP/ps50/ps"; chmod +x "$TMP/ps50/ps"
+has "24: ... also when ps gives the whole path, as on a Mac, and a name that only begins like it is another program" "^True True False" env PATH="$TMP/ps50:$PATH" PYTHONPATH="$SRC" PYTHONDONTWRITEBYTECODE=1 python3 -c "from team_programs import indexes; print(indexes(1), indexes(2), indexes(3))"
 whole; fi
 
 [ -z "${ATTACK_PART:-}" ] || { [ -z "$WHOLE" ] || echo "$N $FAIL $BUSY counted"; exit 0; }

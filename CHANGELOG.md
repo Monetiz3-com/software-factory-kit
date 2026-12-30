@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.2.1
+
+**Repaired:** after a very large merge, saves could run into their time limit, and then no chat could save (`NOT SHARED`). It happened in a real project after a merge of 74 pull requests. In a test with 200 files the slow step went from 279 seconds to under one, with the same answers. The brief of the coordinator, which 3.2 had made slower in large projects, is as quick as in 3.1.1 again. Two faults of a test suite, found by a run on a Mac, are repaired as well. Nothing else changed.
+
+To upgrade, run the new installer the same way.
+
 ## 3.2
 
 **Heavy tests where you want them**

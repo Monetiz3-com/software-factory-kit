@@ -42,6 +42,8 @@ On a Mac (macOS 26, Apple silicon) an independent run on 28 December 2026 used t
 
 Version 3.1.1 was run on a Mac too: `test-hooks.sh` passed with 431 cases, and `attack.sh` had no failed case. One part of `attack.sh` had broken off there without saying so; its 11 missing cases passed when that part was run alone. From 3.2 on a part that breaks off is a failure.
 
+Version 3.2 was run on a Mac (macOS 26, Apple silicon) on 29 December 2026. `test-hooks.sh`: 431 cases and `selftest.sh`: 670 cases, 0 failed. `attack.sh`: 2,159 cases, 1 failed. That one was a mistake in the test, not in the tool: it copied a program of the system, and macOS stops such a copy. It is corrected in 3.2.1. An install, the upgrade from 3.1.1, the way back and the upgrade again worked. Three cases cannot run on a Mac.
+
 ## What the first real projects showed
 
 Two real projects upgraded to version 3.1 and worked with it: one from version 2.0, one from version 3.0 with about 2,000 tasks. Their teams reported what was slow, wrong or refused. Version 3.1.1 repairs it.
@@ -65,13 +67,15 @@ Later the larger team, ten chats on one computer, sent a second list. Version 3.
 | Cards became Done without the check of their documents | Every card needs it, and no card moves by itself while the scheduler is off |
 | A wrong PASS could not be taken back | One command, before the merge |
 | A failed test was refused as "not a result" on a busy computer | It counts as a failure. Only a time-out does not |
-| Every hand-over waited for a slow save | With ten chats that save at once the last one waits less than half as long |
+| Every hand-over waited for a slow save | With ten chats that save at once the last one waits a little more than half as long (12 seconds in place of 21, in a test) |
+
+Then one of the teams joined 74 pull requests in one merge, and after it no chat could save: each save compared every file with all others and ran into its limit of two minutes. Version 3.2.1 repairs it. In a test with 200 files the step went from 279 seconds to under one, and on 2,411 small projects made at random the answers were the same as before.
 
 What went well there: the full check stayed green, and work that reached the main branch was recorded by itself.
 
 ## Not tested
 
-- **Version 3.2 in a real project.** Its repairs were tested on invented data, and on a Mac nothing of them was run.
+- **Versions 3.2 and 3.2.1 in a real project.** Their repairs were tested on invented data. Version 3.2.1 was not run on a Mac.
 - **Long tests on a real CI machine.** One short check ran on one, from the start to the record. Red, cancelled and lost runs, limits of time and money were run with a stand-in for the code host.
 
 - **Windows.** Nothing was run there.
@@ -82,8 +86,8 @@ What went well there: the full check stayed green, and work that reached the mai
 - **The runner and the waiting at the end of a turn** with real chats and real costs. No product's own usage limit was read.
 - **Full checks of several roles at once** with real test suites.
 - **A real code host with two accounts**, reading an approval from it, a protected branch and its squash or rebase buttons, and real issues.
-- **The upgrade of a real project to 3.2.** Upgrades from 2.0, 3.0, 3.1 and 3.1.1 were run with invented projects. Real ones went from 2.0 and from 3.0 to 3.1. The upgrade from 1.1 was not run on this build. The upgrade from 1.0 has no test of its own.
-- **Taking back an upgrade** from 1.1. It was run from 2.0, 3.0, 3.1 and 3.1.1.
+- **The upgrade of a real project to 3.2 or 3.2.1.** Upgrades from 2.0, 3.0, 3.1, 3.1.1 and 3.2 were run with invented projects. Real ones went from 2.0 and from 3.0 to 3.1. The upgrade from 1.1 was not run on this build. The upgrade from 1.0 has no test of its own.
+- **Taking back an upgrade** from 1.1. It was run from 2.0, 3.0, 3.1, 3.1.1 and 3.2.
 - **Whether the hooks also act on helpers** that a chat starts.
 - **Cloud sessions with several repositories.** The hooks may not run there.
 - **The dashboard** in other browsers, and in print.
