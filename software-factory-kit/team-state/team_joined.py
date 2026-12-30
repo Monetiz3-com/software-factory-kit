@@ -4,7 +4,7 @@ taken back on that branch, which the files say and not the words of a commit; no
 since, which is a question and no lack; off it by a decision or by a later task; or decided off it and still there."""
 import re
 
-from team_core import HUB, ROOT, Refused, load, on, records
+from team_core import HUB, ROOT, Refused, emit, load, on, records
 from team_depth import PROVEN
 from team_effect import allowed, command, without
 from team_content import BACK, REPLACED, THERE, UNKNOWN, UNSURE, at_hand, fates, owners
@@ -38,7 +38,7 @@ def not_ready(root, card, commit):
     from team_owner import hold_text
     from team_settings import settings
     dev, _ = branch_names()
-    why = hold_text(card) or close_problem(settings(), card["task"]) or stale_pass(card["task"])
+    why = hold_text(card) or close_problem(settings(), card["task"]) or stale_pass(card["task"], root)
     late = "" if why else base_problem(Namespace(task=card["task"], branch=dev, commit=commit, head=commit, root=root), commit) or ""
     return why or late, bool(late) and git(root, "rev-parse", "--verify", "-q", commit + "^{commit}") is not None
 
@@ -87,6 +87,9 @@ def newer_commit(card, commit):
         return ""
     after = lambda tip: int(git(root, "rev-list", "--count", f"{full}..{tip}") or 0)
     head, name = min(ends, key=lambda e: (after(e[0]), e[1]))
+    if any(joined for joined, _ in emit("carried", card["task"], full, head, root)):
+        return (f"the branch {name} is at {head[:12]}, where this work was joined with other reported work, unchanged. Judge it there: verify each point on {head[:12]} and give the verdict with "
+                f"--ref commit={head[:12]}. Nobody has to name that commit first")
     return (f"a newer commit exists: the branch {name} is at {head[:12]}, {after(head)} after {full[:12]}. Judge the change instead: read git diff {full[:12]} {head[:12]} and verify each point on {head[:12]}, once its builder "
             f"named it. Ask for that: team.py send {card['held_by']} --to {HUB} --type question --task {card['task']} --subject \"the branch went on after the report\" --need \"{builder_of(card)} names {head[:12]}: "
             f"team.py send {builder_of(card)} --to {HUB} --type info --task {card['task']} --subject 'the branch goes on' --ref replaces={full[:12]} --ref commit={head[:12]}\"")

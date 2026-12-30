@@ -4291,6 +4291,11 @@ full47; has "a green run says so for each job" "^ok database 600s" cat "$TMP/o47
 has "... the computer runs nothing" "^not here" here47; has "... and ends well" "^rc=0" cat "$TMP/o47"; has "... its time and what the month cost" "^TIME 30 min 0 s on box-1, 3.00; 30 minutes on the CI machine this month, 3.00 of at most 5" cat "$TMP/o47"
 has "... the branch holds exactly the commit" "^$V47" bash -c "git -C '$TMP/acme/shop.git' for-each-ref --format='%(objectname) %(refname:short)' refs/heads/check"; has "... the workflow gets the number of jobs" '"jobs": "2"' cat "$CI/run.json"
 has "a new machine decides nothing before a green run of the same commit here" "REFUSED This run is not recorded: the CI machine is new to this project" rec47 pass
+has "... the refusal names the way on where no computer of the team can run the tests" "ask the owner to take the machine as the measure, once: team.py ci coordinator --measure" rec47 pass
+B47="$C"; team m47 n47; refused "only the owner's words make a machine the measure" t coordinator ci coordinator --measure "the tests need a database that only the machine has"
+ok "the owner takes the machine as the measure" t coordinator ci coordinator --measure "the tests need a database that only the machine has" --owner-said "yes, that machine decides"
+has "... its first green run counts, with no run on a computer before it" "^Check run of task 01 recorded: pass" rec47 pass; has "... the doctor names it" "NOTE.*is the measure by the owner's word" env PATH="$CI/bin:$PATH" bash -c "cd '$C/coordinator' && python3 team.py doctor coordinator --code '$K30'"
+team l47 n47; tq coordinator ci coordinator --measure "the tests need a database that only the machine has" --owner-said "yes"; tq coordinator ci coordinator --label other; has "... another machine is compared anew" "REFUSED This run is not recorded: the CI machine is new" rec47 pass; C="$B47"
 cp "$TMP/o47" "$TMP/green47"; full47 --here; has "--here runs on this computer" "^ran here" here47; F47="$(facts47)"; tq coordinator checked coordinator 01 --commit "$V47" --result pass --command full --minutes 1 --root "$K30" --run "$(printf '%s' "$F47" | sed 's/^load=[^|]*/load=0.1/')"
 cp "$TMP/green47" "$TMP/o47"; has "... with it the run of the machine is recorded" "^Check run of task 01 recorded: pass" rec47 pass
 has "a result that the run did not give is refused" "REFUSED.*gave pass, not fail" rec47 fail
@@ -4432,6 +4437,63 @@ said = p.indexes(\$Q); p.INDEXERS += ('sleep',)
 print(said, p.indexes(\$Q))\"; kill \$Q"   # no copy of a system program: macOS stops one at once
 mkdir "$TMP/ps50"; printf '#!/bin/sh\nfor P; do :; done\ncase $P in 1) echo /System/Library/Frameworks/CoreServices.framework/Support/mdworker_shared ;; 2) echo updatedb ;; *) echo /Users/me/bin/mdworker_of_mine ;; esac\n' > "$TMP/ps50/ps"; chmod +x "$TMP/ps50/ps"
 has "24: ... also when ps gives the whole path, as on a Mac, and a name that only begins like it is another program" "^True True False" env PATH="$TMP/ps50:$PATH" PYTHONPATH="$SRC" PYTHONDONTWRITEBYTECODE=1 python3 -c "from team_programs import indexes; print(indexes(1), indexes(2), indexes(3))"
+whole; fi
+
+if part 51; then
+echo; echo "--- 3.3: finished work that is joined before its verdict or its merge, and a page whose upload was lost"
+TMP="$TMP/p51"; mkdir "$TMP"; code30; D51="$(dev30)"; mkdir "$K30/.claude"; echo .claude >> "$K30/.git/info/exclude"
+r51() { pull reviewer-1; ( cd "$K30" && python3 "$C/reviewer-1/team.py" "$@" 2>&1 ); }   # in the folder of the code, as a chat works
+report51() { local V="${2:-$(g30 rev-parse "t$1")}"; tq builder-1 start builder-1 "$1"; tq builder-1 status builder-1 --task "$1" --step "2 Confirm pickup" --doing plan --next build; tq builder-1 card builder-1 "$1" --step "3 Report"
+  tq builder-1 checked builder-1 "$1" --commit "$V" --result pass --command quick --minutes 1 --root "$K30" --run "commit=$V"
+  tq builder-1 finish builder-1 --task "$1" --result done --subject "the report is posted" --well built --ref commit="$V" --body R --attacked "many callers" --not-attacked "a broken stream" --faults "planted=3 caught=3 chosen-by=reviewer-1"; sq builder-1; }
+judge51() { g30 checkout -q "$2"; tq reviewer-1 checked reviewer-1 "$1" --commit "$2" --result pass --command quick --minutes 1 --root "$K30" --run "commit=$2"; tq reviewer-1 arch reviewer-1 --root "$K30" --task "$1" --commit "$2"
+  tq reviewer-1 verify reviewer-1 "$1" --id A1 --passes yes --evidence e --commit "$2"; r51 finish reviewer-1 --task "$1" --result PASS --subject "every point passes" --well ran --ref commit="$2" --attacked "a caller that hangs" --body V; sq reviewer-1; }
+joined51() { g30 checkout -q -B "$1" "$D51"; shift; local X; for X in "$@"; do g30 merge -q --no-ff -m "join $X" "$X"; done; }
+share51() { g30 push -q -f origin "$1" 2>/dev/null; g30 rev-parse "$1"; }
+fresh51() { g30 push -q -f origin "$D51:refs/heads/dev" 2>/dev/null; g30 push -q origin --delete "$@" 2>/dev/null; g30 fetch -q --prune origin; }
+team c51 g30t; tq product-manager component product-manager --name core --paths "src" --purpose "the core of the product"; sq product-manager
+for T in 01 02 03; do g30 checkout -q -B t$T origin/dev; mkdir -p "$K30/src"; printf 'text %s' "$T" > "$K30/src/t$T"; g30 add -A; g30 commit -qm "Task $T"; g30 push -q -f origin t$T 2>/dev/null; report51 $T; done
+joined51 hand t01; echo "a line of nobody" >> "$K30/src/t01"; g30 add -A; g30 commit -q --amend --no-edit; H51="$(share51 hand)"
+has "a join in which a hand wrote a line is not the reported work" "REFUSED PASS is for the commit the builder reported.*is not the one git makes by itself" judge51 01 "$H51"
+joined51 strange t01; echo x > "$K30/stray"; g30 add -A; g30 commit -qm "something else"; H51="$(share51 strange)"
+has "... nor is a join with a commit that no report names" "REFUSED PASS is for the commit the builder reported.*no report names it" judge51 01 "$H51"
+joined51 without t02; H51="$(share51 without)"; has "... nor is a commit that lacks the work" "REFUSED PASS is for the commit the builder reported.*does not descend from" judge51 01 "$H51"
+fresh51 hand strange without; joined51 all t01 t02; J51="$(share51 all)"
+g30 push -q origin --delete t01 2>/dev/null; has "a verdict on the older commit: the refusal sends the reviewer to the joined one, and asks nobody to name it" "Judge it there: verify each point on ${J51:0:12}.*Nobody has to name" judge51 01 "$(g30 rev-parse t01)"
+lacks "two finished tasks on one joined commit: the PASS of the first counts there, and its builder says nothing more" "REFUSED" judge51 01 "$J51"; has "... its card goes on" "^CARD 01: In review | 6 Close" card 01
+cand30 > "$TMP/o"; has "... it waits for the task that it was joined with" "LEFT OUT task 01: .*joined with task 02 .*has no PASS" cat "$TMP/o"; lacks "... and does not go back to its builder" "goes back" cat "$TMP/o"
+judge51 02 "$J51" > "$TMP/o"; has "... the second one gets its PASS the same way" "^CARD 02: In review | 6 Close" card 02; team d51 c51
+cand30 > "$TMP/g30cand"; has "both go into one candidate, though they change one component: each was verified with the other" "with task 01,02, one merge" cat "$TMP/g30cand"; green30 01,02 pass > /dev/null; has "... and both are merged" "Task 02 recorded as merged" cand30 --move
+C="$TMP/d51"; fresh51 x; g30 checkout -q -B merged "$D51"; g30 merge -q --no-ff -m "one request" all; M51="$(g30 rev-parse HEAD)"; g30 push -q origin merged:dev 2>/dev/null; g30 fetch -q origin
+g30 checkout -q "$M51"; tq merger checked merger 01,02 --commit "$M51" --result pass --command full --minutes 2 --root "$K30" --run "$(facts30 "$(run30 "$K30" "--for merge")")"; sq merger
+has "one request for the joined commit, merged on the code host: the first task is recorded" "^Task 01 recorded as merged into dev" t merger landed merger 01 --branch dev --commit "$M51" --root "$K30"
+has "... and the second one with the same words" "^Task 02 recorded as merged into dev" t merger landed merger 02 --branch dev --commit "$M51" --root "$K30"
+# each has its own PASS; the join comes after it
+fresh51 x; team e51 g30t; for T in 01 02 03; do work30 $T "f$T" "text $T"; report51 $T; done; judge51 01 "$(g30 rev-parse t01)" >/dev/null; joined51 later t01 t02; g30 checkout -q -B merged2 "$D51"; g30 merge -q --no-ff -m "one request" later; M51="$(g30 rev-parse HEAD)"; g30 push -q origin merged2:dev later 2>/dev/null; g30 fetch -q origin
+g30 checkout -q "$M51"; tq merger checked merger 01,02 --commit "$M51" --result pass --command full --minutes 2 --root "$K30" --run "$(facts30 "$(run30 "$K30" "--for merge")")"; sq merger
+has "a merge that brings a task without a PASS along is not recorded" "REFUSED Task 01 cannot be recorded as merged.*joined with task 02 .*has no PASS" t merger landed merger 01 --branch dev --commit "$M51" --root "$K30"
+judge51 02 "$(g30 rev-parse t02)" > "$TMP/o"; has "... once each has its PASS the merge counts without another verdict, and the record says why" "^PROOF .* holds the verdict's commit .* unchanged: .*task 02" t merger landed merger 01 --branch dev --commit "$M51" --root "$K30"
+has "... for the other one too" "^Task 02 recorded as merged into dev" t merger landed merger 02 --branch dev --commit "$M51" --root "$K30"
+# the page
+team p51 g30t; sq coordinator; tq coordinator card coordinator 03 --title "One more page"
+mkdir -p "$TMP/bin51"; printf '#!/bin/sh\ncase "$*" in "push -q origin HEAD:team-state") [ "$(%s log -1 --format=%%s)" != Dashboard ] || { echo pushed >> "%s"; exit 1; } ;; esac\nexec %s "$@"\n' "$(command -v git)" "$TMP/lost51" "$(command -v git)" > "$TMP/bin51/git"; chmod +x "$TMP/bin51/git"
+( cd "$C/coordinator" && PATH="$TMP/bin51:$PATH" ./sync.sh coordinator x ) > "$TMP/o" 2>&1; ok "the upload of the page was lost" [ -s "$TMP/lost51" ]; has "... the records are saved" "^State saved" cat "$TMP/o"
+has "... and no changed file is left behind" "^none$" bash -c "cd '$C/coordinator' && git status --porcelain | grep . || echo none"; tq builder-1 status builder-1 --doing "a newer record" --next y; sq builder-1
+ok "... so the next update goes through" bash -c "cd '$C/coordinator' && git pull -q --rebase origin team-state"
+tq coordinator card coordinator 03 --title "The page again"; sq coordinator; has "... and the next save brings the page" "The page again" git -C "$C/remote.git" show team-state:DASHBOARD.html
+whole; fi
+
+if part 52; then
+echo; echo "--- 3.3: the first time: no rule asks for a proof that only an earlier success could give"
+TMP="$TMP/p52"; mkdir "$TMP"; code30; team f52 g30t; work30 01 f01 "text of 01"; V52="$(g30 rev-parse t01)"
+tq builder-1 start builder-1 01; tq builder-1 status builder-1 --task 01 --step "2 Confirm pickup" --doing plan --next build; tq builder-1 card builder-1 01 --step "3 Report"
+report52() { t builder-1 finish builder-1 --task 01 --result done --subject "the report is posted" --well built --ref commit="$V52" --body R --attacked "many callers" --not-attacked "a broken stream" --faults "planted=3 caught=3 chosen-by=reviewer-1"; }
+lacks "a project without any run: the refusal names the check, and guesses nothing" "No check was ever green" report52
+tq builder-1 checked builder-1 01 --commit "$V52" --result fail --command quick --minutes 1 --root "$K30" --run "commit=$V52|load=0.1|processors=4|failed=old"
+has "a project whose checks were red from its first day: the refusal says what goes first" "REFUSED .*the quick check of task 01 .* is not recorded.*No check was ever green in this project.*one task of its own" report52
+sq builder-1; has "... and so does the doctor" "NOTE.*No check was ever green in this project" t coordinator doctor coordinator
+work30 01 f01 "text of 01 again"; V52="$(g30 rev-parse t01)"; tq builder-1 checked builder-1 01 --commit "$V52" --result pass --command quick --minutes 1 --root "$K30" --run "commit=$V52"
+lacks "... after the first green run nobody says it any more" "No check was ever green" report52
 whole; fi
 
 [ -z "${ATTACK_PART:-}" ] || { [ -z "$WHOLE" ] || echo "$N $FAIL $BUSY counted"; exit 0; }

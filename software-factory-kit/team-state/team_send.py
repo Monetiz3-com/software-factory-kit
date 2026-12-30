@@ -4,7 +4,7 @@ from pathlib import Path
 
 from team_ahead import rest_of
 from team_arch import pass_problem
-from team_core import HUB, ROOT, Refused, card_of, load, now, post, records, send_fault, twice, there
+from team_core import HUB, ROOT, Refused, card_of, emit, load, now, post, records, send_fault, twice, there
 from team_evid import builder_of, counted, reported, retraction, same
 from team_flow import followup, handover_rules, subject_check
 from team_inbox import assign, cmd_reflect, put_ack, put_status, refs_of
@@ -54,10 +54,15 @@ def handover_check(a, card):
     if a.result == "PASS" and pass_problem(a.task, next(iter(commits))):
         raise Refused(pass_problem(a.task, next(iter(commits))))
     told = reported(a.task, builder_of(card)) if a.result == "PASS" and not getattr(a, "own_test", None) else None   # with tests of its own the reviewer names a later commit, which own_tests checks
+    joined = {}
     if told and not same(told, next(iter(commits))):
-        raise Refused(f"PASS is for the commit the builder reported. {builder_of(card)} reported {told}, and the points are verified on {next(iter(commits))}. "
-                      f"Verify the points on {told}, or the builder reports the other commit first")
-    return handover_rules(a, card)
+        from team_land import repository
+        joined, why = next(iter(emit("carried", a.task, told, next(iter(commits)), repository(None))), (None, "nothing here can compare them"))
+        if not joined:
+            raise Refused(f"PASS is for the commit the builder reported. {builder_of(card)} reported {told}, and the points are verified on {next(iter(commits))}: {why}. "
+                          f"Verify the points on {told}, or the builder reports the other commit first")
+        a.reported_as = joined["reported"]
+    return {**handover_rules(a, card), **({"joined": joined} if joined else {})}
 
 
 def cmd_finish(a):

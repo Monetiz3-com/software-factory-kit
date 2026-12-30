@@ -24,6 +24,7 @@ HERE, HUB = Path(__file__).resolve().parent, "coordinator"
 sys.path.insert(0, str(HERE))
 import test_outside  # noqa: E402
 LOUD = os.environ.get("KIT_STATES_LOG") == "1"
+STRICT = os.environ.get("KIT_STATES_STRICT") == "1"   # an empty project under every strict rule at once: no rule may ask for a proof that only an earlier success could give
 TURNS = 400   # so many turns end every project of this size; one that takes more goes round in a circle
 END = re.compile(r"\. [A-Z]|\.$|; |\)|: | \(|, (?:or|then|and) | (?:gives|makes|writes|ends|asks|says|prints) ")
 
@@ -114,15 +115,20 @@ class Project:
             do("setting", HUB, "--key", f"risk.{new.choice(['money', 'data', 'machine', 'access'])}", "--value", new.choice(['["src"]', '["trait:limit"]', '["src/p0", "component:part1"]']))
         if new.random() < .4:
             do("setting", HUB, "--key", "rethink_after", "--value", "1")
+        if STRICT:
+            self.proving = True
+            for key, value in {"checks.quick.unit": "true", "checks.full.all": "true", "checks.full_at": pick(["train", "review"]), "depth_default": "deep", "qa_every": 1, "work.reach": "must", "work.needs_from": pick(["done", "review"]),
+                               "checks.guards.whole": "true", "checks.journeys": '{"walk": {"paths": ["src/"], "run": "true"}}', "checks.places": '["Linux", "Darwin"]', "risk.data": '["src"]', "checks.clean_first": "true"}.items():
+                do("setting", HUB, "--key", key, "--value", value)
         for depth in ("standard", "deep") if not self.proving else ():
             do("setting", HUB, "--key", f"depth.{depth}.faults", "--value", "no")
         owner = pick(["product-manager", "none"])
         for name in ("README.md", "docs/GUIDE.md", "CHANGELOG.md", "docs/TASKS.md"):
             do("setting", HUB, "--key", "required_docs." + name, "--value", owner)
-        parts = r.randint(0, 2)
+        parts = r.randint(STRICT, 2)
         for n in range(parts):
             do("component", "product-manager", "--name", f"part{n}", "--purpose", "a part of the product", "--paths", f"src/p{n}")
-        self.project = r.random() < .4
+        self.project = r.random() < .4 or STRICT
         if self.project:   # the project is recorded: its owner agrees the plan, and every role reads it before its first task
             (self.state.parent / "about.md").write_text("A tool that prints what is asked of it.\n")
             do("project", HUB, "--name", "A tool", "--goal", "every command prints its output", "--done-when", "a user sees each output", "--details", str(self.state.parent / "about.md"), "--host", "local")
@@ -134,6 +140,7 @@ class Project:
             words = ["card", HUB, task, "--title", f"Task {task}", "--goal", f"command {task} works", "--reviewer", pick(self.reviewers), "--holds", f"src/p{n % parts if parts else 0}/t{task}", "--uses", "none"]
             words += ["--lane", pick(lanes + ["other"] * (r.random() < .2))] + (["--components", f"part{n % parts}"] if parts else [])
             words += ["--requirements", "R1"] if self.project else []
+            words += ["--reach", f"command {task}"] if STRICT else []
             words += ["--needs", f"{r.randint(1, n - 1):02}"] if n > 1 and r.random() < .4 else []
             words += ["--person-step", "a person signs the contract"] if r.random() < .15 else []
             words += ["--depth", pick(["light", "standard", "deep"])] if r.random() < .4 else []
@@ -141,6 +148,7 @@ class Project:
             do("criterion", HUB, task, "--id", "A1", "--text", f"command {task} prints the expected output of the day", "--check", "run the command", "--expect", "the output says so")
         do("setting", HUB, "--key", "schedule", "--value", "auto" if r.random() < .85 else HUB)
         self.asleep = set(r.sample(self.roles[1:], r.randint(0, 2)))   # chats that a person has not started yet
+        self.asleep -= {"product-manager", self.reviewers[0]} if STRICT else set()   # here these two act before their first status (the project, the faults), so their chats live
         for role in self.roles:
             if role not in self.asleep:
                 do("status", role, "--doing", "ready", "--next", "wait")
@@ -186,6 +194,9 @@ class Project:
             return self.do("read", role)
         if role == HUB:
             return self.hub(kind, line, task)
+        if line.startswith("place: "):
+            tasks, commit = re.search(r"checked \S+ (\S+) --commit (\w+)", line).groups()
+            return self.do("checked", role, tasks, "--commit", commit, "--result", "pass", "--command", "full", "--minutes", "2", "--run", f"load=0.1|processors=4|commit={commit}|for=merge|place=Linux x86_64, root")
         if line.startswith("design: ") and " --file <file>" in line:
             table = self.state.parent / f"table-{role}"
             table.write_text("".join(f"the {x} is written x the program ends in moment {self.new.random()} -> the old one stays whole\n" for x in ("file", "list", "record")))
@@ -304,6 +315,8 @@ class Project:
                     *(["--body", "a test of the pages failed"] if red else []))
             if red:
                 return out
+        for walk in re.findall(r"^JOURNEY .* then: team\.py (.*)$", out, re.M):
+            self.do(*shlex.split(walk.replace("<N>", "1")))
         if "planted again on it" in out:
             again = self.do("candidate", role, "--prove", may=True)
             if "Every fault is caught" not in again:

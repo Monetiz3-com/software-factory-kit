@@ -25,6 +25,7 @@ from team_earlier import cmd_earlier
 from team_design import cmd_design, cmd_design_read
 import team_probes  # noqa: F401  (it registers its group of settings)
 import team_ci  # noqa: F401  (it knows the runs on the CI machine)
+import team_carry  # noqa: F401  (it compares joined work with what was reported)
 import team_joined  # noqa: F401  (it knows what a decision keeps off the development branch)
 from team_prove import cmd_prove
 from team_roles import KIND_NAMES, arguments, cmd_model, cmd_preflight, cmd_role, cmd_role_kind, stored_role
@@ -213,7 +214,7 @@ def parser():
         ("--root", {"help": "the code folder"}), ("--kept", {"help": argparse.SUPPRESS}), ("words", {"nargs": "*", "metavar": "-- <test command>"}))
     add("ci", cmd_ci, ("--where", {"choices": WAYS, "help": "where the heavy checks run: on this computer, on the CI machine, or there and here when it does not answer"}), ("--repository", {"help": "owner/name on the code host"}),
         ("--workflow", {"help": "the file of the workflow, for example heavy.yml"}), ("--label", {"help": "the label the machine has"}), ("--month-most", {"type": float, "help": "the most money a month; 0: no ceiling"}),
-        ("--per-minute", {"type": float, "help": "what one minute of the machine costs"}), ("--jobs", {"type": int, "help": "how many jobs run side by side there; given to the workflow as its input jobs"}), ("--may-push", {"action": "store_true"}),
+        ("--per-minute", {"type": float, "help": "what one minute of the machine costs"}), ("--jobs", {"type": int, "help": "how many jobs run side by side there; given to the workflow as its input jobs"}), ("--measure", {"metavar": "WHY", "help": "the owner takes the machine as the measure, because no computer of the team can run the tests"}), ("--may-push", {"action": "store_true"}),
         "--owner-said", ("--branches", {"action": "store_true", "help": "list the check branches"}), ("--clean", {"action": "store_true", "help": "delete those the kit made and whose run is recorded"}), "--root")
     add("fetch", cmd_fetch, ("--orders", {"type": float, "metavar": "SECONDS", "help": argparse.SUPPRESS}))
     add("retract", cmd_retract, "task", ("--reason", {"help": "why it is taken back"}), ("--proof", {"metavar": "ID", "help": "a proof of your own that was made on the wrong commit"}))

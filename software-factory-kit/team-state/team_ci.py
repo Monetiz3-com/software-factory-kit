@@ -63,12 +63,21 @@ def month_line(cfg=None):
 
 
 def known(cfg=None):
-    """True once a commit is recorded green on the machine and on a computer: from then on the machine decides alone."""
+    """True once a commit is recorded green on the machine and on a computer: from then on the machine decides alone. So does a machine that the owner took
+    as the measure (--measure), where no computer of the team can run the tests: the first success there may not wait for one that cannot come."""
+    if measure(ci(cfg)):
+        return True
     seen = {}
     for r in checks_of():
         if r["result"] == "pass" and r.get("tree"):
             seen.setdefault(r["tree"], set()).add(bool(r.get("ci")))
     return any(len(s) == 2 for s in seen.values())
+
+
+def measure(c):
+    """The owner's word that this very machine is the measure, or {}. Another repository or label is another machine."""
+    said = c.get("measure") or {}
+    return said if said and all(said.get(k) == c.get(k) for k in ("repository", "label")) else {}
 
 
 def here_green(commit, tree):
@@ -78,7 +87,8 @@ def here_green(commit, tree):
 def new_machine(commit, tree):
     """Why a result of the machine does not count yet, or ""."""
     return "" if known() or here_green(commit, tree) else (
-        f"the CI machine is new to this project, and nobody has compared it: its first result counts beside a green run of the same commit on this computer. Run ../state/checks.sh full --here on commit {commit[:12]}, record it, then record this one")
+        f"the CI machine is new to this project, and nobody has compared it: its first result counts beside a green run of the same commit on this computer. Run ../state/checks.sh full --here on commit {commit[:12]}, record it, then record this one. Where no computer of the team can run the tests (a database, a program or a processor that only the machine has) that run cannot come: "
+        f"ask the owner to take the machine as the measure, once: team.py ci {HUB} --measure \"<why it cannot run here>\" --owner-said \"<the owner's words>\"")
 
 
 def recordable(a, facts, tree):
@@ -293,6 +303,15 @@ def cmd_ci(a):
         save(cfg)
         journal(a.role, "setting", key="checks.ci.may_push")
         return print(f"RECORDED: checks.sh may push new branches that begin with {c['prefix']}. Pushes to the main branch and pushes with force stay refused. Taken back: team.py setting {HUB} --key checks.ci.may_push --value '{{}}'")
+    if a.measure:
+        if a.role != HUB or not (a.owner_said or "").strip() or len(a.measure.split()) < 3:
+            raise Refused(f"To take the machine as the measure is the owner's to say, and the {HUB} records it with the reason in three words or more: team.py ci {HUB} --measure \"<why no computer of the team can run the tests>\" --owner-said \"<the owner's words>\"")
+        if lack(c):
+            raise Refused(lack(c))
+        cfg.setdefault("checks", {}).setdefault("ci", {})["measure"] = {"repository": c["repository"], "label": c["label"], "why": a.measure, "owner_said": a.owner_said, "time": now()}
+        save(cfg)
+        journal(a.role, "setting", key="checks.ci.measure")
+        return print(f"RECORDED: a result of the machine {c['label']} counts without a run on a computer of the team. It still has to be green. Another machine is compared anew. Taken back: team.py setting {HUB} --key checks.ci.measure --value '{{}}'")
     if a.where or typed:
         checks = cfg.setdefault("checks", {})
         if typed:
@@ -343,6 +362,8 @@ def doctor_lines(out, cfg, code):
     labels = h.machines()
     out("NOTE" if labels is None else "ok" if c["label"] in labels else "FAULT", f"the machine label {c['label']}: " + ("not checked, this sign-in may not list the machines" if labels is None else "a machine has it" if c["label"] in labels else f"no machine of the repository has it (there are: {', '.join(labels) or 'none'}; one of the organization or of the code host itself is not in that list)"))
     out("ok" if (c.get("may_push") or {}).get("prefix") == c["prefix"] else "NOTE", f"branches that begin with {c['prefix']}: " + ("the owner allowed the push" if (c.get("may_push") or {}).get("prefix") == c["prefix"] else "the owner has not allowed the push yet, so a person pushes each one (team.py ci coordinator --may-push)"))
+    if measure(c):
+        out("NOTE", f"the machine {c['label']} is the measure by the owner's word, and nobody compared it with a computer: {measure(c)['why']}")
     if c["month_most"] and not c["per_minute"]:
         out("FAULT", "checks.ci.month_most is set and checks.ci.per_minute is not, so nobody can add up the cost")
     remote, merge = remote_of(code, c["repository"]), cfg.get("merge") or {}

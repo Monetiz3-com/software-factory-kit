@@ -132,6 +132,13 @@ def ran_on(a, facts):
                       "--run \"<the facts it printed>\"")
 
 
+def first_green():
+    """What to do when no check was ever green in this project and one was red: a project whose tests are red already can give no task the green run that each task is asked for. "" once there is a green one."""
+    said = {r["result"] for r in checks_of() if r.get("command") != "review"}
+    return "" if "pass" in said or "fail" not in said else (". No check was ever green in this project. When it is red on the development branch too, no task can turn it green beside its own work: "
+                                                            "one task of its own does nothing but that and goes first, and the others need it (team.py card coordinator NN --needs <that task>)")
+
+
 def whole(run):
     """Is this a run of the full check? One of the quick check is, where the project's two commands are the same: the same steps on the same files are never owed twice."""
     from team_settings import setting

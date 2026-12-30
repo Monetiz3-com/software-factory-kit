@@ -4,13 +4,23 @@ This guide explains how the team works (Part 1) and then lists every file of the
 
 Version: 3.1, 25 December 2026.
 
-**Install or upgrade with one command.** From the root of your repository: `bash ../software-factory-kit-3.2.1.sh` (the one-file installer, kept beside the repository, not inside it), or `./setup.sh` from the unpacked kit. It installs into a new project, or upgrades an earlier version and keeps every record. It lists the blanks you still have to fill, pushes nothing and never touches your main branch. Without those files, create the files of Parts 2 and 3 by hand, then run `selftest.sh`, `test_tools.sh`, `e2e.sh` in the state folder and `.claude/hooks/test-hooks.sh ../state` in the code folder.
+**Install or upgrade with one command.** From the root of your repository: `bash ../software-factory-kit-3.3.sh` (the one-file installer, kept beside the repository, not inside it), or `./setup.sh` from the unpacked kit. It installs into a new project, or upgrades an earlier version and keeps every record. It lists the blanks you still have to fill, pushes nothing and never touches your main branch. Without those files, create the files of Parts 2 and 3 by hand, then run `selftest.sh`, `test_tools.sh`, `e2e.sh` in the state folder and `.claude/hooks/test-hooks.sh ../state` in the code folder.
 
 ---
 
 # Part 1: how the team works
 
-## 0. What is new in 3.2.1
+## 0. What is new in 3.3
+
+The eight steps of a task are the same as before. Four things that cost a team time, or could keep it from starting, are repaired.
+
+- **Finished tasks can be joined before they are checked, and nobody has to confirm that.** The reviewer verifies the points on the joined commit and gives the verdict there. The tool looks into git itself: the joined commit holds the reported work unchanged, everything else in it is the reported work of other tasks, and every join is the one git makes by itself. When a line was written by hand on the way, or a commit came along that no report names, the verdict is refused as before and the reason is printed.
+- **Tasks that were joined go to the development branch together.** A task whose verdict was given on a joined commit waits until every task joined with it has its own PASS. So no unchecked work comes along with checked work.
+- **Every task of one merge is recorded with the same words:** `team.py landed <role> NN --branch <DEV> --commit <merge commit>`. The second one needs no `--head` any more. When each task had its own PASS and was joined after that, no second verdict is needed either: the full check of the merged commit counts, as with a candidate.
+- **An upload of the page that fails leaves nothing behind.** `DASHBOARD.html` goes back to the state that is shared, so the next `git pull --rebase` goes through. The next save builds the page again.
+- **No rule asks for a proof that only an earlier success could give.** We looked for this in every rule and found two places. A CI machine that is new to a project counted only beside a green run on a computer of the team. A team whose tests cannot run on its own computers never got there. Now the owner can say once that this machine is the measure: `team.py ci coordinator --measure "<why it cannot run here>" --owner-said "<the owner's words>"`. Its runs still have to be green, and another machine is compared anew. The second place is a project whose tests are red from its first day: no task can get a green run beside its own work. The refusal and the doctor now say what goes first: one task of its own that makes the checks green. A test starts empty projects with every strict rule switched on together and follows them to the last task.
+
+## What was new in 3.2.1
 
 **A save after a very large merge no longer runs into its time limit.** When a merge brought in many files and a later commit that belongs to no task changed them again, every save looked at each file against all others. In a real project, after a merge of 74 pull requests, this took about two minutes, and no chat could save (`NOT SHARED`). Now it takes seconds, and the answers are the same. The brief of the coordinator, which 3.2 had made slower in a large project, is as quick as in 3.1.1 again. Two faults of the test suite `attack.sh` that a run on a Mac showed are repaired. Nothing else changed.
 
@@ -62,7 +72,7 @@ jobs:
 
 Then: `team.py ci coordinator --where ci --repository <owner/name> --workflow heavy.yml --label big --month-most 20 --per-minute 0.01`. The first run asks the owner for one right: to push branches that begin with `check/`. The owner's yes is recorded with `team.py ci coordinator --may-push --owner-said "<the words>"`. Without it `checks.sh` prints the one line that a person types.
 
-- **The first result is compared.** A new machine decides nothing until one commit is green on it and on this computer: `../state/checks.sh full --here` gives the second one. A test that is red only there is mostly the set-up (a missing program, no database, the main branch not fetched) or a time limit that its processors do not reach. Write what the tests need into `checks.needs`.
+- **The first result is compared.** A new machine decides nothing until one commit is green on it and on this computer: `../state/checks.sh full --here` gives the second one. When no computer of the team can run the tests, the owner takes the machine as the measure, once: `team.py ci coordinator --measure "<why>" --owner-said "<the words>"`. A test that is red only there is mostly the set-up (a missing program, no database, the main branch not fetched) or a time limit that its processors do not reach. Write what the tests need into `checks.needs`.
 - **A run that says nothing is void:** cancelled, out of time, no machine, or another commit. It counts neither for nor against a task.
 - **The money.** The month's sum stands on the page and in `team.py ci <role>`. At the most that you named, nothing starts, and the coordinator asks you.
 - **Your own machine must not serve a public repository.** There a pull request of a stranger could run its code on it. Use the code host's machines for a public one.
@@ -897,7 +907,7 @@ None yet. The coordinator adds here the rules only this project has. A role's ow
 ## `.claude/kit-version`
 
 ```
-3.2.1
+3.3
 ```
 
 ## `.claude/settings.json`
@@ -3470,7 +3480,7 @@ Load `task-loop`. You act in step 6: you merge the task. In step 7 you merge the
 
 If any check fails, do not merge. Send the coordinator a `blocker` that names the check.
 
-`team.py candidate <role> --move` writes the merge records. A merge made another way you record with the head you merged: `team.py landed <role> NN --branch <DEV> --commit <merge commit> --head <head sha>`. The tool refuses the record when the head is another commit than the verified one, unless both give the same tree on the base (`--root <code folder>` lets it compare; it prints both tree ids). It also refuses the second of two changes to one component until that change holds the present `<DEV>` and its points were verified on that commit. With the scheduler on, a PASS reaches you as an `assign`, and your record closes the card.
+`team.py candidate <role> --move` writes the merge records. A merge made another way you record, once for each task in it and with the same words: `team.py landed <role> NN --branch <DEV> --commit <merge commit>` (`--head <head sha>` when git does not show what was merged, as after a squash). The tool refuses the record when the head is another commit than the verified one, unless both give the same tree on the base (`--root <code folder>` lets it compare; it prints both tree ids). It also refuses the second of two changes to one component until that change holds the present `<DEV>` and its points were verified on that commit. With the scheduler on, a PASS reaches you as an `assign`, and your record closes the card.
 
 **What the joining may break.** When the candidate holds a deep task, plant its caught faults again on the joined commit: `team.py candidate <role> --prove`. Only one that is caught again counts. Where a fault survives there, or its test does not run any more, the joining switched something off, and the task goes back to its builder. One that gives no result (its lines were changed, or this computer could not run it) is no yes: the answer names the ways on. `--move` waits for this. The candidate also prints a line `JOURNEY` with a command for each journey its files can break: run it on the joined commit and record it. A merge made another way prints `LEFT OUT` with the same commands for the merged commit: `team.py due <role>` shows them until they are done.
 **The last look is at the shared records.** `--move` refuses when they say something about a task of the candidate that your folder has not read (a NO, a hold), and when their server gives no answer. Save, then type the same command again.
@@ -8582,6 +8592,11 @@ full47; has "a green run says so for each job" "^ok database 600s" cat "$TMP/o47
 has "... the computer runs nothing" "^not here" here47; has "... and ends well" "^rc=0" cat "$TMP/o47"; has "... its time and what the month cost" "^TIME 30 min 0 s on box-1, 3.00; 30 minutes on the CI machine this month, 3.00 of at most 5" cat "$TMP/o47"
 has "... the branch holds exactly the commit" "^$V47" bash -c "git -C '$TMP/acme/shop.git' for-each-ref --format='%(objectname) %(refname:short)' refs/heads/check"; has "... the workflow gets the number of jobs" '"jobs": "2"' cat "$CI/run.json"
 has "a new machine decides nothing before a green run of the same commit here" "REFUSED This run is not recorded: the CI machine is new to this project" rec47 pass
+has "... the refusal names the way on where no computer of the team can run the tests" "ask the owner to take the machine as the measure, once: team.py ci coordinator --measure" rec47 pass
+B47="$C"; team m47 n47; refused "only the owner's words make a machine the measure" t coordinator ci coordinator --measure "the tests need a database that only the machine has"
+ok "the owner takes the machine as the measure" t coordinator ci coordinator --measure "the tests need a database that only the machine has" --owner-said "yes, that machine decides"
+has "... its first green run counts, with no run on a computer before it" "^Check run of task 01 recorded: pass" rec47 pass; has "... the doctor names it" "NOTE.*is the measure by the owner's word" env PATH="$CI/bin:$PATH" bash -c "cd '$C/coordinator' && python3 team.py doctor coordinator --code '$K30'"
+team l47 n47; tq coordinator ci coordinator --measure "the tests need a database that only the machine has" --owner-said "yes"; tq coordinator ci coordinator --label other; has "... another machine is compared anew" "REFUSED This run is not recorded: the CI machine is new" rec47 pass; C="$B47"
 cp "$TMP/o47" "$TMP/green47"; full47 --here; has "--here runs on this computer" "^ran here" here47; F47="$(facts47)"; tq coordinator checked coordinator 01 --commit "$V47" --result pass --command full --minutes 1 --root "$K30" --run "$(printf '%s' "$F47" | sed 's/^load=[^|]*/load=0.1/')"
 cp "$TMP/green47" "$TMP/o47"; has "... with it the run of the machine is recorded" "^Check run of task 01 recorded: pass" rec47 pass
 has "a result that the run did not give is refused" "REFUSED.*gave pass, not fail" rec47 fail
@@ -8725,6 +8740,63 @@ mkdir "$TMP/ps50"; printf '#!/bin/sh\nfor P; do :; done\ncase $P in 1) echo /Sys
 has "24: ... also when ps gives the whole path, as on a Mac, and a name that only begins like it is another program" "^True True False" env PATH="$TMP/ps50:$PATH" PYTHONPATH="$SRC" PYTHONDONTWRITEBYTECODE=1 python3 -c "from team_programs import indexes; print(indexes(1), indexes(2), indexes(3))"
 whole; fi
 
+if part 51; then
+echo; echo "--- 3.3: finished work that is joined before its verdict or its merge, and a page whose upload was lost"
+TMP="$TMP/p51"; mkdir "$TMP"; code30; D51="$(dev30)"; mkdir "$K30/.claude"; echo .claude >> "$K30/.git/info/exclude"
+r51() { pull reviewer-1; ( cd "$K30" && python3 "$C/reviewer-1/team.py" "$@" 2>&1 ); }   # in the folder of the code, as a chat works
+report51() { local V="${2:-$(g30 rev-parse "t$1")}"; tq builder-1 start builder-1 "$1"; tq builder-1 status builder-1 --task "$1" --step "2 Confirm pickup" --doing plan --next build; tq builder-1 card builder-1 "$1" --step "3 Report"
+  tq builder-1 checked builder-1 "$1" --commit "$V" --result pass --command quick --minutes 1 --root "$K30" --run "commit=$V"
+  tq builder-1 finish builder-1 --task "$1" --result done --subject "the report is posted" --well built --ref commit="$V" --body R --attacked "many callers" --not-attacked "a broken stream" --faults "planted=3 caught=3 chosen-by=reviewer-1"; sq builder-1; }
+judge51() { g30 checkout -q "$2"; tq reviewer-1 checked reviewer-1 "$1" --commit "$2" --result pass --command quick --minutes 1 --root "$K30" --run "commit=$2"; tq reviewer-1 arch reviewer-1 --root "$K30" --task "$1" --commit "$2"
+  tq reviewer-1 verify reviewer-1 "$1" --id A1 --passes yes --evidence e --commit "$2"; r51 finish reviewer-1 --task "$1" --result PASS --subject "every point passes" --well ran --ref commit="$2" --attacked "a caller that hangs" --body V; sq reviewer-1; }
+joined51() { g30 checkout -q -B "$1" "$D51"; shift; local X; for X in "$@"; do g30 merge -q --no-ff -m "join $X" "$X"; done; }
+share51() { g30 push -q -f origin "$1" 2>/dev/null; g30 rev-parse "$1"; }
+fresh51() { g30 push -q -f origin "$D51:refs/heads/dev" 2>/dev/null; g30 push -q origin --delete "$@" 2>/dev/null; g30 fetch -q --prune origin; }
+team c51 g30t; tq product-manager component product-manager --name core --paths "src" --purpose "the core of the product"; sq product-manager
+for T in 01 02 03; do g30 checkout -q -B t$T origin/dev; mkdir -p "$K30/src"; printf 'text %s' "$T" > "$K30/src/t$T"; g30 add -A; g30 commit -qm "Task $T"; g30 push -q -f origin t$T 2>/dev/null; report51 $T; done
+joined51 hand t01; echo "a line of nobody" >> "$K30/src/t01"; g30 add -A; g30 commit -q --amend --no-edit; H51="$(share51 hand)"
+has "a join in which a hand wrote a line is not the reported work" "REFUSED PASS is for the commit the builder reported.*is not the one git makes by itself" judge51 01 "$H51"
+joined51 strange t01; echo x > "$K30/stray"; g30 add -A; g30 commit -qm "something else"; H51="$(share51 strange)"
+has "... nor is a join with a commit that no report names" "REFUSED PASS is for the commit the builder reported.*no report names it" judge51 01 "$H51"
+joined51 without t02; H51="$(share51 without)"; has "... nor is a commit that lacks the work" "REFUSED PASS is for the commit the builder reported.*does not descend from" judge51 01 "$H51"
+fresh51 hand strange without; joined51 all t01 t02; J51="$(share51 all)"
+g30 push -q origin --delete t01 2>/dev/null; has "a verdict on the older commit: the refusal sends the reviewer to the joined one, and asks nobody to name it" "Judge it there: verify each point on ${J51:0:12}.*Nobody has to name" judge51 01 "$(g30 rev-parse t01)"
+lacks "two finished tasks on one joined commit: the PASS of the first counts there, and its builder says nothing more" "REFUSED" judge51 01 "$J51"; has "... its card goes on" "^CARD 01: In review | 6 Close" card 01
+cand30 > "$TMP/o"; has "... it waits for the task that it was joined with" "LEFT OUT task 01: .*joined with task 02 .*has no PASS" cat "$TMP/o"; lacks "... and does not go back to its builder" "goes back" cat "$TMP/o"
+judge51 02 "$J51" > "$TMP/o"; has "... the second one gets its PASS the same way" "^CARD 02: In review | 6 Close" card 02; team d51 c51
+cand30 > "$TMP/g30cand"; has "both go into one candidate, though they change one component: each was verified with the other" "with task 01,02, one merge" cat "$TMP/g30cand"; green30 01,02 pass > /dev/null; has "... and both are merged" "Task 02 recorded as merged" cand30 --move
+C="$TMP/d51"; fresh51 x; g30 checkout -q -B merged "$D51"; g30 merge -q --no-ff -m "one request" all; M51="$(g30 rev-parse HEAD)"; g30 push -q origin merged:dev 2>/dev/null; g30 fetch -q origin
+g30 checkout -q "$M51"; tq merger checked merger 01,02 --commit "$M51" --result pass --command full --minutes 2 --root "$K30" --run "$(facts30 "$(run30 "$K30" "--for merge")")"; sq merger
+has "one request for the joined commit, merged on the code host: the first task is recorded" "^Task 01 recorded as merged into dev" t merger landed merger 01 --branch dev --commit "$M51" --root "$K30"
+has "... and the second one with the same words" "^Task 02 recorded as merged into dev" t merger landed merger 02 --branch dev --commit "$M51" --root "$K30"
+# each has its own PASS; the join comes after it
+fresh51 x; team e51 g30t; for T in 01 02 03; do work30 $T "f$T" "text $T"; report51 $T; done; judge51 01 "$(g30 rev-parse t01)" >/dev/null; joined51 later t01 t02; g30 checkout -q -B merged2 "$D51"; g30 merge -q --no-ff -m "one request" later; M51="$(g30 rev-parse HEAD)"; g30 push -q origin merged2:dev later 2>/dev/null; g30 fetch -q origin
+g30 checkout -q "$M51"; tq merger checked merger 01,02 --commit "$M51" --result pass --command full --minutes 2 --root "$K30" --run "$(facts30 "$(run30 "$K30" "--for merge")")"; sq merger
+has "a merge that brings a task without a PASS along is not recorded" "REFUSED Task 01 cannot be recorded as merged.*joined with task 02 .*has no PASS" t merger landed merger 01 --branch dev --commit "$M51" --root "$K30"
+judge51 02 "$(g30 rev-parse t02)" > "$TMP/o"; has "... once each has its PASS the merge counts without another verdict, and the record says why" "^PROOF .* holds the verdict's commit .* unchanged: .*task 02" t merger landed merger 01 --branch dev --commit "$M51" --root "$K30"
+has "... for the other one too" "^Task 02 recorded as merged into dev" t merger landed merger 02 --branch dev --commit "$M51" --root "$K30"
+# the page
+team p51 g30t; sq coordinator; tq coordinator card coordinator 03 --title "One more page"
+mkdir -p "$TMP/bin51"; printf '#!/bin/sh\ncase "$*" in "push -q origin HEAD:team-state") [ "$(%s log -1 --format=%%s)" != Dashboard ] || { echo pushed >> "%s"; exit 1; } ;; esac\nexec %s "$@"\n' "$(command -v git)" "$TMP/lost51" "$(command -v git)" > "$TMP/bin51/git"; chmod +x "$TMP/bin51/git"
+( cd "$C/coordinator" && PATH="$TMP/bin51:$PATH" ./sync.sh coordinator x ) > "$TMP/o" 2>&1; ok "the upload of the page was lost" [ -s "$TMP/lost51" ]; has "... the records are saved" "^State saved" cat "$TMP/o"
+has "... and no changed file is left behind" "^none$" bash -c "cd '$C/coordinator' && git status --porcelain | grep . || echo none"; tq builder-1 status builder-1 --doing "a newer record" --next y; sq builder-1
+ok "... so the next update goes through" bash -c "cd '$C/coordinator' && git pull -q --rebase origin team-state"
+tq coordinator card coordinator 03 --title "The page again"; sq coordinator; has "... and the next save brings the page" "The page again" git -C "$C/remote.git" show team-state:DASHBOARD.html
+whole; fi
+
+if part 52; then
+echo; echo "--- 3.3: the first time: no rule asks for a proof that only an earlier success could give"
+TMP="$TMP/p52"; mkdir "$TMP"; code30; team f52 g30t; work30 01 f01 "text of 01"; V52="$(g30 rev-parse t01)"
+tq builder-1 start builder-1 01; tq builder-1 status builder-1 --task 01 --step "2 Confirm pickup" --doing plan --next build; tq builder-1 card builder-1 01 --step "3 Report"
+report52() { t builder-1 finish builder-1 --task 01 --result done --subject "the report is posted" --well built --ref commit="$V52" --body R --attacked "many callers" --not-attacked "a broken stream" --faults "planted=3 caught=3 chosen-by=reviewer-1"; }
+lacks "a project without any run: the refusal names the check, and guesses nothing" "No check was ever green" report52
+tq builder-1 checked builder-1 01 --commit "$V52" --result fail --command quick --minutes 1 --root "$K30" --run "commit=$V52|load=0.1|processors=4|failed=old"
+has "a project whose checks were red from its first day: the refusal says what goes first" "REFUSED .*the quick check of task 01 .* is not recorded.*No check was ever green in this project.*one task of its own" report52
+sq builder-1; has "... and so does the doctor" "NOTE.*No check was ever green in this project" t coordinator doctor coordinator
+work30 01 f01 "text of 01 again"; V52="$(g30 rev-parse t01)"; tq builder-1 checked builder-1 01 --commit "$V52" --result pass --command quick --minutes 1 --root "$K30" --run "commit=$V52"
+lacks "... after the first green run nobody says it any more" "No check was ever green" report52
+whole; fi
+
 [ -z "${ATTACK_PART:-}" ] || { [ -z "$WHOLE" ] || echo "$N $FAIL $BUSY counted"; exit 0; }
 echo; busy_said
 echo "$N cases, $FAIL failed."
@@ -8755,7 +8827,7 @@ WRITER = {"tasks": "team_cards", "acceptance": "team_cards", "status": "team_inb
 GENERIC = ("team_core", "team_undo", "team_kept", "team_merge")   # put, dump and append themselves, and the merge driver, which writes the file git hands it
 # The ten core parts and the modules of each. A module belongs to one part; team.py is the command layer above them all.
 PARTS = {"P1 records": "team_short team_kept team_core team_undo team_merge team_inbox team_rules team_fresh", "P2 roles and identity": "team_roles",
-         "P3 lifecycle and evidence": "team_life team_hist team_evid team_stand team_ahead team_reach team_retract team_papers team_permit team_place team_journey team_design team_depth team_proof team_cards team_flow team_land team_gate team_effect team_tests team_joined team_earlier team_main team_batch team_owed team_content team_train team_docs",
+         "P3 lifecycle and evidence": "team_life team_hist team_evid team_stand team_ahead team_reach team_retract team_papers team_permit team_place team_journey team_design team_depth team_proof team_cards team_flow team_land team_gate team_effect team_tests team_joined team_carry team_earlier team_main team_batch team_owed team_content team_train team_docs",
          "P4 scheduler and routing": "team_awake team_sched team_route team_even team_queue team_load",
          "P5 plan and settings": "team_lists team_settings team_probes team_rest team_check team_arch team_owner team_project team_start team_plan team_bulk team_gap team_intake import_read import_plan",
          "P6 checks": "team_ci team_host team_slots team_checks team_ran team_room team_prove", "P7 views": "team_pace team_agent team_speed team_doctor team_chart team_facts team_top team_page team_dash team_board team_view team_brief team_loop team_due team_still",
@@ -12427,6 +12499,7 @@ HERE, HUB = Path(__file__).resolve().parent, "coordinator"
 sys.path.insert(0, str(HERE))
 import test_outside  # noqa: E402
 LOUD = os.environ.get("KIT_STATES_LOG") == "1"
+STRICT = os.environ.get("KIT_STATES_STRICT") == "1"   # an empty project under every strict rule at once: no rule may ask for a proof that only an earlier success could give
 TURNS = 400   # so many turns end every project of this size; one that takes more goes round in a circle
 END = re.compile(r"\. [A-Z]|\.$|; |\)|: | \(|, (?:or|then|and) | (?:gives|makes|writes|ends|asks|says|prints) ")
 
@@ -12517,15 +12590,20 @@ class Project:
             do("setting", HUB, "--key", f"risk.{new.choice(['money', 'data', 'machine', 'access'])}", "--value", new.choice(['["src"]', '["trait:limit"]', '["src/p0", "component:part1"]']))
         if new.random() < .4:
             do("setting", HUB, "--key", "rethink_after", "--value", "1")
+        if STRICT:
+            self.proving = True
+            for key, value in {"checks.quick.unit": "true", "checks.full.all": "true", "checks.full_at": pick(["train", "review"]), "depth_default": "deep", "qa_every": 1, "work.reach": "must", "work.needs_from": pick(["done", "review"]),
+                               "checks.guards.whole": "true", "checks.journeys": '{"walk": {"paths": ["src/"], "run": "true"}}', "checks.places": '["Linux", "Darwin"]', "risk.data": '["src"]', "checks.clean_first": "true"}.items():
+                do("setting", HUB, "--key", key, "--value", value)
         for depth in ("standard", "deep") if not self.proving else ():
             do("setting", HUB, "--key", f"depth.{depth}.faults", "--value", "no")
         owner = pick(["product-manager", "none"])
         for name in ("README.md", "docs/GUIDE.md", "CHANGELOG.md", "docs/TASKS.md"):
             do("setting", HUB, "--key", "required_docs." + name, "--value", owner)
-        parts = r.randint(0, 2)
+        parts = r.randint(STRICT, 2)
         for n in range(parts):
             do("component", "product-manager", "--name", f"part{n}", "--purpose", "a part of the product", "--paths", f"src/p{n}")
-        self.project = r.random() < .4
+        self.project = r.random() < .4 or STRICT
         if self.project:   # the project is recorded: its owner agrees the plan, and every role reads it before its first task
             (self.state.parent / "about.md").write_text("A tool that prints what is asked of it.\n")
             do("project", HUB, "--name", "A tool", "--goal", "every command prints its output", "--done-when", "a user sees each output", "--details", str(self.state.parent / "about.md"), "--host", "local")
@@ -12537,6 +12615,7 @@ class Project:
             words = ["card", HUB, task, "--title", f"Task {task}", "--goal", f"command {task} works", "--reviewer", pick(self.reviewers), "--holds", f"src/p{n % parts if parts else 0}/t{task}", "--uses", "none"]
             words += ["--lane", pick(lanes + ["other"] * (r.random() < .2))] + (["--components", f"part{n % parts}"] if parts else [])
             words += ["--requirements", "R1"] if self.project else []
+            words += ["--reach", f"command {task}"] if STRICT else []
             words += ["--needs", f"{r.randint(1, n - 1):02}"] if n > 1 and r.random() < .4 else []
             words += ["--person-step", "a person signs the contract"] if r.random() < .15 else []
             words += ["--depth", pick(["light", "standard", "deep"])] if r.random() < .4 else []
@@ -12544,6 +12623,7 @@ class Project:
             do("criterion", HUB, task, "--id", "A1", "--text", f"command {task} prints the expected output of the day", "--check", "run the command", "--expect", "the output says so")
         do("setting", HUB, "--key", "schedule", "--value", "auto" if r.random() < .85 else HUB)
         self.asleep = set(r.sample(self.roles[1:], r.randint(0, 2)))   # chats that a person has not started yet
+        self.asleep -= {"product-manager", self.reviewers[0]} if STRICT else set()   # here these two act before their first status (the project, the faults), so their chats live
         for role in self.roles:
             if role not in self.asleep:
                 do("status", role, "--doing", "ready", "--next", "wait")
@@ -12589,6 +12669,9 @@ class Project:
             return self.do("read", role)
         if role == HUB:
             return self.hub(kind, line, task)
+        if line.startswith("place: "):
+            tasks, commit = re.search(r"checked \S+ (\S+) --commit (\w+)", line).groups()
+            return self.do("checked", role, tasks, "--commit", commit, "--result", "pass", "--command", "full", "--minutes", "2", "--run", f"load=0.1|processors=4|commit={commit}|for=merge|place=Linux x86_64, root")
         if line.startswith("design: ") and " --file <file>" in line:
             table = self.state.parent / f"table-{role}"
             table.write_text("".join(f"the {x} is written x the program ends in moment {self.new.random()} -> the old one stays whole\n" for x in ("file", "list", "record")))
@@ -12707,6 +12790,8 @@ class Project:
                     *(["--body", "a test of the pages failed"] if red else []))
             if red:
                 return out
+        for walk in re.findall(r"^JOURNEY .* then: team\.py (.*)$", out, re.M):
+            self.do(*shlex.split(walk.replace("<N>", "1")))
         if "planted again on it" in out:
             again = self.do("candidate", role, "--prove", may=True)
             if "Every fault is caught" not in again:
@@ -13020,13 +13105,16 @@ on_server() {
 # reading <command of team.py>...: a step of the save that only reads. When it fails the save goes on, and the fault is shown.
 reading() { local OUT; if OUT="$(python3 team.py "$@" 2>&1)"; then [ -z "$OUT" ] || printf '%s\n' "$OUT"; else fault "$1" "$OUT"; fi; }
 fault() { printf 'FAULT %s failed in this save, and the save goes on without it: %s. Tell the coordinator: team.py doctor and this line show where.\n' "$1" "$(printf '%s\n' "$2" | tail -1)"; }
+# page_back: the page as the records hold it. A page that is changed and not shared stops the next git pull of this folder, and it is built again anyway.
+page_back() { git reset -q -- DASHBOARD.html; ! git ls-files --error-unmatch DASHBOARD.html >/dev/null 2>&1 || git checkout -q -- DASHBOARD.html; }
 share_page() {   # a generated page never delays a record: it is built once, after them, and when its push loses the next save brings it
   if [ -n "$(gate_first save)" ]; then gate_pass; python3 team.py unsaved "$ROLE" --saved "$LINES" >/dev/null || true; return 0; fi   # another save waits for this place, and the last one of the row builds the page for all
   python3 team.py unsaved "$ROLE" --saved "$LINES" --board >/dev/null || return 0   # in one start: the log is cut, then the page is built
   git diff --quiet -- DASHBOARD.html 2>/dev/null && git ls-files --error-unmatch DASHBOARD.html >/dev/null 2>&1 && return 0
   [ -f DASHBOARD.html ] || return 0
-  git add DASHBOARD.html && git commit -q -m "Dashboard" -- DASHBOARD.html || return 0
-  if ! git push -q origin HEAD:team-state 2>/dev/null; then git reset -q --soft HEAD~1; git reset -q -- DASHBOARD.html; fi
+  local AT; AT="$(git rev-parse HEAD)"
+  if ! { git add DASHBOARD.html && git commit -q -m "Dashboard" -- DASHBOARD.html; }; then page_back; return 0; fi
+  git push -q origin HEAD:team-state 2>/dev/null || { git reset -q --soft "$AT"; page_back; }
 }
 
 main() {
@@ -13134,6 +13222,7 @@ from team_earlier import cmd_earlier
 from team_design import cmd_design, cmd_design_read
 import team_probes  # noqa: F401  (it registers its group of settings)
 import team_ci  # noqa: F401  (it knows the runs on the CI machine)
+import team_carry  # noqa: F401  (it compares joined work with what was reported)
 import team_joined  # noqa: F401  (it knows what a decision keeps off the development branch)
 from team_prove import cmd_prove
 from team_roles import KIND_NAMES, arguments, cmd_model, cmd_preflight, cmd_role, cmd_role_kind, stored_role
@@ -13322,7 +13411,7 @@ def parser():
         ("--root", {"help": "the code folder"}), ("--kept", {"help": argparse.SUPPRESS}), ("words", {"nargs": "*", "metavar": "-- <test command>"}))
     add("ci", cmd_ci, ("--where", {"choices": WAYS, "help": "where the heavy checks run: on this computer, on the CI machine, or there and here when it does not answer"}), ("--repository", {"help": "owner/name on the code host"}),
         ("--workflow", {"help": "the file of the workflow, for example heavy.yml"}), ("--label", {"help": "the label the machine has"}), ("--month-most", {"type": float, "help": "the most money a month; 0: no ceiling"}),
-        ("--per-minute", {"type": float, "help": "what one minute of the machine costs"}), ("--jobs", {"type": int, "help": "how many jobs run side by side there; given to the workflow as its input jobs"}), ("--may-push", {"action": "store_true"}),
+        ("--per-minute", {"type": float, "help": "what one minute of the machine costs"}), ("--jobs", {"type": int, "help": "how many jobs run side by side there; given to the workflow as its input jobs"}), ("--measure", {"metavar": "WHY", "help": "the owner takes the machine as the measure, because no computer of the team can run the tests"}), ("--may-push", {"action": "store_true"}),
         "--owner-said", ("--branches", {"action": "store_true", "help": "list the check branches"}), ("--clean", {"action": "store_true", "help": "delete those the kit made and whose run is recorded"}), "--root")
     add("fetch", cmd_fetch, ("--orders", {"type": float, "metavar": "SECONDS", "help": argparse.SUPPRESS}))
     add("retract", cmd_retract, "task", ("--reason", {"help": "why it is taken back"}), ("--proof", {"metavar": "ID", "help": "a proof of your own that was made on the wrong commit"}))
@@ -15086,6 +15175,91 @@ def cmd_verify(a):
     print(f"Point {a.id} of task {a.task}: {'passes' if point['passes'] else 'does not pass'}.")
 ```
 
+## `team_carry.py`
+
+```python
+"""Does a joined commit hold the reported work of a task unchanged? Finished tasks are often joined on one commit before they are verified or merged.
+Nobody has to confirm that a second time where git can show it: the commit descends from the reported one, everything else in it is
+the reported work of other tasks, and every join is the one git makes by itself. A line that a hand added on the way, or a commit
+that no report names, ends that: then the builder names the new commit, as before. The one answer, for the verdict and for the merge record."""
+from team_content import at_hand
+from team_core import ROOT, cancelled, load, on, records
+from team_evid import builder_of, reported, same, verdicts, verified
+from team_joined import branch_tip
+from team_land import git, repository, tree_on
+from team_life import CLOSE, stage_of
+
+
+def full(root, name):
+    return root and name and git(root, "rev-parse", "--verify", "-q", name + "^{commit}")
+
+
+def inside(root, one, two):
+    """Is the commit `one` part of `two`?"""
+    return git(root, "merge-base", "--is-ancestor", one, two) is not None
+
+
+def known(root, but):
+    """{the commit a builder reported last: its task} of every other task that is wanted and that git here has."""
+    said = {c["task"]: reported(c["task"], builder_of(c)) for c in records("card") if c["task"] != but and not cancelled(c)}
+    have = at_hand(root, sorted({x for x in said.values() if x}))
+    return {have[x]: t for t, x in said.items() if x in have}
+
+
+def start_of(root, made, work):
+    """The commit that a merged commit was put on: its first parent, and further down as long as each step joined the reported work of one task (a joined branch that the development branch moved forward to)."""
+    at = git(root, "rev-parse", "--verify", "-q", made + "^1")
+    while at:
+        own = (git(root, "rev-list", "--parents", "-n", "1", at) or "").split()[1:]
+        if len(own) != 2 or own[1] not in work:
+            break
+        at = own[0]
+    return at
+
+
+def carried(task, was, now, root, merged=False):
+    """({"reported": the commit of the report, "with": {task: its commit}}, "") when `now` holds the reported work `was` of this task unchanged, else (None, why not).
+    `merged`: `now` is on the development branch already, so what it was put on is read from its parents."""
+    one, two = full(root, was), full(root, now)
+    if not one or not two or not inside(root, one, two):
+        return None, f"{now[:12]} does not descend from {was[:12]}"
+    work = known(root, task)
+    base = start_of(root, two, work) if merged else full(root, branch_tip(root))
+    if not base or inside(root, one, base):
+        return None, f"nobody can tell what {now[:12]} was put on"
+    listed = git(root, "rev-list", "--parents", two, f"^{one}", f"^{base}")
+    along = {c: t for c, t in work.items() if inside(root, c, two) and not inside(root, c, one) and not inside(root, c, base)}
+    theirs = set((git(root, "rev-list", *along, f"^{base}") or "").split()) if along else set()
+    if listed is None:
+        return None, "git here cannot list what came with it"
+    for commit, *parents in map(str.split, listed.splitlines()):
+        if commit in theirs:
+            continue
+        if len(parents) != 2:
+            return None, f"commit {commit[:12]} came with it, and no report names it"
+        if tree_on(root, *parents) != git(root, "rev-parse", commit + "^{tree}"):
+            return None, f"the join {commit[:12]} is not the one git makes by itself, so lines were written there that no report names"
+    return {"reported": one, "with": {t: c for c, t in sorted(along.items(), key=lambda e: e[1])}}, ""
+
+
+def alone(task, joined, root=None):
+    """Why work that was judged on a joined commit cannot be merged yet: the commit brings the work of other tasks along, and each of them needs its own PASS. "" when they have it."""
+    root = root or repository(None)
+    for other, commit in (joined.get("with") or {}).items():
+        path, seen = ROOT / f"tasks/{other}.json", verdicts(other)
+        if any((ROOT / "landed").glob(f"{other}--*.json")):
+            continue
+        on = verified(other) if path.exists() and stage_of(load(path)) == CLOSE and seen and seen[-1]["result"] == "PASS" else None
+        if not on or not (same(on, commit) or same((seen[-1].get("joined") or {}).get("reported"), commit) or full(root, on) and full(root, commit) and inside(root, commit, on)):
+            return (f"it was joined with task {other} ({commit[:12]}), which has no PASS that covers this. They go to the development branch together: task {other} gets its verdict first. "
+                    f"When task {other} is not to come along: team.py retract <reviewer> {task} --reason \"<why>\", then its points are verified on {joined['reported'][:12]} alone")
+    return ""
+
+
+on("carried", carried)
+on("joined-waits", alone)
+```
+
 ## `team_chart.py`
 
 `````python
@@ -15690,6 +15864,13 @@ def ran_on(a, facts):
                       "--run \"<the facts it printed>\"")
 
 
+def first_green():
+    """What to do when no check was ever green in this project and one was red: a project whose tests are red already can give no task the green run that each task is asked for. "" once there is a green one."""
+    said = {r["result"] for r in checks_of() if r.get("command") != "review"}
+    return "" if "pass" in said or "fail" not in said else (". No check was ever green in this project. When it is red on the development branch too, no task can turn it green beside its own work: "
+                                                            "one task of its own does nothing but that and goes first, and the others need it (team.py card coordinator NN --needs <that task>)")
+
+
 def whole(run):
     """Is this a run of the full check? One of the quick check is, where the project's two commands are the same: the same steps on the same files are never owed twice."""
     from team_settings import setting
@@ -15966,12 +16147,21 @@ def month_line(cfg=None):
 
 
 def known(cfg=None):
-    """True once a commit is recorded green on the machine and on a computer: from then on the machine decides alone."""
+    """True once a commit is recorded green on the machine and on a computer: from then on the machine decides alone. So does a machine that the owner took
+    as the measure (--measure), where no computer of the team can run the tests: the first success there may not wait for one that cannot come."""
+    if measure(ci(cfg)):
+        return True
     seen = {}
     for r in checks_of():
         if r["result"] == "pass" and r.get("tree"):
             seen.setdefault(r["tree"], set()).add(bool(r.get("ci")))
     return any(len(s) == 2 for s in seen.values())
+
+
+def measure(c):
+    """The owner's word that this very machine is the measure, or {}. Another repository or label is another machine."""
+    said = c.get("measure") or {}
+    return said if said and all(said.get(k) == c.get(k) for k in ("repository", "label")) else {}
 
 
 def here_green(commit, tree):
@@ -15981,7 +16171,8 @@ def here_green(commit, tree):
 def new_machine(commit, tree):
     """Why a result of the machine does not count yet, or ""."""
     return "" if known() or here_green(commit, tree) else (
-        f"the CI machine is new to this project, and nobody has compared it: its first result counts beside a green run of the same commit on this computer. Run ../state/checks.sh full --here on commit {commit[:12]}, record it, then record this one")
+        f"the CI machine is new to this project, and nobody has compared it: its first result counts beside a green run of the same commit on this computer. Run ../state/checks.sh full --here on commit {commit[:12]}, record it, then record this one. Where no computer of the team can run the tests (a database, a program or a processor that only the machine has) that run cannot come: "
+        f"ask the owner to take the machine as the measure, once: team.py ci {HUB} --measure \"<why it cannot run here>\" --owner-said \"<the owner's words>\"")
 
 
 def recordable(a, facts, tree):
@@ -16196,6 +16387,15 @@ def cmd_ci(a):
         save(cfg)
         journal(a.role, "setting", key="checks.ci.may_push")
         return print(f"RECORDED: checks.sh may push new branches that begin with {c['prefix']}. Pushes to the main branch and pushes with force stay refused. Taken back: team.py setting {HUB} --key checks.ci.may_push --value '{{}}'")
+    if a.measure:
+        if a.role != HUB or not (a.owner_said or "").strip() or len(a.measure.split()) < 3:
+            raise Refused(f"To take the machine as the measure is the owner's to say, and the {HUB} records it with the reason in three words or more: team.py ci {HUB} --measure \"<why no computer of the team can run the tests>\" --owner-said \"<the owner's words>\"")
+        if lack(c):
+            raise Refused(lack(c))
+        cfg.setdefault("checks", {}).setdefault("ci", {})["measure"] = {"repository": c["repository"], "label": c["label"], "why": a.measure, "owner_said": a.owner_said, "time": now()}
+        save(cfg)
+        journal(a.role, "setting", key="checks.ci.measure")
+        return print(f"RECORDED: a result of the machine {c['label']} counts without a run on a computer of the team. It still has to be green. Another machine is compared anew. Taken back: team.py setting {HUB} --key checks.ci.measure --value '{{}}'")
     if a.where or typed:
         checks = cfg.setdefault("checks", {})
         if typed:
@@ -16246,6 +16446,8 @@ def doctor_lines(out, cfg, code):
     labels = h.machines()
     out("NOTE" if labels is None else "ok" if c["label"] in labels else "FAULT", f"the machine label {c['label']}: " + ("not checked, this sign-in may not list the machines" if labels is None else "a machine has it" if c["label"] in labels else f"no machine of the repository has it (there are: {', '.join(labels) or 'none'}; one of the organization or of the code host itself is not in that list)"))
     out("ok" if (c.get("may_push") or {}).get("prefix") == c["prefix"] else "NOTE", f"branches that begin with {c['prefix']}: " + ("the owner allowed the push" if (c.get("may_push") or {}).get("prefix") == c["prefix"] else "the owner has not allowed the push yet, so a person pushes each one (team.py ci coordinator --may-push)"))
+    if measure(c):
+        out("NOTE", f"the machine {c['label']} is the measure by the owner's word, and nobody compared it with a computer: {measure(c)['why']}")
     if c["month_most"] and not c["per_minute"]:
         out("FAULT", "checks.ci.month_most is set and checks.ci.per_minute is not, so nobody can add up the cost")
     remote, merge = remote_of(code, c["repository"]), cfg.get("merge") or {}
@@ -16862,7 +17064,7 @@ PROTOCOL = {
 }
 TYPES, RESULTS = list(PROTOCOL), ["done", "PASS", "NOT PASS"]
 HUB = "coordinator"
-HUB_FILES = {"check_arch.py", "check_safe.py", "team_checks.py", "team_local.py", "team_copies.py", "team_only.py", "team_shell.py", "project.md", "VERSION", "team_intake.py", "lessons.jsonl", "lessons-refused.jsonl", "decisions.jsonl", "config.json", "team.py", "team_core.py", "team_rules.py", "team_cards.py", "team_life.py", "team_sched.py", "team_land.py", "team_proof.py", "team_inbox.py", "team_depth.py", "team_speed.py", "team_chart.py", "team_plan.py", "team_flow.py", "team_loop.py", "team_view.py", "team_hist.py", "team_load.py", "team_queue.py", "team_rest.py", "team_start.py", "team_undo.py", "team_programs.py", "team_prove.py", "team_probes.py", "team_stand.py", "team_design.py", "team_place.py", "team_journey.py", "team_batch.py", "team_owed.py", "team_content.py", "test_outside.py", "test_busy.sh", "team_joined.py", "team_main.py", "team_ran.py", "team_retract.py", "team_ci.py", "team_pace.py", "team_lists.py", "team_slots.py", "team_host.py", "team_fresh.py", "team_papers.py", "team_short.py", "team_tests.py", "team_still.py", "team_effect.py", "team_permit.py", "team_top.py", "test_top.py", "test_prove.py", "team_train.py", "team_route.py", "team_even.py", "team_due.py", "team_awake.py", "team_brief.py", "team_send.py", "team_arch.py", "team_owner.py", "team_gate.py", "team_dash.py", "team_facts.py", "team_page.py", "team_check.py", "team_merge.py", "team_bulk.py", "team_doctor.py", "speed.sh", "CHECKSUMS", "import_plan.py", "import_read.py", "checks.sh", "gate.sh", "limits.sh", "test_tools.sh", "e2e.sh", "selftest.sh", "attack.sh", "states.py", "sync.sh", "run.sh", ".gitattributes", ".gitignore", "README.md", "team_agent.py", "team_board.py", "team_docs.py", "team_evid.py", "team_gap.py", "team_kept.py", "team_earlier.py", "team_ahead.py", "team_reach.py", "team_room.py", "team_project.py", "team_roles.py", "team_settings.py"}
+HUB_FILES = {"check_arch.py", "check_safe.py", "team_checks.py", "team_local.py", "team_copies.py", "team_only.py", "team_shell.py", "project.md", "VERSION", "team_intake.py", "lessons.jsonl", "lessons-refused.jsonl", "decisions.jsonl", "config.json", "team.py", "team_core.py", "team_rules.py", "team_cards.py", "team_life.py", "team_sched.py", "team_land.py", "team_proof.py", "team_inbox.py", "team_depth.py", "team_speed.py", "team_chart.py", "team_plan.py", "team_flow.py", "team_loop.py", "team_view.py", "team_hist.py", "team_load.py", "team_queue.py", "team_rest.py", "team_start.py", "team_undo.py", "team_programs.py", "team_prove.py", "team_probes.py", "team_stand.py", "team_design.py", "team_place.py", "team_journey.py", "team_batch.py", "team_owed.py", "team_content.py", "test_outside.py", "test_busy.sh", "team_joined.py", "team_carry.py", "team_main.py", "team_ran.py", "team_retract.py", "team_ci.py", "team_pace.py", "team_lists.py", "team_slots.py", "team_host.py", "team_fresh.py", "team_papers.py", "team_short.py", "team_tests.py", "team_still.py", "team_effect.py", "team_permit.py", "team_top.py", "test_top.py", "test_prove.py", "team_train.py", "team_route.py", "team_even.py", "team_due.py", "team_awake.py", "team_brief.py", "team_send.py", "team_arch.py", "team_owner.py", "team_gate.py", "team_dash.py", "team_facts.py", "team_page.py", "team_check.py", "team_merge.py", "team_bulk.py", "team_doctor.py", "speed.sh", "CHECKSUMS", "import_plan.py", "import_read.py", "checks.sh", "gate.sh", "limits.sh", "test_tools.sh", "e2e.sh", "selftest.sh", "attack.sh", "states.py", "sync.sh", "run.sh", ".gitattributes", ".gitignore", "README.md", "team_agent.py", "team_board.py", "team_docs.py", "team_evid.py", "team_gap.py", "team_kept.py", "team_earlier.py", "team_ahead.py", "team_reach.py", "team_room.py", "team_project.py", "team_roles.py", "team_settings.py"}
 STATUS_KEYS = ["role", "task", "step", "doing", "next", "blocked", "needs_coordinator", "updated"]
 CARD_KEYS = ["task", "title", "status", "step", "held_by", "next", "blocked", "updated"]
 STALE_AFTER = timedelta(hours=24)
@@ -18278,6 +18480,9 @@ def cmd_doctor(a):
     else:
         out("NOTE", "no role is stored in this folder yet: each chat stores its own with .claude/hooks/session-start.sh <role>")
     state_lines(out)
+    from team_checks import first_green
+    if first_green():   # said by the records alone: no code folder is needed for it
+        out("NOTE", first_green()[2:])
     code = code_folder(a.code)
     if code is None:
         out("NOTE", "the code folder of this state folder was not found, so the hooks, skills and allow list were not looked at: team.py doctor --code <folder>")
@@ -19018,8 +19223,8 @@ def unread_tests(task):
 
 
 def reported(task, builder):
-    """The commit the builder named last on this task, or a later one of a PASS that adds the reviewer's own tests to it; or None."""
-    named = [m for m in thread(task) if (m["from"] == builder and (m["type"] == "handover" or m.get("refs", {}).get("replaces")) or m.get("own_tests") or m["type"] == "assign" and m["refs"].get("for") == "difference") and m.get("refs", {}).get("commit")]   # a word on another commit is no report; one after a PASS is, and the reviewer got the difference to check
+    """The commit the builder named last on this task, or a later one of a PASS: with the reviewer's own tests, or a joined commit that holds it unchanged; or None."""
+    named = [m for m in thread(task) if (m["from"] == builder and (m["type"] == "handover" or m.get("refs", {}).get("replaces")) or m.get("own_tests") or m.get("joined") or m["type"] == "assign" and m["refs"].get("for") == "difference") and m.get("refs", {}).get("commit")]   # a word on another commit is no report; one after a PASS is, and the reviewer got the difference to check
     return named[-1]["refs"]["commit"] if named else None
 
 
@@ -19088,7 +19293,7 @@ def returned(card):
     return (moved[0]["seq"] - 1, f"{moved[0]['id']} names commit {moved[0]['refs']['commit']} and the PASS stands on {on}") if moved else None
 
 
-def stale_pass(task):
+def stale_pass(task, root=None):
     """Why the PASS of a task no longer counts: its pull request moved to another commit afterwards. None when it counts."""
     if any((ROOT / "landed").glob(f"{task}--*.json")):   # merged once: what is reported later belongs to another pull request
         return None
@@ -19101,9 +19306,13 @@ def stale_pass(task):
         return f"Task {task} cannot be merged: {returned(card)[1]}. Its reviewer gives a new verdict first"
     pr = (seen[-1]["refs"].get("pr") if seen else None) or card.get("pr")
     head, commit = head_of(pr, messages) if pr else reported(task, builder_of(card)), verified(task)
-    if head and commit and not same(head, commit):
+    joined = (seen[-1].get("joined") if seen else None) or {}
+    if head and commit and not same(head, commit) and not same(head, joined.get("reported")):
         return (f"Task {task} cannot be merged: {'pull request ' + str(pr) if pr else 'its builder'} moved to commit {head} after the PASS on {commit}. The reviewer "
                 f"checks the difference and verifies the points on {head}")
+    if joined:
+        why = next(filter(None, emit("joined-waits", task, joined, root)), "")
+        return f"Task {task} cannot be merged: {why}" if why else None
     return None
 
 
@@ -19204,6 +19413,13 @@ def list_steps(card):
 
 
 def run_lack(card, move, given=None):
+    """What `run_missing` says, and in a project where no check was ever green what comes first."""
+    from team_checks import first_green
+    said = run_missing(card, move, given)
+    return said and said + first_green()
+
+
+def run_missing(card, move, given=None):
     """The run of the project's checks a hand-over stands on, where the project names the command (checks.quick, checks.full):
     the builder's report on a commit needs the quick check of that commit, recorded by the builder; a PASS needs one
     recorded pass of the full check on the tree of its commit, by any role, once. A text when it is missing; a project
@@ -19769,7 +19985,7 @@ def handover_rules(a, card):
             out.update({"ran_nowhere": lost} if lost else {})
     if (a.result == "done" and card.get("builder") == a.role or a.result == "PASS" and card.get("reviewer") == a.role) and (card.get("adds") or settings().get("counters")):
         from team_land import added_only
-        out["adds"] = added_only(card, commit_of(a))
+        out["adds"] = added_only(card, getattr(a, "reported_as", None) or commit_of(a))   # of a joined commit the task's own part: the others may change the file
     if a.result == "done" and builder_of(card) == a.role and card.get("kind") != "documents":
         from team_evid import list_hash, list_of   # a report names the list it was built to: its revision and the hash of its text
         out.update(list_revision=list_of(a.task).get("revision", 0), list_hash=list_hash(a.task))
@@ -20239,7 +20455,7 @@ def landed_ready(a):
     cfg = settings()
     from team_evid import stale_pass
     from team_evid import verdicts
-    why = close_problem(cfg, a.task) or stale_pass(a.task)
+    why = close_problem(cfg, a.task) or stale_pass(a.task, a.root)
     if why:
         raise Refused(why.replace("cannot close", "cannot be merged"))
     from team_life import CLOSE, REFRESH, SELECT, stage_of
@@ -20260,7 +20476,7 @@ def landed_ready(a):
     there = root and git(root, "rev-parse", "--verify", "-q", a.commit + "^{commit}")
     sides = (git(root, "rev-list", "--parents", "-n", "1", there) or "").split()[1:] if there else []
     sides += [proof["head"]] if len(sides) == 1 and not before and git(root, "rev-parse", "--verify", "-q", (proof.get("head") or "-") + "^{commit}") else []   # a squash names one side only
-    lack = join_lack(root, there, None if before else tasks, sides, a.task) if sides else ""
+    lack = join_lack(root, there, None if before else [*tasks, *(proof.get("joined") or {}).get("with", {})], sides, a.task) if sides else ""
     if lack:
         raise Refused(f"Task {a.task} cannot be recorded as merged: {lack}")
     from team_evid import run_lack
@@ -21096,7 +21312,7 @@ taken back on that branch, which the files say and not the words of a commit; no
 since, which is a question and no lack; off it by a decision or by a later task; or decided off it and still there."""
 import re
 
-from team_core import HUB, ROOT, Refused, load, on, records
+from team_core import HUB, ROOT, Refused, emit, load, on, records
 from team_depth import PROVEN
 from team_effect import allowed, command, without
 from team_content import BACK, REPLACED, THERE, UNKNOWN, UNSURE, at_hand, fates, owners
@@ -21130,7 +21346,7 @@ def not_ready(root, card, commit):
     from team_owner import hold_text
     from team_settings import settings
     dev, _ = branch_names()
-    why = hold_text(card) or close_problem(settings(), card["task"]) or stale_pass(card["task"])
+    why = hold_text(card) or close_problem(settings(), card["task"]) or stale_pass(card["task"], root)
     late = "" if why else base_problem(Namespace(task=card["task"], branch=dev, commit=commit, head=commit, root=root), commit) or ""
     return why or late, bool(late) and git(root, "rev-parse", "--verify", "-q", commit + "^{commit}") is not None
 
@@ -21179,6 +21395,9 @@ def newer_commit(card, commit):
         return ""
     after = lambda tip: int(git(root, "rev-list", "--count", f"{full}..{tip}") or 0)
     head, name = min(ends, key=lambda e: (after(e[0]), e[1]))
+    if any(joined for joined, _ in emit("carried", card["task"], full, head, root)):
+        return (f"the branch {name} is at {head[:12]}, where this work was joined with other reported work, unchanged. Judge it there: verify each point on {head[:12]} and give the verdict with "
+                f"--ref commit={head[:12]}. Nobody has to name that commit first")
     return (f"a newer commit exists: the branch {name} is at {head[:12]}, {after(head)} after {full[:12]}. Judge the change instead: read git diff {full[:12]} {head[:12]} and verify each point on {head[:12]}, once its builder "
             f"named it. Ask for that: team.py send {card['held_by']} --to {HUB} --type question --task {card['task']} --subject \"the branch went on after the report\" --need \"{builder_of(card)} names {head[:12]}: "
             f"team.py send {builder_of(card)} --to {HUB} --type info --task {card['task']} --subject 'the branch goes on' --ref replaces={full[:12]} --ref commit={head[:12]}\"")
@@ -21576,7 +21795,7 @@ import subprocess
 
 from datetime import datetime, timezone
 
-from team_core import ROOT, Refused, load
+from team_core import ROOT, Refused, emit, load
 from team_settings import LIMITS
 
 
@@ -21916,9 +22135,14 @@ def head_proof(a, verdict):
     if one and one == two:
         print(f"PROOF the verdict's commit {verdict} and the merged head {head} give the same tree on the base {base[:12]}: {one} and {two}.")
         return {"head": head, "base": base, "tree": one, "checked": "repository"}
+    joined, why = next(iter(emit("carried", a.task, full(verdict), full(a.head or a.commit), root, merged=not a.head)), (None, "nothing here can compare them"))
+    why = next(filter(None, emit("joined-waits", a.task, joined, root)), "") if joined else why
+    if joined and not why:
+        print(f"PROOF {(a.head or a.commit)[:12]} holds the verdict's commit {verdict} unchanged: everything else in it is the accepted work of task {', '.join(joined['with']) or '(none)'}, joined by git alone.")
+        return {"head": full(verdict), "base": base, "joined": joined, "checked": "repository"}
     raise Refused(f"Task {a.task} cannot be recorded as merged: the verdict is for commit {verdict} and the merged head is {head}; merged into the base "
                   f"{(base or 'unknown')[:12]} they give the trees {one or 'none (git could not merge it)'} and {two or 'none (git could not merge it)'}. "
-                  f"The reviewer verifies the points on {head}, then the merge is recorded")
+                  f"The reviewer verifies the points on {head}, then the merge is recorded. As work joined with others it does not count: {why}")
 
 
 def base_problem(a, verdict):
@@ -21940,7 +22164,8 @@ def base_problem(a, verdict):
         shared = mine & set(card_components(load(ocard)) or []) if ocard.exists() else set()
         if not shared:
             continue
-        holds = git(a.root, "merge-base", "--is-ancestor", other["commit"], a.head or verdict) is not None if a.root else None
+        inside = lambda commit: git(a.root, "merge-base", "--is-ancestor", commit, a.head or verdict) is not None
+        holds = inside(other["commit"]) or bool(other.get("head")) and inside(other["head"]) if a.root else None   # its merge, or the very work that was merged: joined before the points were verified, nothing came after them
         late = bool(other.get("at")) and other["at"] > seen   # merged after the last result of this task was recorded
         if holds is False or (holds is None and late):
             return (f"Task {a.task} cannot be merged as it is: task {other['task']} changed the component {sorted(shared)[0]} on {a.branch} "
@@ -28315,7 +28540,7 @@ from pathlib import Path
 
 from team_ahead import rest_of
 from team_arch import pass_problem
-from team_core import HUB, ROOT, Refused, card_of, load, now, post, records, send_fault, twice, there
+from team_core import HUB, ROOT, Refused, card_of, emit, load, now, post, records, send_fault, twice, there
 from team_evid import builder_of, counted, reported, retraction, same
 from team_flow import followup, handover_rules, subject_check
 from team_inbox import assign, cmd_reflect, put_ack, put_status, refs_of
@@ -28365,10 +28590,15 @@ def handover_check(a, card):
     if a.result == "PASS" and pass_problem(a.task, next(iter(commits))):
         raise Refused(pass_problem(a.task, next(iter(commits))))
     told = reported(a.task, builder_of(card)) if a.result == "PASS" and not getattr(a, "own_test", None) else None   # with tests of its own the reviewer names a later commit, which own_tests checks
+    joined = {}
     if told and not same(told, next(iter(commits))):
-        raise Refused(f"PASS is for the commit the builder reported. {builder_of(card)} reported {told}, and the points are verified on {next(iter(commits))}. "
-                      f"Verify the points on {told}, or the builder reports the other commit first")
-    return handover_rules(a, card)
+        from team_land import repository
+        joined, why = next(iter(emit("carried", a.task, told, next(iter(commits)), repository(None))), (None, "nothing here can compare them"))
+        if not joined:
+            raise Refused(f"PASS is for the commit the builder reported. {builder_of(card)} reported {told}, and the points are verified on {next(iter(commits))}: {why}. "
+                          f"Verify the points on {told}, or the builder reports the other commit first")
+        a.reported_as = joined["reported"]
+    return {**handover_rules(a, card), **({"joined": joined} if joined else {})}
 
 
 def cmd_finish(a):
@@ -30126,7 +30356,8 @@ def said_by(task, role):
 
 
 def told(tasks=None):
-    """What reports and verdicts named as gone, of these tasks or of all: [the test, file or folder]."""
+    """What reports and verdicts named as gone, of these tasks (and of those they were joined with before the verdict) or of all: [the test, file or folder]."""
+    tasks = tasks if tasks is None else {*tasks, *(t for m in records("message") if m["task"] in tasks and m.get("joined") for t in m["joined"].get("with") or {})}
     return [k for m in records("message") if isinstance(m.get("tests_gone"), dict) and (tasks is None or m["task"] in tasks) for k in m["tests_gone"]]
 
 
@@ -30479,14 +30710,14 @@ def join(root, base, picked):
         if not head:
             out.append((card, f"commit {commit} is not in {root}: git fetch there, or the builder pushes it", False))
             continue
-        both = next((t for t, parts in inside if parts & set(card_components(card) or [])), None)
+        both = next((t for t, parts, theirs in inside if parts & set(card_components(card) or []) and git(root, "merge-base", "--is-ancestor", theirs, head) is None), None)   # verified on a commit that holds the other one: nothing is overtaken
         if both:
             out.append((card, f"it changes the same component as task {both}, which goes first: then its branch is brought up to date and its points are verified again", False))
             continue
         tree = tree_on(root, at, head)
         if not tree:
             alone = tree_on(root, base, head)
-            out.append((card, "it conflicts with the development branch" if not alone else f"it conflicts with task {', '.join(t for t, _ in inside)}, which goes first", not alone))
+            out.append((card, "it conflicts with the development branch" if not alone else f"it conflicts with task {', '.join(t for t, *_ in inside)}, which goes first", not alone))
             continue
         when = max(int(git(root, "show", "-s", "--format=%ct", c)) for c in (at, head))
         env = {**os.environ, "GIT_AUTHOR_DATE": f"{when} +0000", "GIT_COMMITTER_DATE": f"{when} +0000"}
@@ -30499,7 +30730,7 @@ def join(root, base, picked):
             out.append((card, lack, True))
             continue
         at = done.stdout.strip()
-        inside.append((task, set(card_components(card) or [])))
+        inside.append((task, set(card_components(card) or []), head))
     return at, out
 
 
@@ -32746,6 +32977,7 @@ import sys, time; sys.path.insert(0, '$HERE'); from pathlib import Path; import 
 OUT=$(python3 "$HERE/states.py" 8 300 2>&1); RC=$?
 check "R33: eight generated projects, each stepped until nothing moves: all end, or one line names the task, the reason and a command that works (states.py)" eval 'code 0 && has "^8 generated projects, 0 at fault"'
 for SEED in 25 51 83; do OUT=$(python3 "$HERE/states.py" 1 $SEED 2>&1); RC=$?; check "R33: the generated project $SEED, which once stood still, ends" code 0; done
+for SEED in 1 3; do OUT=$(KIT_STATES_STRICT=1 python3 "$HERE/states.py" 1 $SEED 2>&1); RC=$?; check "3.3: the first time: an empty project ($SEED) under every strict rule at once reaches its last task by the printed commands" code 0; done
 OUT=$(KIT_STATES_LATER=1 python3 "$HERE/states.py" 1 40 2>&1); RC=$?; check "a way back: a tool reads what a made-up later version saved, with a field nobody knows in every kept file, at the top and nested, and a new kind of record, message, event and setting; a write drops none (states.py)" code 0
 OUT=$(python3 "$HERE/test_prove.py" 2>&1); RC=$?; check "M20: a proof on real small projects: a queue, a time limit, a stop in the middle, a patch that leaves the copy (test_prove.py)" eval 'code 0 && has "^[0-9]+ cases, 0 failed"'
 OUT=$(python3 "$HERE/test_top.py" 2>&1); RC=$?; check "N5: the head of the page with every number at its edge (test_top.py)" eval 'code 0 && has "^[0-9]+ cases, 0 failed"'
@@ -32996,6 +33228,7 @@ if __name__ == "__main__":
 | Any agent | `team.py ci <role> [--branches]` | Nothing; where the heavy tests run, the month's minutes and cost, the last runs |
 | Coordinator | `team.py ci coordinator --where local\|ci\|ci-then-local [--repository <owner/name> --workflow <file> --label <label> --month-most <money> --per-minute <money> --jobs N]` | Where the heavy tests run |
 | Coordinator | `team.py ci coordinator --may-push --owner-said "..."`, `team.py ci coordinator --clean` | The owner's right for branches that begin with `check/`; takes away those whose run is recorded |
+| Coordinator | `team.py ci coordinator --measure "<why>" --owner-said "..."` | The owner takes the CI machine as the measure, because no computer of the team can run the tests. Its runs still have to be green |
 | Reviewer of the task, or the coordinator | `team.py retract <role> NN --reason "..."` | A PASS that is not merged yet is taken back, and the card goes to its review again |
 | The role that ran it | `team.py retract <role> NN --proof <id> --reason "..."` | A proof tried on the wrong commit is void |
 | Reviewer of the task | `team.py list-read <role> NN --change --evidence "..."` | One step for a small change of a list that was read already |
@@ -33170,6 +33403,29 @@ if __name__ == "__main__":
 
 # Part 4: what is proven and what is not
 
+## Proven by a run of 3.3
+
+Every suite was run on the sources of 3.3 on 30 December 2026, on Linux only (4 processors, Python 3.13, git 2.43, bash 5).
+
+| What | Result |
+|---|---|
+| `selftest.sh` | `670 cases, 0 failed.` |
+| `test-hooks.sh` | `431 cases, 0 failed.` |
+| `e2e.sh`, all four forms | passed |
+| `test_tools.sh`, with `speed.sh` and `test_prove.py` | `210 cases, 1 failed`: the speed test, see below |
+| `test-probes.py`, `test-bound.sh` | `170 cases, 0 failed.`, `13 cases, 0 failed.` |
+| `check_arch.py`, `check_safe.py`, `check-skills.sh --kit` | `22 rules, 0 broken.`, `22 scripts, 0 faults.`, `9 skill files, 0 faults.` |
+| `attack.sh` | `2201 cases, 0 failed.` |
+| `test-install.sh`, with the upgrades from 2.0, 3.0, 3.1, 3.1.1, 3.2 and 3.2.1, and back | `294 cases, 0 failed.` |
+
+**The speed test failed, and 3.2.1 failed it too on the same computer.** With 1,700 cards the first `brief` of the coordinator took 1.06 seconds; the limit is 1. Run in turn that day, 3.2.1 took 1.05 to 1.64 seconds and 3.3 took 1.05 to 2.15, and the computer became slower while it was measured. So the work was counted in place of the time: `brief` makes 2,710,975 function calls in 3.2.1 and 2,711,275 in 3.3, `cycle` 2,081,714 and 2,081,990. 3.3 is not slower. The first run of a command also prepares the tool; that step stands close to the limit in both.
+
+**New cases.** `attack.sh` part 51 (21 cases) follows finished tasks that are joined before their verdict or before their merge, and a page whose upload is lost; 17 of the 21 fail on 3.2.1. Part 52 and five cases of part 47 are about the first time.
+
+**The first time.** 16 empty projects were made at random and stepped to their last task by the commands that the tool prints, with every strict rule switched on together (`KIT_STATES_STRICT=1 states.py`): none stood still. Two of them run in `test_tools.sh`. That test plays the roles by script and has no CI machine; the way of a new CI machine is in part 47, with a stand-in for the code host.
+
+**3.2.1 on a Mac** (macOS 26, Apple silicon, bash 3.2, Python 3.15, git 2.54), an independent run: the repaired tests (`attack.sh` part 50, 9 cases, 0 failed), an install of 3.2, the upgrade to 3.2.1, the way back and the upgrade again, all without a failure; the checksum was right and the doctor found no fault. Only part 50 of the suites was run there.
+
 ## Proven by a run of 3.2.1
 
 3.2.1 repairs the speed of two steps and changes no answer. Every suite was run on its sources on 29 December 2026, on Linux only (4 processors, Python 3.13, git 2.43, bash 5).
@@ -33189,7 +33445,7 @@ if __name__ == "__main__":
 
 **The brief of the coordinator** with 1,700 cards, five runs each, the middle one: 0.59 seconds in 3.1.1, 0.83 in 3.2, 0.61 in 3.2.1. The first run on a computer, which also prepares the tool, takes about a second in 3.1.1 and in 3.2.1, close to the limit of `speed.sh`. On 200,000 pairs of cards made at random the repaired step gave the same answers.
 
-**3.2 on a Mac** (macOS 26, Apple silicon, 18 processors, bash 3.2, Python 3.15, git 2.54), an independent run on 29 December 2026: `test-hooks.sh` 431 cases and `selftest.sh` 670 cases, 0 failed; `attack.sh` 2,159 cases, 1 failed. The one was a fault of the test: it copied a program of the system, and macOS stops such a copy at once. An install of 3.1.1, the upgrade to 3.2, the way back and the upgrade again worked, and the doctor found no fault. Three cases cannot run there: two with a mounted folder, one with a file name that is not UTF-8. The test is repaired in 3.2.1 and copies no program any more; 3.2.1 itself was not run on a Mac.
+**3.2 on a Mac** (macOS 26, Apple silicon, 18 processors, bash 3.2, Python 3.15, git 2.54), an independent run on 29 December 2026: `test-hooks.sh` 431 cases and `selftest.sh` 670 cases, 0 failed; `attack.sh` 2,159 cases, 1 failed. The one was a fault of the test: it copied a program of the system, and macOS stops such a copy at once. An install of 3.1.1, the upgrade to 3.2, the way back and the upgrade again worked, and the doctor found no fault. Three cases cannot run there: two with a mounted folder, one with a file name that is not UTF-8. The test is repaired in 3.2.1 and copies no program any more; what 3.2.1 did there stands above.
 
 The same run showed that `attack.sh` printed six results more than it counted: they stand in a subshell, and a failure there would have been printed and not counted. Now what is printed is counted too. A failure planted there gave `0 failed` before and `1 failed` now.
 
@@ -33306,8 +33562,8 @@ Speed limits live in one suite, `speed.sh`, which is run alone on a quiet comput
 - The guard with settings it cannot read was run with a `config.json` cut in the middle and with a state folder without the tool; other ways a settings file can be wrong were not run.
 - The state "stalled" after 6 and 24 hours was run by setting the time in a record by hand, not by waiting.
 - The lock for full checks on one computer was run with stand-in commands and a load given to the test, not with real test suites of several roles at once.
-- No team of real chats has run 3.2 or 3.2.1. Two teams ran 3.1. The rules that 3.1.1 and 3.2 add were run by scripts only.
-- Nothing ran on Windows, and 3.2.1 did not run on a Mac. What 3.2 did there stands above. On a Mac `test-hooks.sh` of 3.1.1 passed (431 cases) and `attack.sh` of 3.1.1 had no failed case, but 11 of its cases were not run in that run (see above); run alone they passed.
+- No team of real chats has run 3.2, 3.2.1 or 3.3. Two teams ran 3.1. The rules that 3.1.1 and 3.2 add were run by scripts only.
+- Nothing ran on Windows, and 3.3 did not run on a Mac. What 3.2 and 3.2.1 did there stands above. On a Mac `test-hooks.sh` of 3.1.1 passed (431 cases) and `attack.sh` of 3.1.1 had no failed case, but 11 of its cases were not run in that run (see above); run alone they passed.
 - A CI machine with a real, long test suite, a database run there, several runs side by side, and the price of a month.
 - The scheduler and the table of moves were run by scripts with a stand-in for the agent command. How the teams that ran 3.1 used `schedule = auto` was not measured.
 - The merge record with `--root`: run on a small repository made by the test, with merge commits. A squash merge gives another tree than the verdict's commit only when the base moved; that case was run once, in the test of the second change to one component.

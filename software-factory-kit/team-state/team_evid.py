@@ -137,8 +137,8 @@ def unread_tests(task):
 
 
 def reported(task, builder):
-    """The commit the builder named last on this task, or a later one of a PASS that adds the reviewer's own tests to it; or None."""
-    named = [m for m in thread(task) if (m["from"] == builder and (m["type"] == "handover" or m.get("refs", {}).get("replaces")) or m.get("own_tests") or m["type"] == "assign" and m["refs"].get("for") == "difference") and m.get("refs", {}).get("commit")]   # a word on another commit is no report; one after a PASS is, and the reviewer got the difference to check
+    """The commit the builder named last on this task, or a later one of a PASS: with the reviewer's own tests, or a joined commit that holds it unchanged; or None."""
+    named = [m for m in thread(task) if (m["from"] == builder and (m["type"] == "handover" or m.get("refs", {}).get("replaces")) or m.get("own_tests") or m.get("joined") or m["type"] == "assign" and m["refs"].get("for") == "difference") and m.get("refs", {}).get("commit")]   # a word on another commit is no report; one after a PASS is, and the reviewer got the difference to check
     return named[-1]["refs"]["commit"] if named else None
 
 
@@ -207,7 +207,7 @@ def returned(card):
     return (moved[0]["seq"] - 1, f"{moved[0]['id']} names commit {moved[0]['refs']['commit']} and the PASS stands on {on}") if moved else None
 
 
-def stale_pass(task):
+def stale_pass(task, root=None):
     """Why the PASS of a task no longer counts: its pull request moved to another commit afterwards. None when it counts."""
     if any((ROOT / "landed").glob(f"{task}--*.json")):   # merged once: what is reported later belongs to another pull request
         return None
@@ -220,9 +220,13 @@ def stale_pass(task):
         return f"Task {task} cannot be merged: {returned(card)[1]}. Its reviewer gives a new verdict first"
     pr = (seen[-1]["refs"].get("pr") if seen else None) or card.get("pr")
     head, commit = head_of(pr, messages) if pr else reported(task, builder_of(card)), verified(task)
-    if head and commit and not same(head, commit):
+    joined = (seen[-1].get("joined") if seen else None) or {}
+    if head and commit and not same(head, commit) and not same(head, joined.get("reported")):
         return (f"Task {task} cannot be merged: {'pull request ' + str(pr) if pr else 'its builder'} moved to commit {head} after the PASS on {commit}. The reviewer "
                 f"checks the difference and verifies the points on {head}")
+    if joined:
+        why = next(filter(None, emit("joined-waits", task, joined, root)), "")
+        return f"Task {task} cannot be merged: {why}" if why else None
     return None
 
 
@@ -323,6 +327,13 @@ def list_steps(card):
 
 
 def run_lack(card, move, given=None):
+    """What `run_missing` says, and in a project where no check was ever green what comes first."""
+    from team_checks import first_green
+    said = run_missing(card, move, given)
+    return said and said + first_green()
+
+
+def run_missing(card, move, given=None):
     """The run of the project's checks a hand-over stands on, where the project names the command (checks.quick, checks.full):
     the builder's report on a commit needs the quick check of that commit, recorded by the builder; a PASS needs one
     recorded pass of the full check on the tree of its commit, by any role, once. A text when it is missing; a project

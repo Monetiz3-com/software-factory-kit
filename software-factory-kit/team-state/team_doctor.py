@@ -158,6 +158,9 @@ def cmd_doctor(a):
     else:
         out("NOTE", "no role is stored in this folder yet: each chat stores its own with .claude/hooks/session-start.sh <role>")
     state_lines(out)
+    from team_checks import first_green
+    if first_green():   # said by the records alone: no code folder is needed for it
+        out("NOTE", first_green()[2:])
     code = code_folder(a.code)
     if code is None:
         out("NOTE", "the code folder of this state folder was not found, so the hooks, skills and allow list were not looked at: team.py doctor --code <folder>")
