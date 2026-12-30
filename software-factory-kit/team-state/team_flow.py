@@ -215,7 +215,7 @@ def handover_rules(a, card):
             out.update({"ran_nowhere": lost} if lost else {})
     if (a.result == "done" and card.get("builder") == a.role or a.result == "PASS" and card.get("reviewer") == a.role) and (card.get("adds") or settings().get("counters")):
         from team_land import added_only
-        out["adds"] = added_only(card, commit_of(a))
+        out["adds"] = added_only(card, getattr(a, "reported_as", None) or commit_of(a))   # of a joined commit the task's own part: the others may change the file
     if a.result == "done" and builder_of(card) == a.role and card.get("kind") != "documents":
         from team_evid import list_hash, list_of   # a report names the list it was built to: its revision and the hash of its text
         out.update(list_revision=list_of(a.task).get("revision", 0), list_hash=list_hash(a.task))

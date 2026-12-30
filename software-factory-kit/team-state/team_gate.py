@@ -182,7 +182,7 @@ def landed_ready(a):
     cfg = settings()
     from team_evid import stale_pass
     from team_evid import verdicts
-    why = close_problem(cfg, a.task) or stale_pass(a.task)
+    why = close_problem(cfg, a.task) or stale_pass(a.task, a.root)
     if why:
         raise Refused(why.replace("cannot close", "cannot be merged"))
     from team_life import CLOSE, REFRESH, SELECT, stage_of
@@ -203,7 +203,7 @@ def landed_ready(a):
     there = root and git(root, "rev-parse", "--verify", "-q", a.commit + "^{commit}")
     sides = (git(root, "rev-list", "--parents", "-n", "1", there) or "").split()[1:] if there else []
     sides += [proof["head"]] if len(sides) == 1 and not before and git(root, "rev-parse", "--verify", "-q", (proof.get("head") or "-") + "^{commit}") else []   # a squash names one side only
-    lack = join_lack(root, there, None if before else tasks, sides, a.task) if sides else ""
+    lack = join_lack(root, there, None if before else [*tasks, *(proof.get("joined") or {}).get("with", {})], sides, a.task) if sides else ""
     if lack:
         raise Refused(f"Task {a.task} cannot be recorded as merged: {lack}")
     from team_evid import run_lack

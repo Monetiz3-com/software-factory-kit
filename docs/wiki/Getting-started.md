@@ -16,7 +16,7 @@ Give the project a parent folder of its own. The kit puts the folders `state` an
 Put the installer file beside your project folder. Then, inside the project folder:
 
 ```bash
-KIT=../software-factory-kit-3.2.1.sh
+KIT=../software-factory-kit-3.3.sh
 bash "$KIT" . dev
 ```
 

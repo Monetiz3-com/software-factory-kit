@@ -1,4 +1,4 @@
-# Software Factory Kit 3.2.1: architecture
+# Software Factory Kit 3.3: architecture
 
 This document is the plan every change of the kit is held against. A change that fits none of the parts named here
 is not built until a part is widened on purpose, in this document first. It is written for any project.
@@ -118,7 +118,7 @@ layer 22: team_even  team_gap
 layer 21: import_plan  team_route  team_train
 layer 20: team_batch  team_bulk  team_facts  team_flow  team_lists  team_local
 layer 19: team_cards  team_speed
-layer 18: team_earlier  team_main  team_plan  team_prove  team_rules
+layer 18: team_carry  team_earlier  team_main  team_plan  team_prove  team_rules
 layer 17: team_docs  team_joined  team_queue
 layer 16: team_ahead  team_ci  team_gate  team_pace  team_proof
 layer 15: team_chart  team_hist  team_place  team_start
@@ -384,6 +384,8 @@ A card takes the rules of the day it starts (its mark `rules`), and keeps them t
 
 | The question | Its owner | What it refuses or owes |
 | --- | --- | --- |
+| Does a joined commit hold the reported work unchanged? | `team_carry.carried`, from git alone: it descends from the reported commit, everything else in it is reported work of other tasks, every join is the one git makes. Asked by the verdict, the refusal of an old commit and the merge record | The verdict or the record is refused with the reason; then the builder names the new commit (`attack.sh` part 51) |
+| Which tasks go together? | `team_carry.alone`: a task judged on a joined commit waits for the PASS of each task joined with it | The candidate leaves it out and names the other task |
 | Is this accepted task on this branch? | `team_joined.answers`: on, never, taken back, unknown, a part is gone, off, off and still there. For work whose commit the branch holds, `team_content.fates` reads the files: do the lines that the task brought still stand, and whose commit took them out. The candidate, the cycle, the page, the doctor and the numbers of delivery read it | An unknown commit, or work that a commit of any wording took out, is never "complete"; a commit by hand that changes its lines takes nothing away; where such commits took out a quarter of it or more with nothing like it in its place, nobody can tell, and that is a question with two true answers (15.9). A decision lets a task stay off a branch only with a typed effect (`team_effect`: `decide --effect`, `--answer`); no program reads its words |
 | What did this test run prove? | `team_ran.proved`: passed, failed by name, never ran | A fault counts as caught only when a failed test is named that the same command also ran and passed without the fault. A name that was not among the passed ones is a build step or a message, no test. A green run that names no passed test is refused (`NOT A PROOF`) with what to do; the doctor reads the same tables and names a project whose tests nobody can read (`test_prove.py`, attack 18) |
 | Which tests has this commit? | `team_tests`: an inventory, by `checks.list_probe` or the test files | A test that is gone stops the report, the verdict, the join and the way to the main branch until it is named with `--gone`; a join is compared with both sides |
@@ -421,6 +423,22 @@ already (a merge on the code host), the merge record names what was left out (`l
 and the task does not go to the main branch before. `candidate <role> NN --prove --on <merge commit>` repeats the proofs there; what no test sees any more is a
 blocker for the coordinator. A record that is read from git, on the main branch, says how the delivery was seen and nothing else: the gate is
 asked where the work joined the development branch. A merge of documents alone holds no code, so nothing of this is asked of it.
+
+### 8.6b The first time
+
+No rule may ask for a proof that only an earlier success could give. Each rule that looks at an earlier result has a way that works in an empty project:
+
+| The rule looks at | The first time |
+|---|---|
+| A CI machine that was compared with a computer | One commit green on both. Where no computer of the team can run the tests: the owner's recorded word that this machine is the measure (`team.py ci coordinator --measure`); its run still has to be green |
+| A green run of the checks on the work of a task | The first task that is green. In a project that is red from its first day the refusal and the doctor say it: one task that only repairs the checks goes first |
+| Planted faults that a test caught | The tests of the task itself; nothing older is asked for |
+| The places a commit ran on (`checks.places`) | Asked before the main branch only, never before the first merge into the development branch; the owner's coordinator may decide for one test or place (`without-run`) |
+| A walk through the product (`checks.journeys`) | On the joined commit itself |
+| A list, a design, a verdict read by another role | A role that did not write it; no record of earlier work is asked of that role |
+| A role that has worked before | None: a chat that never started is named to a person, who starts it |
+
+`states.py` with `KIT_STATES_STRICT=1` starts empty projects with all of these switched on at once and follows the printed commands to the last task (`test_tools.sh`).
 
 ### 8.7 Failed answers
 

@@ -39,14 +39,14 @@ def join(root, base, picked):
         if not head:
             out.append((card, f"commit {commit} is not in {root}: git fetch there, or the builder pushes it", False))
             continue
-        both = next((t for t, parts in inside if parts & set(card_components(card) or [])), None)
+        both = next((t for t, parts, theirs in inside if parts & set(card_components(card) or []) and git(root, "merge-base", "--is-ancestor", theirs, head) is None), None)   # verified on a commit that holds the other one: nothing is overtaken
         if both:
             out.append((card, f"it changes the same component as task {both}, which goes first: then its branch is brought up to date and its points are verified again", False))
             continue
         tree = tree_on(root, at, head)
         if not tree:
             alone = tree_on(root, base, head)
-            out.append((card, "it conflicts with the development branch" if not alone else f"it conflicts with task {', '.join(t for t, _ in inside)}, which goes first", not alone))
+            out.append((card, "it conflicts with the development branch" if not alone else f"it conflicts with task {', '.join(t for t, *_ in inside)}, which goes first", not alone))
             continue
         when = max(int(git(root, "show", "-s", "--format=%ct", c)) for c in (at, head))
         env = {**os.environ, "GIT_AUTHOR_DATE": f"{when} +0000", "GIT_COMMITTER_DATE": f"{when} +0000"}
@@ -59,7 +59,7 @@ def join(root, base, picked):
             out.append((card, lack, True))
             continue
         at = done.stdout.strip()
-        inside.append((task, set(card_components(card) or [])))
+        inside.append((task, set(card_components(card) or []), head))
     return at, out
 
 

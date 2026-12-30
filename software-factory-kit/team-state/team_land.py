@@ -6,7 +6,7 @@ import subprocess
 
 from datetime import datetime, timezone
 
-from team_core import ROOT, Refused, load
+from team_core import ROOT, Refused, emit, load
 from team_settings import LIMITS
 
 
@@ -346,9 +346,14 @@ def head_proof(a, verdict):
     if one and one == two:
         print(f"PROOF the verdict's commit {verdict} and the merged head {head} give the same tree on the base {base[:12]}: {one} and {two}.")
         return {"head": head, "base": base, "tree": one, "checked": "repository"}
+    joined, why = next(iter(emit("carried", a.task, full(verdict), full(a.head or a.commit), root, merged=not a.head)), (None, "nothing here can compare them"))
+    why = next(filter(None, emit("joined-waits", a.task, joined, root)), "") if joined else why
+    if joined and not why:
+        print(f"PROOF {(a.head or a.commit)[:12]} holds the verdict's commit {verdict} unchanged: everything else in it is the accepted work of task {', '.join(joined['with']) or '(none)'}, joined by git alone.")
+        return {"head": full(verdict), "base": base, "joined": joined, "checked": "repository"}
     raise Refused(f"Task {a.task} cannot be recorded as merged: the verdict is for commit {verdict} and the merged head is {head}; merged into the base "
                   f"{(base or 'unknown')[:12]} they give the trees {one or 'none (git could not merge it)'} and {two or 'none (git could not merge it)'}. "
-                  f"The reviewer verifies the points on {head}, then the merge is recorded")
+                  f"The reviewer verifies the points on {head}, then the merge is recorded. As work joined with others it does not count: {why}")
 
 
 def base_problem(a, verdict):
@@ -370,7 +375,8 @@ def base_problem(a, verdict):
         shared = mine & set(card_components(load(ocard)) or []) if ocard.exists() else set()
         if not shared:
             continue
-        holds = git(a.root, "merge-base", "--is-ancestor", other["commit"], a.head or verdict) is not None if a.root else None
+        inside = lambda commit: git(a.root, "merge-base", "--is-ancestor", commit, a.head or verdict) is not None
+        holds = inside(other["commit"]) or bool(other.get("head")) and inside(other["head"]) if a.root else None   # its merge, or the very work that was merged: joined before the points were verified, nothing came after them
         late = bool(other.get("at")) and other["at"] > seen   # merged after the last result of this task was recorded
         if holds is False or (holds is None and late):
             return (f"Task {a.task} cannot be merged as it is: task {other['task']} changed the component {sorted(shared)[0]} on {a.branch} "

@@ -1,5 +1,23 @@
 # Changelog
 
+## 3.3
+
+**Less confirming**
+
+- Finished tasks can be joined before they are checked. The approval counts on the joined version when it holds the reported work unchanged; the builder does not have to confirm it. A line written by hand on the way, or a change that nobody reported, is refused with the reason.
+- A task that was checked together with others goes on only when each of them has its own approval.
+- Every task of one merge is recorded with the same command. The second one needs no extra option.
+
+**Starting for the first time**
+
+- A CI machine that is new to a project can be used by a team whose own computers cannot run the tests. You say so once (`team.py ci coordinator --measure`).
+- In a project whose tests are red from the first day, the tool says what goes first.
+- A new test starts empty projects with every strict rule switched on and follows them to the last task.
+
+**Repaired:** an upload of the dashboard that fails leaves no changed file behind, so the next update goes through.
+
+To upgrade, run the new installer the same way.
+
 ## 3.2.1
 
 **Repaired:** after a very large merge, saves could run into their time limit, and then no chat could save (`NOT SHARED`). It happened in a real project after a merge of 74 pull requests. In a test with 200 files the slow step went from 279 seconds to under one, with the same answers. The brief of the coordinator, which 3.2 had made slower in large projects, is as quick as in 3.1.1 again. Two faults of a test suite, found by a run on a Mac, are repaired as well. Nothing else changed.

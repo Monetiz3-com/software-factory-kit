@@ -167,7 +167,8 @@ def said_by(task, role):
 
 
 def told(tasks=None):
-    """What reports and verdicts named as gone, of these tasks or of all: [the test, file or folder]."""
+    """What reports and verdicts named as gone, of these tasks (and of those they were joined with before the verdict) or of all: [the test, file or folder]."""
+    tasks = tasks if tasks is None else {*tasks, *(t for m in records("message") if m["task"] in tasks and m.get("joined") for t in m["joined"].get("with") or {})}
     return [k for m in records("message") if isinstance(m.get("tests_gone"), dict) and (tasks is None or m["task"] in tasks) for k in m["tests_gone"]]
 
 

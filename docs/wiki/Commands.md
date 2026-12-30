@@ -114,7 +114,7 @@ The builder uses `start`, `status`, `finish`, `note`, `copy` and `checked` from 
 | `team.py candidate merger` | Joins the passed tasks on one commit; the development branch does not move. Task numbers after the role pick some |
 | `team.py candidate merger --prove` | Plants the caught faults of its deep tasks again on that commit |
 | `team.py candidate merger --move` | Moves the development branch to the checked commit and records each merge |
-| `team.py landed merger 03 --branch dev --pr 3 --commit <merge commit> --head <verified commit> --root .` | Records a merge. `--for documents` records the merge of documents |
+| `team.py landed merger 03 --branch dev --pr 3 --commit <merge commit> --root .` | Records a merge, once for each task in it. After a squash: `--head <verified commit>`. `--for documents` records the merge of documents |
 
 ## Quality
 
@@ -175,6 +175,7 @@ You do not need these. They are here so that the list is complete.
 | `team.py ci coordinator --where ci --repository <owner/name> --workflow <file> --label <label> --month-most 20 --per-minute 0.01` | Sends them to a CI machine. `ci-then-local`: to your computer when the machine does not answer |
 | `team.py ci coordinator --where local` | Back to your computer. Every record stays |
 | `team.py ci coordinator --may-push --owner-said "..."` | Records your yes to push branches that begin with `check/`, and nothing else |
+| `team.py ci coordinator --measure "<why>" --owner-said "..."` | Records your word that this machine decides alone, because no computer of the team can run the tests |
 | `team.py ci coordinator --clean` | Deletes the check branches of the kit whose run is recorded |
 | `team.py pace` | Tasks done, the middle time of each step, and where most cards stand |
 | `team.py retract reviewer-1 07 --reason "..."` | Takes back a PASS that is not merged yet |
@@ -194,7 +195,7 @@ You do not need these. They are here so that the list is complete.
 
 ## The installer
 
-`KIT=../software-factory-kit-3.2.1.sh`, in your project folder. `dev` is your development branch.
+`KIT=../software-factory-kit-3.3.sh`, in your project folder. `dev` is your development branch.
 
 | Command | What it does |
 |---|---|

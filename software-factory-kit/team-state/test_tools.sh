@@ -580,6 +580,7 @@ import sys, time; sys.path.insert(0, '$HERE'); from pathlib import Path; import 
 OUT=$(python3 "$HERE/states.py" 8 300 2>&1); RC=$?
 check "R33: eight generated projects, each stepped until nothing moves: all end, or one line names the task, the reason and a command that works (states.py)" eval 'code 0 && has "^8 generated projects, 0 at fault"'
 for SEED in 25 51 83; do OUT=$(python3 "$HERE/states.py" 1 $SEED 2>&1); RC=$?; check "R33: the generated project $SEED, which once stood still, ends" code 0; done
+for SEED in 1 3; do OUT=$(KIT_STATES_STRICT=1 python3 "$HERE/states.py" 1 $SEED 2>&1); RC=$?; check "3.3: the first time: an empty project ($SEED) under every strict rule at once reaches its last task by the printed commands" code 0; done
 OUT=$(KIT_STATES_LATER=1 python3 "$HERE/states.py" 1 40 2>&1); RC=$?; check "a way back: a tool reads what a made-up later version saved, with a field nobody knows in every kept file, at the top and nested, and a new kind of record, message, event and setting; a write drops none (states.py)" code 0
 OUT=$(python3 "$HERE/test_prove.py" 2>&1); RC=$?; check "M20: a proof on real small projects: a queue, a time limit, a stop in the middle, a patch that leaves the copy (test_prove.py)" eval 'code 0 && has "^[0-9]+ cases, 0 failed"'
 OUT=$(python3 "$HERE/test_top.py" 2>&1); RC=$?; check "N5: the head of the page with every number at its edge (test_top.py)" eval 'code 0 && has "^[0-9]+ cases, 0 failed"'

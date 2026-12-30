@@ -24,7 +24,7 @@ You set up a project once, with two commands: see [the start](#a-new-project). T
 Two things hold for the whole page:
 
 ```bash
-KIT=../software-factory-kit-3.2.1.sh
+KIT=../software-factory-kit-3.3.sh
 ```
 
 - `KIT` names the installer file. It lies beside your project folder. Set it once in each new terminal, inside your project folder.
@@ -79,7 +79,7 @@ You see `Made the folder of ...` and `First message for its chat: You are ... Re
 bash "$KIT" . dev
 ```
 
-You see `KEPT your CLAUDE.md` when you have one. The kit's rules are then in `CLAUDE.kit-3.2.1.md`: copy them into your file, keep your own lines, delete the copy. Your `.claude/settings.json` keeps its lines, and the kit's are joined in.
+You see `KEPT your CLAUDE.md` when you have one. The kit's rules are then in `CLAUDE.kit-3.3.md`: copy them into your file, keep your own lines, delete the copy. Your `.claude/settings.json` keeps its lines, and the kit's are joined in.
 
 To keep the team rules out of your `CLAUDE.md`:
 

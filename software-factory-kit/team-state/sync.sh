@@ -96,13 +96,16 @@ on_server() {
 # reading <command of team.py>...: a step of the save that only reads. When it fails the save goes on, and the fault is shown.
 reading() { local OUT; if OUT="$(python3 team.py "$@" 2>&1)"; then [ -z "$OUT" ] || printf '%s\n' "$OUT"; else fault "$1" "$OUT"; fi; }
 fault() { printf 'FAULT %s failed in this save, and the save goes on without it: %s. Tell the coordinator: team.py doctor and this line show where.\n' "$1" "$(printf '%s\n' "$2" | tail -1)"; }
+# page_back: the page as the records hold it. A page that is changed and not shared stops the next git pull of this folder, and it is built again anyway.
+page_back() { git reset -q -- DASHBOARD.html; ! git ls-files --error-unmatch DASHBOARD.html >/dev/null 2>&1 || git checkout -q -- DASHBOARD.html; }
 share_page() {   # a generated page never delays a record: it is built once, after them, and when its push loses the next save brings it
   if [ -n "$(gate_first save)" ]; then gate_pass; python3 team.py unsaved "$ROLE" --saved "$LINES" >/dev/null || true; return 0; fi   # another save waits for this place, and the last one of the row builds the page for all
   python3 team.py unsaved "$ROLE" --saved "$LINES" --board >/dev/null || return 0   # in one start: the log is cut, then the page is built
   git diff --quiet -- DASHBOARD.html 2>/dev/null && git ls-files --error-unmatch DASHBOARD.html >/dev/null 2>&1 && return 0
   [ -f DASHBOARD.html ] || return 0
-  git add DASHBOARD.html && git commit -q -m "Dashboard" -- DASHBOARD.html || return 0
-  if ! git push -q origin HEAD:team-state 2>/dev/null; then git reset -q --soft HEAD~1; git reset -q -- DASHBOARD.html; fi
+  local AT; AT="$(git rev-parse HEAD)"
+  if ! { git add DASHBOARD.html && git commit -q -m "Dashboard" -- DASHBOARD.html; }; then page_back; return 0; fi
+  git push -q origin HEAD:team-state 2>/dev/null || { git reset -q --soft "$AT"; page_back; }
 }
 
 main() {
