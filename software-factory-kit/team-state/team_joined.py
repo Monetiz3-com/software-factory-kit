@@ -4,7 +4,7 @@ taken back on that branch, which the files say and not the words of a commit; no
 since, which is a question and no lack; off it by a decision or by a later task; or decided off it and still there."""
 import re
 
-from team_core import HUB, ROOT, Refused, emit, load, on, records
+from team_core import HUB, KEPT as DISK, ROOT, Refused, emit, load, on, records
 from team_depth import PROVEN
 from team_effect import allowed, command, without
 from team_content import BACK, REPLACED, THERE, UNKNOWN, UNSURE, at_hand, fates, owners
@@ -24,7 +24,7 @@ def waiting():
     """[(card, the commit of its PASS)] of every task that has a PASS and no merge, the oldest PASS first."""
     from team_evid import verdicts, verified
     from team_life import CLOSE, stage_of
-    found = [(verdicts(c["task"]), c, verified(c["task"])) for c in records("card") if stage_of(c) == CLOSE and not any((ROOT / "landed").glob(f"{c['task']}--*.json"))]
+    found = [(verdicts(c["task"]), c, verified(c["task"])) for c in records("card") if stage_of(c) == CLOSE and not DISK.of("landed", c["task"])]
     return [(c, commit) for said, c, commit in sorted((f for f in found if f[0] and f[2]), key=lambda f: (f[0][-1]["id"], f[1]["task"]))]
 
 
@@ -47,7 +47,7 @@ def decided_off(card):
     """[(the number of the decision, the branch, the ways on)] when accepted work that no merge has joined yet is to stay off the development branch."""
     from team_evid import verified
     from team_life import CLOSE, cancel_way, stage_of
-    if stage_of(card) != CLOSE or not (ROOT / "decisions.jsonl").exists() or any((ROOT / "landed").glob(f"{card['task']}--*.json")):
+    if stage_of(card) != CLOSE or not (ROOT / "decisions.jsonl").exists() or DISK.of("landed", card["task"]):
         return []
     dev, _ = branch_names()
     number = allowed("stays-off", [card["task"]], dev, verified(card["task"]))
@@ -246,13 +246,14 @@ def acts():
 
 def doctor_lines(out):
     """The same for the doctor, and the decisions beside such work that no program can read."""
-    from team_place import main_stop
+    from team_effect import merged_as
+    from team_place import main_stops
     lost = [one for one in now_missing() if one[4]]
     for line in lines([one for one in now_missing() if one[2] == KEPT], branch_names()[0])[:8]:
         out("NOTE", line)
     for card, commit, state, why, _ in lost[:8]:
         out("NOTE" if state == UNSURE else "FAULT", (said_of(card, commit, state, why, branch_names()[0]) if state in (UNSURE, UNKNOWN) else f"accepted task {card['task']} is not on {branch_names()[0]}: {why}") + ". The coordinator's cycle names the way on")
-    stands = {c["task"] for c, _, state, *_ in lost if state != UNSURE} | {c["task"] for c in records("card") if main_stop(c["task"])}
+    stands = {c["task"] for c, _, state, *_ in lost if state != UNSURE} | set(main_stops({c["task"]: merged_as(c["task"]) for c in records("card")}))
     for number, task in without(stands)[:8]:
         out("FAULT", f"decision D{number} on task {task} has no effect: this work stands still, and no program reads its words. If it was meant to let it pass, "
                      f"the {HUB} decides once more with --effect and --answer (team.py decide -h)")

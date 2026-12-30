@@ -3,7 +3,7 @@ Nobody has to confirm that a second time where git can show it: the commit desce
 the reported work of other tasks, and every join is the one git makes by itself. A line that a hand added on the way, or a commit
 that no report names, ends that: then the builder names the new commit, as before. The one answer, for the verdict and for the merge record."""
 from team_content import at_hand
-from team_core import ROOT, cancelled, load, on, records
+from team_core import KEPT, ROOT, cancelled, load, on, records
 from team_evid import builder_of, reported, same, verdicts, verified
 from team_joined import branch_tip
 from team_land import git, repository, tree_on
@@ -67,7 +67,7 @@ def alone(task, joined, root=None):
     root = root or repository(None)
     for other, commit in (joined.get("with") or {}).items():
         path, seen = ROOT / f"tasks/{other}.json", verdicts(other)
-        if any((ROOT / "landed").glob(f"{other}--*.json")):
+        if KEPT.of("landed", other):
             continue
         on = verified(other) if path.exists() and stage_of(load(path)) == CLOSE and seen and seen[-1]["result"] == "PASS" else None
         if not on or not (same(on, commit) or same((seen[-1].get("joined") or {}).get("reported"), commit) or full(root, on) and full(root, commit) and inside(root, commit, on)):

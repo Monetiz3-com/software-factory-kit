@@ -3291,7 +3291,7 @@ tq reviewer-1 verify reviewer-1 04 --id A1 --passes yes --evidence e --commit "$
 # merged on the code host, beside a commit that switches the test off
 g30 checkout -q -B dev origin/dev; echo x > "$K30/off"; g30 add -A; g30 commit -qm "a switch"; g30 merge -q --no-ff -m "Merge task 04" t04; g30 push -q origin dev 2>/dev/null; M="$(g30 rev-parse HEAD)"; pull merger
 tq merger checked merger 04 --commit "$M" --result pass --command full --minutes 20 --root "$K30" --run "$(facts30 "$(run30 "$K30" "--for merge")")"
-mkdir "$K30/.claude"; due51() { ( cd "$K30" && python3 "$C/merger/team.py" due merger 2>&1 ); }; stop51() { ( cd "$C/merger" && python3 -c 'from team_place import main_stop; print(main_stop("04"))' ); }
+mkdir "$K30/.claude"; due51() { ( cd "$K30" && python3 "$C/merger/team.py" due merger 2>&1 ); }; stop51() { ( cd "$C/merger" && python3 -c 'from team_effect import merged_as; from team_place import main_stops; print(main_stops({"04": merged_as("04")}))' ); }
 t merger landed merger 04 --branch dev --commit "$M" --head "$V" --root "$K30" > "$TMP/l" 2>&1
 has "4: a merge recorded by hand says that the proofs were left out, with the command" "^LEFT OUT at this merge, and owed now: the [3-6] proofs .*team.py candidate merger 04 --prove --on $M" cat "$TMP/l"
 has "4: ... and the journey" "^LEFT OUT at this merge, and owed now: JOURNEY walk: " cat "$TMP/l"; has "4: ... the record names both" '"left_out": \[' cat "$C/merger/landed/04--dev.json"
@@ -4494,6 +4494,25 @@ has "a project whose checks were red from its first day: the refusal says what g
 sq builder-1; has "... and so does the doctor" "NOTE.*No check was ever green in this project" t coordinator doctor coordinator
 work30 01 f01 "text of 01 again"; V52="$(g30 rev-parse t01)"; tq builder-1 checked builder-1 01 --commit "$V52" --result pass --command quick --minutes 1 --root "$K30" --run "commit=$V52"
 lacks "... after the first green run nobody says it any more" "No check was ever green" report52
+whole; fi
+
+if part 53; then
+echo; echo "--- 3.3: many finished tasks: what is asked once for all of them"
+TMP="$TMP/p53"; mkdir "$TMP"; code30; team s53 g30t; mkdir "$TMP/bin53"; REAL53="$(command -v git)"
+printf '#!/bin/sh\ncase " $* " in *" fetch "*"heads/main"*) echo x >> "%s" ;; esac\nexec "%s" "$@"\n' "$TMP/asked53" "$REAL53" > "$TMP/bin53/git"; chmod +x "$TMP/bin53/git"
+( cd "$C/coordinator" && PATH="$TMP/bin53:$PATH" python3 -c "
+import sys; sys.path.insert(0, '.'); import subprocess, team_land, team_core
+team_land.git = lambda here, *a, **k: subprocess.run(['git', '-C', '$K30', *a], capture_output=True, text=True).stdout.strip()
+one = [team_land.tip_of('main') for _ in range(9)]; team_core.KEPT.asked = {k: v - 11 for k, v in team_core.KEPT.asked.items()}; team_land.tip_of('main')" ) > "$TMP/o" 2>&1
+has "the tip of a branch, asked for nine tasks: the server is asked once, and again after ten seconds" "^2$" grep -c x "$TMP/asked53"
+g30 checkout -q -B probe53 "$(dev30)"; mkdir -p "$K30/tests"; printf 'def test_a():\n    pass\n' > "$K30/tests/test_a.py"; g30 add -A; g30 commit -qm "with a test"; A53="$(g30 rev-parse HEAD)"; g30 rm -q tests/test_a.py; g30 commit -qm "without"; B53="$(g30 rev-parse HEAD)"
+tq coordinator setting coordinator --key checks.full.all --value true; tq coordinator setting coordinator --key checks.list_probe --value "echo x >> '$TMP/ran53'; ls tests/* 2>/dev/null || echo none"
+probe53() { ( cd "$C/coordinator" && python3 -c "
+import sys; sys.path.insert(0, '.'); import team_tests as t; print(t.compare('$K30', '$A53', '$B53')[0])" 2>&1 ); }
+has "the tests a commit holds, as the project's command lists them" "tests/test_a.py" probe53; has "... are asked once for each commit on this computer" "^2$" grep -c x "$TMP/ran53"; probe53 > "$TMP/o"
+has "... and the same answer comes without the command" "tests/test_a.py" cat "$TMP/o"; has "... which did not run again" "^2$" grep -c x "$TMP/ran53"
+tq coordinator setting coordinator --key checks.list_probe --value "echo x >> '$TMP/ran53'; ls tests 2>/dev/null || echo none"; probe53 > "$TMP/o"; has "... another command is asked anew" "^4$" grep -c x "$TMP/ran53"
+lacks "no hook of the kit names a folder of this computer: a project that forbids such names can keep it" "/tmp/" cat "$RULES"/hooks/session-start.sh "$RULES"/hooks/lib.sh "$RULES"/hooks/turn-start.sh "$RULES"/hooks/stop-check.sh "$RULES"/hooks/pre-compact.sh
 whole; fi
 
 [ -z "${ATTACK_PART:-}" ] || { [ -z "$WHOLE" ] || echo "$N $FAIL $BUSY counted"; exit 0; }

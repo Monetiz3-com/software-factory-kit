@@ -1,6 +1,6 @@
 """The documents of a task: the record of each required document, the duties sent when a task closes, and the check of
 the documents by a role that did not write them. This module alone writes docs/ and docchecks/."""
-from team_core import HUB, ROOT, Refused, dump, emit, journal, load, now, on, records, card_of, finished
+from team_core import KEPT, HUB, ROOT, Refused, dump, emit, journal, load, now, on, records, card_of, finished
 from team_inbox import assign
 from team_depth import depth_of
 from team_settings import config, settings
@@ -26,7 +26,7 @@ def batches():
 
 def merge_of(task, commit):
     """The commit of the merge record of this task that covers a commit of its documents, or ""."""
-    found = [load(p) for p in sorted((ROOT / "landed").glob(f"{task}--*.json"))] if (ROOT / "landed").is_dir() else []
+    found = [load(f"{ROOT}/landed/{n}") for n in KEPT.of("landed", task)]
     return next((m["commit"] for m in found if m.get("commit") and any(same(commit, c) for c in (m["commit"], m.get("head"), *m.get("covers", [])) if c)), "")
 
 

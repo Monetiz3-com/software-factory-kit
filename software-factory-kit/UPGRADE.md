@@ -60,7 +60,9 @@ New rules that can stop work until you act:
 
 ## From 3.2.1 to 3.3
 
-Nothing to decide and nothing to do by hand. No record changes its form, and cards that are under way go on where they are. A builder who has confirmed a joined commit by hand already has done nothing wrong: that record counts as before.
+Nothing to decide and nothing to do by hand. No record changes its form, and cards that are under way go on where they are. A builder who has confirmed a joined commit by hand already has done nothing wrong: that record counts as before. When you changed the line with the temporary folder in `.claude/hooks/session-start.sh` by hand, you need that change no more: the installer puts in the kit's file, and yours is kept in `.claude/kit-backup`.
+
+The first overview after the upgrade may take a little longer in a project that lists its tests with a command (`checks.list_probe`): the answer for each commit is asked once and then kept on this computer.
 
 **Going back to 3.2.1** loses no record. A verdict that was given on a joined commit without a word of the builder, and whose task is not merged yet, is not understood by 3.2.1: it says that the task moved to another commit. There the builder names the joined commit, and the reviewer gives the verdict once more. Merge such tasks before you go back, or do that.
 

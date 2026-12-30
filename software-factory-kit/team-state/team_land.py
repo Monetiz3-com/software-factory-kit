@@ -6,7 +6,7 @@ import subprocess
 
 from datetime import datetime, timezone
 
-from team_core import ROOT, Refused, emit, load
+from team_core import KEPT, ROOT, Refused, emit, load
 from team_settings import LIMITS
 
 
@@ -138,11 +138,12 @@ def lines_gone(was, now):
 
 def tip_of(branch):
     """The commit a branch stands at, on the server when the project has one, and None when git cannot say. The state folder
-    is a worktree of the project's repository, so no code folder has to be named."""
+    is a worktree of the project's repository, so no code folder has to be named. A view asks for many tasks: the server is asked once in ten seconds."""
     here, name = str(ROOT), "refs/heads/" + branch
     if git(here, "remote", "get-url", "origin") is not None:
         name = "refs/remotes/origin/" + branch
-        git(here, "fetch", "-q", "origin", f"+refs/heads/{branch}:{name}")   # not reached: the last known place counts
+        if not KEPT.lately(name):
+            git(here, "fetch", "-q", "origin", f"+refs/heads/{branch}:{name}")   # not reached: the last known place counts
     return git(here, "rev-parse", "--verify", "-q", name + "^{commit}")
 
 

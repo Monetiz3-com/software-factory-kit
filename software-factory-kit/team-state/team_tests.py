@@ -7,9 +7,10 @@ import re
 import subprocess
 import tarfile
 import tempfile
+import zlib
 from collections import Counter
 
-from team_core import ROOT, Refused, records, quoted, typed
+from team_core import KEPT, ROOT, Refused, records, quoted, typed
 from team_effect import command, yes_for
 from team_land import git, repository, whole
 from team_settings import BEGINS, no_tests, settings
@@ -44,11 +45,17 @@ def names_of(path, text):
 @functools.lru_cache(None)
 def by_command(root, commit):
     """What the project's own command prints in a folder that holds this commit, or None: it names none, or it answers nothing there."""
-    from team_checks import listed
     cfg = settings()
     checks = cfg.get("checks") or {}
     if not checks.get("list_probe") or not checks.get("full"):
         return None
+    full = git(root, "rev-parse", "--verify", "-q", commit + "^{commit}")
+    return full and KEPT.fact(f"{full}-{zlib.crc32(str([checks['list_probe'], checks['full']]).encode())}", lambda: asked_in(root, full, cfg))
+
+
+def asked_in(root, commit, cfg):
+    """The names that the project's command prints in a folder that holds this commit, or None."""
+    from team_checks import listed
     with tempfile.TemporaryDirectory(prefix="tmp.") as folder:
         packed = subprocess.Popen(["git", "-C", root, "archive", "--format=tar", commit], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         with tarfile.open(fileobj=packed.stdout, mode="r|") as tar:
@@ -67,19 +74,61 @@ def inventory(root, commit, paths=None):
         return Counter(said)
     from team_arch import texts_at
     paths = [p for p in (whole(root, "ls-tree", "-r", "-z", "--name-only", commit) or "").split("\0") if p] if paths is None else paths
-    tests = [p for p in paths if p not in set(no_tests(paths))]
+    other = set(no_tests(paths))
+    tests = [p for p in paths if p not in other]
     return Counter(n for p, text in texts_at(root, commit, tests).items() for n in names_of(p, text.decode("utf-8", "replace")))
+
+
+FACTS, READ = {}, {}   # what lies between two commits, and what one content of a file holds: neither can change
+
+
+def differ(root, pairs):
+    """Read what lies between each of these pairs of commits, and the tests of the files that differ: a few calls of git for all pairs together."""
+    ask = lambda *args, text: subprocess.run(["git", "-C", root, *args], input=text.encode(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout
+    pairs = [p for p in dict.fromkeys(pairs) if (root, *p) not in FACTS]
+    names = list(dict.fromkeys(c for p in pairs for c in p))
+    said = ask("cat-file", "--batch-check", text="".join(f"{c}^{{tree}}\n" for c in names)).decode().splitlines() if names else []
+    trees = {c: line.split()[0] for c, line in zip(names, said) if line.split()[1:2] == ["tree"]}
+    found, at = {}, None
+    wanted = dict.fromkeys(f"{trees[a]} {trees[b]}" for a, b in pairs if a in trees and b in trees)
+    parts = iter(ask("diff-tree", "--stdin", "-r", "--raw", "-z", "--no-abbrev", "--no-renames", text="".join(f"{w}\n" for w in wanted)).decode("utf-8", "surrogateescape").split("\0") if wanted else [])
+    for part in parts:
+        if not part.startswith(":"):   # the two trees that the next entries lie between
+            head, _, part = part.rpartition("\n")
+            at = head.rpartition("\n")[2] or at
+        if part:
+            found.setdefault(at, {})[next(parts)] = part.split()
+    for a, b in pairs:
+        FACTS[root, a, b] = found.get(f"{trees.get(a)} {trees.get(b)}", {})
+    hold(root, {(path, one) for p in pairs for path, fact in FACTS[(root, *p)].items() for one in fact[2:4]})
+
+
+def hold(root, files):
+    """Read these files, (path, the name of its content), that are not read yet: (the names of its tests, how many lines say something)."""
+    files = [(p, one) for p, one in files if (p, one) not in READ and one.strip("0")]
+    other = set(no_tests([p for p, _ in files]))
+    files = sorted(f for f in files if f[0] not in other)
+    if not files:
+        return
+    out, at = subprocess.run(["git", "-C", root, "cat-file", "--batch"], input="".join(f"{one}\n" for _, one in files).encode(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout, 0
+    for path, one in files:
+        end = out.index(b"\n", at)
+        head, at = out[at:end].split(), end + 1
+        if len(head) == 3 and head[1] == b"blob":
+            text, at = out[at:at + int(head[2])].decode("utf-8", "replace"), at + int(head[2]) + 1
+            READ[path, one] = names_of(path, text), len([x for x in text.splitlines() if x.strip() and not x.strip().startswith("#")])
 
 
 @functools.lru_cache(None)
 def compare(root, was, now):
     """(the names of the tests that the first commit has and the second has not, sorted; those of them that only moved: the same name stands in another file)."""
-    one, two = by_command(root, was), by_command(root, now)
-    if one and two:
+    one = by_command(root, was)
+    two = one and by_command(root, now)   # a command that answers nothing for the first commit is not asked for hundreds of others
+    if two:
         return tuple(sorted(one - two)), ()
-    parts = [p for p in (whole(root, "diff", "--raw", "-z", "--no-abbrev", "--no-renames", was, now) or "").split("\0") if p]
-    facts = {path: said.split() for said, path in zip(parts[0::2], parts[1::2])}
-    old, new = inventory(root, was, list(facts)), inventory(root, now, list(facts))
+    differ(root, [(was, now)])
+    facts = FACTS[root, was, now]
+    old, new = (Counter(n for path, fact in facts.items() for n in READ.get((path, fact[side]), ((), 0))[0]) for side in (2, 3))
     lost, came = old - new, new - old
     bare = lambda name: name.rsplit("::", 1)[1] if "::" in name else facts[name][2]   # a file without names is known by what it holds
     arrived = Counter()
@@ -90,20 +139,17 @@ def compare(root, was, now):
         moved = min(arrived[bare(name)], lost[name])
         arrived[bare(name)] -= moved
         (out if lost[name] > moved else elsewhere).append(name)
-    return tuple(sorted(out + thinned(root, was, now, facts, new))), tuple(elsewhere)
+    return tuple(sorted(out + thinned(facts, new))), tuple(elsewhere)
 
 
 def gone(root, was, now):
     return compare(root, was, now)[0]
 
 
-def thinned(root, was, now, facts, new):
+def thinned(facts, new):
     """The files without test names that kept their place and lost more than half of their lines: they are there and ask nothing any more."""
-    from team_arch import texts_at
-    same = [p for p in facts if p in new]
-    count = lambda commit: {p: len([x for x in t.decode("utf-8", "replace").splitlines() if x.strip() and not x.strip().startswith("#")]) for p, t in texts_at(root, commit, same).items()}
-    before, after = count(was), count(now)
-    return [p for p in same if after.get(p, 0) * 2 < before.get(p, 0)]
+    lines = lambda path, side: READ.get((path, facts[path][side]), ((), 0))[1]
+    return [p for p in facts if p in new and lines(p, 3) * 2 < lines(p, 2)]
 
 
 def covers(pattern, name):
@@ -172,6 +218,10 @@ def told(tasks=None):
     return [k for m in records("message") if isinstance(m.get("tests_gone"), dict) and (tasks is None or m["task"] in tasks) for k in m["tests_gone"]]
 
 
+def all_named():
+    return told() + yes_for("test-gone", None)
+
+
 def lost_in(root, merge, tasks, sides=None):
     """The tests that this joined commit has lost and nobody named, compared with both of its sides. What the first side had taken away or moved
     before the two met is no loss of the second one."""
@@ -193,12 +243,13 @@ def join_lack(root, merge, tasks, sides=None, task=""):
                                 f"say for each that it is right: {command('test-gone', '<test, file or folder>', task, 'is it right that these tests are gone?')}"))
 
 
-def main_lack(task, tip, commit):
-    """Why this work does not go to the main branch: tests that the main branch has, that the work has not, and that nobody named; "" when nothing holds it."""
+def main_lack(task, tip, commit, named=None):
+    """Why this work does not go to the main branch: tests that the main branch has, that the work has not, and that nobody named; "" when nothing holds it.
+    `named`: what is named as gone (all_named), where a caller asks for many tasks."""
     root = str(ROOT)
-    if not tip or not commit or git(root, "rev-parse", "--verify", "-q", commit + "^{commit}") is None:
+    if not tip or not commit:
         return ""
-    named = told() + yes_for("test-gone", None)
+    named = all_named() if named is None else named
     lost = [n for n in gone(root, tip, commit) if not any(covers(k, n) for k in named)]
     return "" if not lost else (f"{len(lost)} tests that the main branch has are gone at {commit[:12]}, and nobody named them: {short(lost)}. Bring them back, or: "
                                 + command("test-gone", "<test, file or folder>", task, "is it right that these tests are gone?"))

@@ -6,7 +6,7 @@ The evidence is read from records that only the save of the right role can write
 journals say what happened, in what order, and they carry the owner's word and the baseline of an upgrade, both only in
 the coordinator's own file."""
 
-from team_core import HUB, ROOT, STEPS, Refused, cancelled, emit, finished, journal, lines_of, load, records, there
+from team_core import KEPT, HUB, ROOT, STEPS, Refused, cancelled, emit, finished, journal, lines_of, load, records, there
 from team_hist import baseline, events, owner_moves, stages_passed
 from team_depth import risk_of
 from team_life import CANCELLED, CLOSE, CREATED, MARKS, PICKUP, PLANNER_FIELDS, REFRESH, REPORT, SELECT, SETTLE, STAGES, TABLE, VERIFY, decision_of, evidence, missing_to_start, own_record, reports, shape, stage_of
@@ -53,7 +53,7 @@ def gaps(card):
         if not seen or seen[-1]["result"] != "PASS":
             out.append(f"no PASS: the last verdict hand-over of its reviewer {card.get('reviewer')} is {seen[-1]['result'] if seen else 'missing'}")
     if need(REFRESH):
-        merged = [load(p) for p in sorted((ROOT / "landed").glob(f"{task}--*.json"))] if (ROOT / "landed").exists() else []
+        merged = [load(f"{ROOT}/landed/{n}") for n in KEPT.of("landed", task)]
         if not [m for m in merged if m.get("by") in ("merger", HUB)]:
             out.append("no merge record of the merger (or of the coordinator)")
         if unread_tests(task):

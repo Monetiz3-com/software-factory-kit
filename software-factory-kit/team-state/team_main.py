@@ -12,7 +12,7 @@ from team_life import REFRESH, SELECT
 from team_joined import BACK, KEPT, NEVER, UNKNOWN, UNSURE, branch_names, branch_tip, now_missing
 from team_land import git, repository
 from team_owner import hold, holds_of, owner_questions
-from team_place import main_stop
+from team_place import main_stops
 from team_reach import unreachable
 from team_roles import by_hand, main_reader, merge_role
 from team_settings import landed_form, limit_tasks, main_name, settings
@@ -59,7 +59,7 @@ def way():
             for kind, why, _ in ([h for h in hold(card, memo) if h[0] != "limit"] or [("question", f"question {asked[card['task']]} on it waits for the owner's answer", "") for _ in [0] if card["task"] in asked])[:1]:
                 said.setdefault(why, (kind, f"task {card['task']} does not move now: {why}"))   # what holds the whole team is one reason
     stops += said.values()
-    stops += [("run", why) for why in (main_stop(c["task"], ran[c["task"]]) for c in bound if c["task"] in ran and there(c["task"])) if why]
+    stops += [("run", why) for why in main_stops({c["task"]: ran[c["task"]] for c in bound if c["task"] in ran and there(c["task"])}).values()]
     stops += ahead(root, at, dev, main)
     if stops or not at or not tasks:
         return Way(tasks, doubt, stops, free, by_hand(), at, 0)

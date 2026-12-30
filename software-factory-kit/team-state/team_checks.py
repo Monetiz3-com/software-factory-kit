@@ -1,7 +1,7 @@
 """The record of a run of a check: which tree it ran on, how it ended and what the computer was doing (load, wait, host),
 so that the same tree is not checked twice and the state of the computer is a fact of the record, not a live reading.
 This module alone writes checked/."""
-from team_core import ROOT, Refused, aged, card_of, dump, emit, load, now, records
+from team_core import ROOT, Refused, aged, card_of, dump, emit, load, now, records, messages_of
 from team_short import shorten
 import re
 import subprocess
@@ -237,7 +237,7 @@ def write_run(role, tasks, commit, tree, result, command, minutes, facts, body="
             name += f"--{len(mine) + 1}"
         dump(name + ".json", {"task": task, "commit": commit, "tree": tree, "result": result, "command": command, "minutes": minutes, "by": role,
                               "time": stamp, "at": round(time.time(), 3), "run": run,   # seq: the newest message of the task this run comes after
-                              "seq": max((m.get("seq", 0) for m in records("message") if m["task"] == task), default=0), **({"body": tail} if tail else {}), **({"tasks": tasks} if len(tasks) > 1 else {}), **facts})
+                              "seq": max((m.get("seq", 0) for m in messages_of(task)), default=0), **({"body": tail} if tail else {}), **({"tasks": tasks} if len(tasks) > 1 else {}), **facts})
     if command == RETRACT:
         return
     what = "NOT A RESULT (it counts neither for nor against the task)" if result == "void" else result
@@ -280,7 +280,7 @@ def listed(cfg, code):
     command = str(checks.get("list_probe") or "").strip()
     for name, line in (checks.get("full") or {}).items() if command else ():
         try:
-            got = subprocess.run(["bash", "-o", "pipefail", "-c", command, "list_probe", name], cwd=str(code), capture_output=True, text=True, timeout=60, env={**os.environ, "KIT_CHECK_NAME": name, "KIT_CHECK_COMMAND": line})
+            got = subprocess.run(["bash", "-o", "pipefail", "-c", command, "list_probe", name], cwd=str(code), capture_output=True, text=True, timeout=60, env={**os.environ, "KIT_CHECK_NAME": name, "KIT_CHECK_COMMAND": line if isinstance(line, str) else str(line).lower()})
         except (OSError, subprocess.TimeoutExpired) as why:
             found[name] = None
             faults.append(f"the part {name}: checks.list_probe gave no answer ({type(why).__name__})")

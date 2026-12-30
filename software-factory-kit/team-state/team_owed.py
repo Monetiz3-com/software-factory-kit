@@ -2,7 +2,7 @@
 of every journey that its files can break. One gate for every way a merge is recorded: before the branch moves it refuses, and where the
 branch has moved already (a merge on the code host, team.py landed) the merge record names what was left out. The merge role owes that until it is done."""
 from team_checks import proofs_of
-from team_core import ROOT, Refused, card_of, lines_of, load
+from team_core import KEPT, ROOT, Refused, card_of, lines_of, load
 from team_depth import depth_of
 from team_journey import left, record_of
 from team_land import git, same
@@ -70,7 +70,7 @@ def owed_lines(role, only=None):
     """What the merge role owes: whatever a merge record says was left out, as long as nothing shows that it was done since."""
     from team_land import repository
     out, seen, root = [], set(), repository(None)
-    for r in map(load, sorted((ROOT / "landed").glob("*.json"))):
+    for r in (load(f"{ROOT}/landed/{n}") for n in (KEPT.of("landed", only) if only else KEPT.names("landed"))):
         made = r.get("run_on") or r["commit"]
         if not r.get("left_out") or r.get("gone") or made in seen or only and r["task"] != only:
             continue

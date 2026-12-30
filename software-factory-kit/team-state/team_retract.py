@@ -1,7 +1,7 @@
 """What is taken back: a PASS that is not merged yet, and a proof that was made on the wrong commit. Each is one record of the role that takes it back (checked/, written by
 team_checks), with the reason; what it takes back stays readable and counts for nothing. A merged PASS is not taken back: a new task repairs what is merged."""
 from team_checks import RETRACT, proofs_of, write_run
-from team_core import HUB, ROOT, Refused, card_of
+from team_core import KEPT, HUB, ROOT, Refused, card_of
 from team_evid import retraction, same, verdicts
 from team_life import CLOSE, VERIFY, stage_of
 from team_even import assign_back
@@ -17,7 +17,7 @@ def cmd_retract(a):
     if a.proof:
         return take_proof(a, card)
     seen = verdicts(a.task)
-    if any((ROOT / "landed").glob(f"{a.task}--*.json")):
+    if KEPT.of("landed", a.task):
         raise Refused(f"Task {a.task} is merged, so its PASS stays. What is wrong with it is repaired by a new task: tell the coordinator (team.py send {a.role} --to {HUB} --type blocker --task {a.task} --subject \"...\" --need \"...\")")
     if not seen or seen[-1]["result"] != "PASS" or retraction(card):
         raise Refused(f"Task {a.task} has no PASS that counts, so there is nothing to take back. Its records: team.py history {a.task}")

@@ -100,6 +100,7 @@ All situations with their commands: [Usage](docs/USAGE.md).
 
 ## New in 3.3
 
+- **Quick in large projects.** The more tasks a team had finished, the longer the coordinator waited for its overview and every save. That is over: in a test project with 2,100 cards the overview went from more than 100 seconds to 2.
 - **Less confirming.** Finished tasks can be joined and checked together, and nobody has to confirm the joined version. The tool compares it with what was reported, and says so when anything else is in it.
 - **Nothing slips in.** A task that was checked together with others reaches the code only when each of them is approved.
 - **A team can always start.** No rule waits for a proof that only an earlier success could give: a new CI machine and a project whose tests are red from its first day both have a way to begin.
