@@ -6,7 +6,7 @@ from collections import namedtuple
 
 from team_cards import write_card
 from team_check import blockers, card_index
-from team_core import HUB, ROOT, Refused, dump, emit, load, now, on, over, post, records
+from team_core import KEPT, HUB, ROOT, Refused, dump, emit, load, now, on, over, post, records
 from team_inbox import assign
 from team_evid import batch_fail, builder_of, merge_fail, same, thread, unread_tests, verdicts, verified, waits_for
 from team_papers import docs_checked, docs_merge_lack, docs_missing
@@ -151,7 +151,7 @@ def from_verify(card, task, builder, reviewer, said, given):
 
 def from_close(card, task, builder, reviewer, said, given):
     verdict, who = last_verdict(said, reviewer), merge_role()
-    if (ROOT / "landed").is_dir() and any((ROOT / "landed").glob(f"{task}--*.json")):
+    if KEPT.of("landed", task):
         if waits_for(card):
             return Hand(f"it is merged, and closes when task {', '.join(waits_for(card))} is Done (--passes-after)", "")
         if unread_tests(task):
@@ -252,7 +252,7 @@ def recorded(role, task, *_):
     hop = standard(card)
     if isinstance(hop, Hop) and (auto() or hop.move in OWN) and isinstance(next_hop(card), Hop):
         return advance(role, card)[0] > 0
-    merged = stage_of(card) == CLOSE and (ROOT / "landed").is_dir() and any((ROOT / "landed").glob(f"{task}--*.json"))
+    merged = stage_of(card) == CLOSE and KEPT.of("landed", task)
     if card["held_by"] != HUB and (isinstance(hop, Hop) or merged):
         write(role, card, {**card, "held_by": HUB, "next": f"the standard move: team.py route {HUB} {task}" if isinstance(hop, Hop) else hop.why})
     if isinstance(hop, Hop) or merged:
@@ -270,7 +270,7 @@ def check_failed(role, tasks):
         recorded(role, tasks[0])
         return
     seen = [r for r in checks_of(tasks[0]) if r.get("command") == "review" and r["by"] == role] if len(cards) == 1 else []
-    if seen and any((ROOT / "landed").glob(f"{tasks[0]}--*.json")):   # merged: no PASS is left to take away, and the defect stands on the branch
+    if seen and KEPT.of("landed", tasks[0]):   # merged: no PASS is left to take away, and the defect stands on the branch
         post(role, HUB, "blocker", tasks[0], f"a second review of task {tasks[0]} says no after its merge", {"commit": seen[-1]["commit"]}, body=seen[-1].get("body", ""),
              need="a task of its own that repairs it, or a decision that it stays as it is")
         print(f"Task {tasks[0]} is merged, so its PASS stays. The coordinator has the defects as a blocker, and a new task repairs them.")
@@ -337,7 +337,7 @@ def after_done(role, card, cites=None):
     dump(f"unblocked/{card['task']}.json", record)
     print(f"Task {card['task']} is Done. It unblocks: {', '.join(freed) or 'no task'}" + (f"; still waiting for another need: {', '.join(still)}" if still else "") + ".")
     for c in cards:   # a card that was merged and waited for this one (--passes-after) is closed now
-        if card["task"] in (c.get("passes_after") or []) and stage_of(c) == CLOSE and any(ROOT.glob(f"landed/{c['task']}--*.json")):
+        if card["task"] in (c.get("passes_after") or []) and stage_of(c) == CLOSE and KEPT.of("landed", c["task"]):
             recorded(role, c["task"])
     started = [t for tasks in emit("schedule", role, cites) for t in tasks]
     emit("board")
@@ -354,7 +354,7 @@ def moved_head(role, record):
     for card in records("card"):
         seen = verdicts(card["task"], messages)
         if not seen or seen[-1]["result"] != "PASS" or seen[-1]["id"] == record["id"] or over(card) \
-                or any((ROOT / "landed").glob(f"{card['task']}--*.json")):
+                or KEPT.of("landed", card["task"]):
             continue
         old = verified(card["task"]) or seen[-1]["refs"].get("commit")
         named = str(seen[-1]["refs"].get("pr") or card.get("pr")) == str(pr) if pr else \

@@ -55,7 +55,7 @@ rm -f "$STATE/.brief-mark" "$STATE/.brief-shown"   # a new or shortened chat has
 python3 "$STATE/team.py" brief "$ROLE" 2>/dev/null | shorter 400
 DAY_FILE="$(git -C "$STATE" rev-parse --git-dir 2>/dev/null)/kit-doctor-day"; DAY="$(date +%Y-%m-%d)"   # the preflight, once a day
 case "$DAY_FILE" in /*) ;; *) DAY_FILE="$STATE/$DAY_FILE" ;; esac
-TEAM_DAY="${KIT_GATE_DIR:-/tmp/kit-gate-$UID}/doctor-$DAY-$(git -C "$STATE" config --get remote.origin.url 2>/dev/null | cksum | tr -c '0-9\n' '-')"   # one look a day for the whole team on this computer: the chat that comes first makes it
+TEAM_DAY="$( { . "$STATE/gate.sh"; } >/dev/null 2>&1; printf %s "${GATE_DIR:-}")/doctor-$DAY-$(git -C "$STATE" config --get remote.origin.url 2>/dev/null | cksum | tr -c '0-9\n' '-')"   # one look a day for the whole team on this computer: the chat that comes first makes it
 if [ "$(cat "$DAY_FILE" 2>/dev/null)" != "$DAY" ] && [ -d "${TEAM_DAY%/*}" ] && ! mkdir "$TEAM_DAY" 2>/dev/null && [ -d "$TEAM_DAY" ]; then echo "$DAY" > "$DAY_FILE" 2>/dev/null; fi
 if [ "$(cat "$DAY_FILE" 2>/dev/null)" != "$DAY" ]; then
   FOUND="$(limited "$LIMIT_DOCTOR" python3 "$STATE/team.py" doctor "$ROLE" --code "$PWD" 2>/dev/null)"; RC=$?

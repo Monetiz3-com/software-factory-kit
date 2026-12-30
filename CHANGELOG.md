@@ -2,6 +2,11 @@
 
 ## 3.3
 
+**Large projects are quick again**
+
+- The overview of the coordinator, every save and the daily check of the setup asked the same questions once more for each finished task. Now each is asked once for all. In a test project with 2,100 cards and 14,000 messages the overview went from more than 100 seconds to 2, and a save from 65 to 7. The answers are the same.
+- A new test counts the work of each view, so that this cannot come back unnoticed.
+
 **Less confirming**
 
 - Finished tasks can be joined before they are checked. The approval counts on the joined version when it holds the reported work unchanged; the builder does not have to confirm it. A line written by hand on the way, or a change that nobody reported, is refused with the reason.
@@ -14,7 +19,10 @@
 - In a project whose tests are red from the first day, the tool says what goes first.
 - A new test starts empty projects with every strict rule switched on and follows them to the last task.
 
-**Repaired:** an upload of the dashboard that fails leaves no changed file behind, so the next update goes through.
+**Repaired**
+
+- An upload of the dashboard that fails leaves no changed file behind, so the next update goes through.
+- No hook of the kit names a folder of your computer any more, which the checks of some projects forbid.
 
 To upgrade, run the new installer the same way.
 

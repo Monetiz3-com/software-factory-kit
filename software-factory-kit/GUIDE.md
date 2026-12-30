@@ -12,8 +12,10 @@ Version: 3.1, 25 December 2026.
 
 ## 0. What is new in 3.3
 
-The eight steps of a task are the same as before. Four things that cost a team time, or could keep it from starting, are repaired.
+The eight steps of a task are the same as before. Five things that cost a team time, or could keep it from starting, are repaired.
 
+- **A large project is quick again.** In a real project with 2,100 cards and 14,000 messages the overview of the coordinator took 50 seconds and a save 59. The tool asked git, and read all messages, once more for each finished task. Now each question is asked once for all of them. In a test project of that size, with real merges, the overview went from more than 100 seconds to 2, a save from 65 to 7 and the daily look of the doctor from 18 to 2, with the same answers. `test_size.py` watches it: with three times as many finished tasks no view may ask git more often.
+- **No hook names a folder of this computer.** A project whose own checks forbid such names can take the kit as it is. A line that you changed for this in `session-start.sh` is replaced by the kit's.
 - **Finished tasks can be joined before they are checked, and nobody has to confirm that.** The reviewer verifies the points on the joined commit and gives the verdict there. The tool looks into git itself: the joined commit holds the reported work unchanged, everything else in it is the reported work of other tasks, and every join is the one git makes by itself. When a line was written by hand on the way, or a commit came along that no report names, the verdict is refused as before and the reason is printed.
 - **Tasks that were joined go to the development branch together.** A task whose verdict was given on a joined commit waits until every task joined with it has its own PASS. So no unchecked work comes along with checked work.
 - **Every task of one merge is recorded with the same words:** `team.py landed <role> NN --branch <DEV> --commit <merge commit>`. The second one needs no `--head` any more. When each task had its own PASS and was joined after that, no second verdict is needed either: the full check of the merged commit counts, as with a candidate.
@@ -2041,7 +2043,7 @@ rm -f "$STATE/.brief-mark" "$STATE/.brief-shown"   # a new or shortened chat has
 python3 "$STATE/team.py" brief "$ROLE" 2>/dev/null | shorter 400
 DAY_FILE="$(git -C "$STATE" rev-parse --git-dir 2>/dev/null)/kit-doctor-day"; DAY="$(date +%Y-%m-%d)"   # the preflight, once a day
 case "$DAY_FILE" in /*) ;; *) DAY_FILE="$STATE/$DAY_FILE" ;; esac
-TEAM_DAY="${KIT_GATE_DIR:-/tmp/kit-gate-$UID}/doctor-$DAY-$(git -C "$STATE" config --get remote.origin.url 2>/dev/null | cksum | tr -c '0-9\n' '-')"   # one look a day for the whole team on this computer: the chat that comes first makes it
+TEAM_DAY="$( { . "$STATE/gate.sh"; } >/dev/null 2>&1; printf %s "${GATE_DIR:-}")/doctor-$DAY-$(git -C "$STATE" config --get remote.origin.url 2>/dev/null | cksum | tr -c '0-9\n' '-')"   # one look a day for the whole team on this computer: the chat that comes first makes it
 if [ "$(cat "$DAY_FILE" 2>/dev/null)" != "$DAY" ] && [ -d "${TEAM_DAY%/*}" ] && ! mkdir "$TEAM_DAY" 2>/dev/null && [ -d "$TEAM_DAY" ]; then echo "$DAY" > "$DAY_FILE" 2>/dev/null; fi
 if [ "$(cat "$DAY_FILE" 2>/dev/null)" != "$DAY" ]; then
   FOUND="$(limited "$LIMIT_DOCTOR" python3 "$STATE/team.py" doctor "$ROLE" --code "$PWD" 2>/dev/null)"; RC=$?
@@ -7592,7 +7594,7 @@ tq reviewer-1 verify reviewer-1 04 --id A1 --passes yes --evidence e --commit "$
 # merged on the code host, beside a commit that switches the test off
 g30 checkout -q -B dev origin/dev; echo x > "$K30/off"; g30 add -A; g30 commit -qm "a switch"; g30 merge -q --no-ff -m "Merge task 04" t04; g30 push -q origin dev 2>/dev/null; M="$(g30 rev-parse HEAD)"; pull merger
 tq merger checked merger 04 --commit "$M" --result pass --command full --minutes 20 --root "$K30" --run "$(facts30 "$(run30 "$K30" "--for merge")")"
-mkdir "$K30/.claude"; due51() { ( cd "$K30" && python3 "$C/merger/team.py" due merger 2>&1 ); }; stop51() { ( cd "$C/merger" && python3 -c 'from team_place import main_stop; print(main_stop("04"))' ); }
+mkdir "$K30/.claude"; due51() { ( cd "$K30" && python3 "$C/merger/team.py" due merger 2>&1 ); }; stop51() { ( cd "$C/merger" && python3 -c 'from team_effect import merged_as; from team_place import main_stops; print(main_stops({"04": merged_as("04")}))' ); }
 t merger landed merger 04 --branch dev --commit "$M" --head "$V" --root "$K30" > "$TMP/l" 2>&1
 has "4: a merge recorded by hand says that the proofs were left out, with the command" "^LEFT OUT at this merge, and owed now: the [3-6] proofs .*team.py candidate merger 04 --prove --on $M" cat "$TMP/l"
 has "4: ... and the journey" "^LEFT OUT at this merge, and owed now: JOURNEY walk: " cat "$TMP/l"; has "4: ... the record names both" '"left_out": \[' cat "$C/merger/landed/04--dev.json"
@@ -8795,6 +8797,25 @@ has "a project whose checks were red from its first day: the refusal says what g
 sq builder-1; has "... and so does the doctor" "NOTE.*No check was ever green in this project" t coordinator doctor coordinator
 work30 01 f01 "text of 01 again"; V52="$(g30 rev-parse t01)"; tq builder-1 checked builder-1 01 --commit "$V52" --result pass --command quick --minutes 1 --root "$K30" --run "commit=$V52"
 lacks "... after the first green run nobody says it any more" "No check was ever green" report52
+whole; fi
+
+if part 53; then
+echo; echo "--- 3.3: many finished tasks: what is asked once for all of them"
+TMP="$TMP/p53"; mkdir "$TMP"; code30; team s53 g30t; mkdir "$TMP/bin53"; REAL53="$(command -v git)"
+printf '#!/bin/sh\ncase " $* " in *" fetch "*"heads/main"*) echo x >> "%s" ;; esac\nexec "%s" "$@"\n' "$TMP/asked53" "$REAL53" > "$TMP/bin53/git"; chmod +x "$TMP/bin53/git"
+( cd "$C/coordinator" && PATH="$TMP/bin53:$PATH" python3 -c "
+import sys; sys.path.insert(0, '.'); import subprocess, team_land, team_core
+team_land.git = lambda here, *a, **k: subprocess.run(['git', '-C', '$K30', *a], capture_output=True, text=True).stdout.strip()
+one = [team_land.tip_of('main') for _ in range(9)]; team_core.KEPT.asked = {k: v - 11 for k, v in team_core.KEPT.asked.items()}; team_land.tip_of('main')" ) > "$TMP/o" 2>&1
+has "the tip of a branch, asked for nine tasks: the server is asked once, and again after ten seconds" "^2$" grep -c x "$TMP/asked53"
+g30 checkout -q -B probe53 "$(dev30)"; mkdir -p "$K30/tests"; printf 'def test_a():\n    pass\n' > "$K30/tests/test_a.py"; g30 add -A; g30 commit -qm "with a test"; A53="$(g30 rev-parse HEAD)"; g30 rm -q tests/test_a.py; g30 commit -qm "without"; B53="$(g30 rev-parse HEAD)"
+tq coordinator setting coordinator --key checks.full.all --value true; tq coordinator setting coordinator --key checks.list_probe --value "echo x >> '$TMP/ran53'; ls tests/* 2>/dev/null || echo none"
+probe53() { ( cd "$C/coordinator" && python3 -c "
+import sys; sys.path.insert(0, '.'); import team_tests as t; print(t.compare('$K30', '$A53', '$B53')[0])" 2>&1 ); }
+has "the tests a commit holds, as the project's command lists them" "tests/test_a.py" probe53; has "... are asked once for each commit on this computer" "^2$" grep -c x "$TMP/ran53"; probe53 > "$TMP/o"
+has "... and the same answer comes without the command" "tests/test_a.py" cat "$TMP/o"; has "... which did not run again" "^2$" grep -c x "$TMP/ran53"
+tq coordinator setting coordinator --key checks.list_probe --value "echo x >> '$TMP/ran53'; ls tests 2>/dev/null || echo none"; probe53 > "$TMP/o"; has "... another command is asked anew" "^4$" grep -c x "$TMP/ran53"
+lacks "no hook of the kit names a folder of this computer: a project that forbids such names can keep it" "/tmp/" cat "$RULES"/hooks/session-start.sh "$RULES"/hooks/lib.sh "$RULES"/hooks/turn-start.sh "$RULES"/hooks/stop-check.sh "$RULES"/hooks/pre-compact.sh
 whole; fi
 
 [ -z "${ATTACK_PART:-}" ] || { [ -z "$WHOLE" ] || echo "$N $FAIL $BUSY counted"; exit 0; }
@@ -15183,7 +15204,7 @@ Nobody has to confirm that a second time where git can show it: the commit desce
 the reported work of other tasks, and every join is the one git makes by itself. A line that a hand added on the way, or a commit
 that no report names, ends that: then the builder names the new commit, as before. The one answer, for the verdict and for the merge record."""
 from team_content import at_hand
-from team_core import ROOT, cancelled, load, on, records
+from team_core import KEPT, ROOT, cancelled, load, on, records
 from team_evid import builder_of, reported, same, verdicts, verified
 from team_joined import branch_tip
 from team_land import git, repository, tree_on
@@ -15247,7 +15268,7 @@ def alone(task, joined, root=None):
     root = root or repository(None)
     for other, commit in (joined.get("with") or {}).items():
         path, seen = ROOT / f"tasks/{other}.json", verdicts(other)
-        if any((ROOT / "landed").glob(f"{other}--*.json")):
+        if KEPT.of("landed", other):
             continue
         on = verified(other) if path.exists() and stage_of(load(path)) == CLOSE and seen and seen[-1]["result"] == "PASS" else None
         if not on or not (same(on, commit) or same((seen[-1].get("joined") or {}).get("reported"), commit) or full(root, on) and full(root, commit) and inside(root, commit, on)):
@@ -15733,7 +15754,7 @@ def in_circle(cards):
 """The record of a run of a check: which tree it ran on, how it ended and what the computer was doing (load, wait, host),
 so that the same tree is not checked twice and the state of the computer is a fact of the record, not a live reading.
 This module alone writes checked/."""
-from team_core import ROOT, Refused, aged, card_of, dump, emit, load, now, records
+from team_core import ROOT, Refused, aged, card_of, dump, emit, load, now, records, messages_of
 from team_short import shorten
 import re
 import subprocess
@@ -15969,7 +15990,7 @@ def write_run(role, tasks, commit, tree, result, command, minutes, facts, body="
             name += f"--{len(mine) + 1}"
         dump(name + ".json", {"task": task, "commit": commit, "tree": tree, "result": result, "command": command, "minutes": minutes, "by": role,
                               "time": stamp, "at": round(time.time(), 3), "run": run,   # seq: the newest message of the task this run comes after
-                              "seq": max((m.get("seq", 0) for m in records("message") if m["task"] == task), default=0), **({"body": tail} if tail else {}), **({"tasks": tasks} if len(tasks) > 1 else {}), **facts})
+                              "seq": max((m.get("seq", 0) for m in messages_of(task)), default=0), **({"body": tail} if tail else {}), **({"tasks": tasks} if len(tasks) > 1 else {}), **facts})
     if command == RETRACT:
         return
     what = "NOT A RESULT (it counts neither for nor against the task)" if result == "void" else result
@@ -16012,7 +16033,7 @@ def listed(cfg, code):
     command = str(checks.get("list_probe") or "").strip()
     for name, line in (checks.get("full") or {}).items() if command else ():
         try:
-            got = subprocess.run(["bash", "-o", "pipefail", "-c", command, "list_probe", name], cwd=str(code), capture_output=True, text=True, timeout=60, env={**os.environ, "KIT_CHECK_NAME": name, "KIT_CHECK_COMMAND": line})
+            got = subprocess.run(["bash", "-o", "pipefail", "-c", command, "list_probe", name], cwd=str(code), capture_output=True, text=True, timeout=60, env={**os.environ, "KIT_CHECK_NAME": name, "KIT_CHECK_COMMAND": line if isinstance(line, str) else str(line).lower()})
         except (OSError, subprocess.TimeoutExpired) as why:
             found[name] = None
             faults.append(f"the part {name}: checks.list_probe gave no answer ({type(why).__name__})")
@@ -17064,7 +17085,7 @@ PROTOCOL = {
 }
 TYPES, RESULTS = list(PROTOCOL), ["done", "PASS", "NOT PASS"]
 HUB = "coordinator"
-HUB_FILES = {"check_arch.py", "check_safe.py", "team_checks.py", "team_local.py", "team_copies.py", "team_only.py", "team_shell.py", "project.md", "VERSION", "team_intake.py", "lessons.jsonl", "lessons-refused.jsonl", "decisions.jsonl", "config.json", "team.py", "team_core.py", "team_rules.py", "team_cards.py", "team_life.py", "team_sched.py", "team_land.py", "team_proof.py", "team_inbox.py", "team_depth.py", "team_speed.py", "team_chart.py", "team_plan.py", "team_flow.py", "team_loop.py", "team_view.py", "team_hist.py", "team_load.py", "team_queue.py", "team_rest.py", "team_start.py", "team_undo.py", "team_programs.py", "team_prove.py", "team_probes.py", "team_stand.py", "team_design.py", "team_place.py", "team_journey.py", "team_batch.py", "team_owed.py", "team_content.py", "test_outside.py", "test_busy.sh", "team_joined.py", "team_carry.py", "team_main.py", "team_ran.py", "team_retract.py", "team_ci.py", "team_pace.py", "team_lists.py", "team_slots.py", "team_host.py", "team_fresh.py", "team_papers.py", "team_short.py", "team_tests.py", "team_still.py", "team_effect.py", "team_permit.py", "team_top.py", "test_top.py", "test_prove.py", "team_train.py", "team_route.py", "team_even.py", "team_due.py", "team_awake.py", "team_brief.py", "team_send.py", "team_arch.py", "team_owner.py", "team_gate.py", "team_dash.py", "team_facts.py", "team_page.py", "team_check.py", "team_merge.py", "team_bulk.py", "team_doctor.py", "speed.sh", "CHECKSUMS", "import_plan.py", "import_read.py", "checks.sh", "gate.sh", "limits.sh", "test_tools.sh", "e2e.sh", "selftest.sh", "attack.sh", "states.py", "sync.sh", "run.sh", ".gitattributes", ".gitignore", "README.md", "team_agent.py", "team_board.py", "team_docs.py", "team_evid.py", "team_gap.py", "team_kept.py", "team_earlier.py", "team_ahead.py", "team_reach.py", "team_room.py", "team_project.py", "team_roles.py", "team_settings.py"}
+HUB_FILES = {"check_arch.py", "check_safe.py", "team_checks.py", "team_local.py", "team_copies.py", "team_only.py", "team_shell.py", "project.md", "VERSION", "team_intake.py", "lessons.jsonl", "lessons-refused.jsonl", "decisions.jsonl", "config.json", "team.py", "team_core.py", "team_rules.py", "team_cards.py", "team_life.py", "team_sched.py", "team_land.py", "team_proof.py", "team_inbox.py", "team_depth.py", "team_speed.py", "team_chart.py", "team_plan.py", "team_flow.py", "team_loop.py", "team_view.py", "team_hist.py", "team_load.py", "team_queue.py", "team_rest.py", "team_start.py", "team_undo.py", "team_programs.py", "team_prove.py", "team_probes.py", "team_stand.py", "team_design.py", "team_place.py", "team_journey.py", "team_batch.py", "team_owed.py", "team_content.py", "test_outside.py", "test_busy.sh", "team_joined.py", "team_carry.py", "team_main.py", "team_ran.py", "team_retract.py", "team_ci.py", "team_pace.py", "team_lists.py", "team_slots.py", "team_host.py", "team_fresh.py", "team_papers.py", "team_short.py", "team_tests.py", "team_still.py", "team_effect.py", "team_permit.py", "team_top.py", "test_top.py", "test_size.py", "test_prove.py", "team_train.py", "team_route.py", "team_even.py", "team_due.py", "team_awake.py", "team_brief.py", "team_send.py", "team_arch.py", "team_owner.py", "team_gate.py", "team_dash.py", "team_facts.py", "team_page.py", "team_check.py", "team_merge.py", "team_bulk.py", "team_doctor.py", "speed.sh", "CHECKSUMS", "import_plan.py", "import_read.py", "checks.sh", "gate.sh", "limits.sh", "test_tools.sh", "e2e.sh", "selftest.sh", "attack.sh", "states.py", "sync.sh", "run.sh", ".gitattributes", ".gitignore", "README.md", "team_agent.py", "team_board.py", "team_docs.py", "team_evid.py", "team_gap.py", "team_kept.py", "team_earlier.py", "team_ahead.py", "team_reach.py", "team_room.py", "team_project.py", "team_roles.py", "team_settings.py"}
 STATUS_KEYS = ["role", "task", "step", "doing", "next", "blocked", "needs_coordinator", "updated"]
 CARD_KEYS = ["task", "title", "status", "step", "held_by", "next", "blocked", "updated"]
 STALE_AFTER = timedelta(hours=24)
@@ -17335,7 +17356,7 @@ def young(text):
 
 def post(sender, to, kind, task, subject, refs=None, **more):
     """Write one message record. Every record of a task carries its place in the order of that task (seq)."""
-    seq = 1 + max((m.get("seq", 0) for m in records("message") if m["task"] == task), default=0) if task != "none" else 0
+    seq = 1 + max((m.get("seq", 0) for m in messages_of(task)), default=0) if task != "none" else 0
     record = {"id": new_id(sender), "time": now(), "from": sender, "to": to, "type": kind, "task": task, "step": "", "result": "",
               "subject": subject, "body": "", "refs": refs or {}, "reply_to": "", "need": "", "tried": "",
               "needs_reply": PROTOCOL[kind][2], "seq": seq, **more}
@@ -18109,7 +18130,7 @@ def cmd_design_read(a):
 ```python
 """The documents of a task: the record of each required document, the duties sent when a task closes, and the check of
 the documents by a role that did not write them. This module alone writes docs/ and docchecks/."""
-from team_core import HUB, ROOT, Refused, dump, emit, journal, load, now, on, records, card_of, finished
+from team_core import KEPT, HUB, ROOT, Refused, dump, emit, journal, load, now, on, records, card_of, finished
 from team_inbox import assign
 from team_depth import depth_of
 from team_settings import config, settings
@@ -18135,7 +18156,7 @@ def batches():
 
 def merge_of(task, commit):
     """The commit of the merge record of this task that covers a commit of its documents, or ""."""
-    found = [load(p) for p in sorted((ROOT / "landed").glob(f"{task}--*.json"))] if (ROOT / "landed").is_dir() else []
+    found = [load(f"{ROOT}/landed/{n}") for n in KEPT.of("landed", task)]
     return next((m["commit"] for m in found if m.get("commit") and any(same(commit, c) for c in (m["commit"], m.get("head"), *m.get("covers", [])) if c)), "")
 
 
@@ -19087,7 +19108,7 @@ on("late", late)
 """The records that are evidence, read and never written here: the verdicts and reports of a task, its verified points,
 its documents and their check, the hash of its acceptance list and the amendments to it. The table of moves
 (team_life.py) asks these functions; so do the save check and the views."""
-from team_core import VERIFY, emit, is_verdict, ROOT, lines_of, load, messages_of, over, records, replied, HUB, finished, cancelled, there
+from team_core import KEPT, VERIFY, emit, is_verdict, ROOT, lines_of, load, messages_of, over, records, replied, HUB, finished, cancelled, there
 from team_depth import depth_of
 import hashlib
 import json
@@ -19240,7 +19261,7 @@ def merge_runs(card):
     from team_checks import REVIEW, checks_of
     from team_roles import merge_role
     seen = verdicts(card["task"])
-    if not seen or seen[-1]["result"] != "PASS" or any((ROOT / "landed").glob(f"{card['task']}--*.json")):
+    if not seen or seen[-1]["result"] != "PASS" or KEPT.of("landed", card["task"]):
         return []
     on = seen[-1].get("refs", {}).get("commit") or verified(card["task"])
     runs = [r for r in checks_of(card["task"]) if (same(r["commit"], on) if r.get("command") == REVIEW else r["by"] == merge_role()) and r["result"] != "void" and "seq" in r and r["seq"] >= seen[-1].get("seq", 0)]
@@ -19277,7 +19298,7 @@ def returned(card):
     """What brought the card back after its last verdict: (the number of the message it came after, the reason in words), or None.
     A NOT PASS, a failed check of the merge role, or a report that names another commit than the PASS."""
     task, seen = card["task"], verdicts(card["task"])
-    if not seen or any((ROOT / "landed").glob(f"{task}--*.json")):
+    if not seen or KEPT.of("landed", task):
         return None
     last, fail = seen[-1], merge_fail(card)
     if last["result"] == "NOT PASS":
@@ -19295,7 +19316,7 @@ def returned(card):
 
 def stale_pass(task, root=None):
     """Why the PASS of a task no longer counts: its pull request moved to another commit afterwards. None when it counts."""
-    if any((ROOT / "landed").glob(f"{task}--*.json")):   # merged once: what is reported later belongs to another pull request
+    if KEPT.of("landed", task):   # merged once: what is reported later belongs to another pull request
         return None
     messages = list(records("message"))
     seen = verdicts(task, messages)
@@ -19350,8 +19371,7 @@ def checker_for(card):
 
 def list_records(task, kind=None):
     """The records of the checks, of the word "final" and of the reviewer's reading of one task's acceptance list, oldest first."""
-    folder = ROOT / "listchecks"
-    found = [load(p) for p in sorted(folder.glob(f"{task}--*.json"))] if folder.is_dir() else []
+    found = [load(f"{ROOT}/listchecks/{n}") for n in KEPT.of("listchecks", task)]
     return sorted((r for r in found if r.get("task") == task and kind in (None, r.get("kind"))), key=lambda r: r.get("time", ""))
 
 
@@ -20279,7 +20299,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from team_core import emit, HUB, ROOT, Refused, card_of, dump, journal, load, now, over, finished
+from team_core import KEPT, emit, HUB, ROOT, Refused, card_of, dump, journal, load, now, over, finished
 from team_settings import host, landed_form, main_name, setting, settings
 
 LONG, SHARE, AVERAGE = 30, 0.10, 22   # words in a long sentence, allowed share of long sentences, allowed average
@@ -20460,7 +20480,7 @@ def landed_ready(a):
         raise Refused(why.replace("cannot close", "cannot be merged"))
     from team_life import CLOSE, REFRESH, SELECT, stage_of
     card, seen = load(ROOT / f"tasks/{a.task}.json"), verdicts(a.task)
-    first = not any((ROOT / "landed").glob(f"{a.task}--*.json"))
+    first = not KEPT.of("landed", a.task)
     if stage_of(card) != CLOSE and (first or stage_of(card) not in (REFRESH, SELECT)) or not seen or seen[-1]["result"] != "PASS":
         raise Refused(f"Task {a.task} is at '{stage_of(card)}'" + ("" if seen and seen[-1]["result"] == "PASS" else f" and the last verdict of its reviewer {card.get('reviewer')} is not a PASS")
                       + f". A merge is recorded when the card is at '{CLOSE}': after the PASS hand-over of the card's reviewer, not before")
@@ -21312,7 +21332,7 @@ taken back on that branch, which the files say and not the words of a commit; no
 since, which is a question and no lack; off it by a decision or by a later task; or decided off it and still there."""
 import re
 
-from team_core import HUB, ROOT, Refused, emit, load, on, records
+from team_core import HUB, KEPT as DISK, ROOT, Refused, emit, load, on, records
 from team_depth import PROVEN
 from team_effect import allowed, command, without
 from team_content import BACK, REPLACED, THERE, UNKNOWN, UNSURE, at_hand, fates, owners
@@ -21332,7 +21352,7 @@ def waiting():
     """[(card, the commit of its PASS)] of every task that has a PASS and no merge, the oldest PASS first."""
     from team_evid import verdicts, verified
     from team_life import CLOSE, stage_of
-    found = [(verdicts(c["task"]), c, verified(c["task"])) for c in records("card") if stage_of(c) == CLOSE and not any((ROOT / "landed").glob(f"{c['task']}--*.json"))]
+    found = [(verdicts(c["task"]), c, verified(c["task"])) for c in records("card") if stage_of(c) == CLOSE and not DISK.of("landed", c["task"])]
     return [(c, commit) for said, c, commit in sorted((f for f in found if f[0] and f[2]), key=lambda f: (f[0][-1]["id"], f[1]["task"]))]
 
 
@@ -21355,7 +21375,7 @@ def decided_off(card):
     """[(the number of the decision, the branch, the ways on)] when accepted work that no merge has joined yet is to stay off the development branch."""
     from team_evid import verified
     from team_life import CLOSE, cancel_way, stage_of
-    if stage_of(card) != CLOSE or not (ROOT / "decisions.jsonl").exists() or any((ROOT / "landed").glob(f"{card['task']}--*.json")):
+    if stage_of(card) != CLOSE or not (ROOT / "decisions.jsonl").exists() or DISK.of("landed", card["task"]):
         return []
     dev, _ = branch_names()
     number = allowed("stays-off", [card["task"]], dev, verified(card["task"]))
@@ -21554,13 +21574,14 @@ def acts():
 
 def doctor_lines(out):
     """The same for the doctor, and the decisions beside such work that no program can read."""
-    from team_place import main_stop
+    from team_effect import merged_as
+    from team_place import main_stops
     lost = [one for one in now_missing() if one[4]]
     for line in lines([one for one in now_missing() if one[2] == KEPT], branch_names()[0])[:8]:
         out("NOTE", line)
     for card, commit, state, why, _ in lost[:8]:
         out("NOTE" if state == UNSURE else "FAULT", (said_of(card, commit, state, why, branch_names()[0]) if state in (UNSURE, UNKNOWN) else f"accepted task {card['task']} is not on {branch_names()[0]}: {why}") + ". The coordinator's cycle names the way on")
-    stands = {c["task"] for c, _, state, *_ in lost if state != UNSURE} | {c["task"] for c in records("card") if main_stop(c["task"])}
+    stands = {c["task"] for c, _, state, *_ in lost if state != UNSURE} | set(main_stops({c["task"]: merged_as(c["task"]) for c in records("card")}))
     for number, task in without(stands)[:8]:
         out("FAULT", f"decision D{number} on task {task} has no effect: this work stands still, and no program reads its words. If it was meant to let it pass, "
                      f"the {HUB} decides once more with --effect and --answer (team.py decide -h)")
@@ -21631,6 +21652,7 @@ from team_undo import replace
 ONCE = ("messages", "acks")   # written once and never changed: most of all files. A trial reads them where they are
 FRESH = 2_000_000_000   # a file that is younger may change once more within the same tick of the clock: it is read again next time
 LEAST = 40   # so many new ones make it worth to write the file again
+MANY = 1000   # so many of the facts that never change are kept
 LINKED = (".json", ".py", ".pyc", ".sh")   # replaced whole or not at all
 LEFT_OUT = (".git", ".trials", ".cycle-marks", ".still-named", ".unsaved", ".copies", ".undo", ".kept", "kit-guide")
 
@@ -21638,7 +21660,7 @@ LEFT_OUT = (".git", ".trials", ".cycle-marks", ".still-named", ".unsaved", ".cop
 class Kept:
     def __init__(self, root):
         self.root, self.on, self.seen, self.have, self.new = str(root), True, {}, {}, {}   # seen: what this command read, of any folder
-        self.tasks, self.wrote = {}, 0
+        self.tasks, self.lists, self.asked, self.wrote = {}, {}, {}, 0
         under = f"{self.root}/.under"
         self.under = open(under, encoding="utf-8").read() if os.path.exists(under) else ""   # this folder is a trial: the real one
 
@@ -21690,10 +21712,28 @@ class Kept:
                 os.makedirs(f"{self.root}/.kept", exist_ok=True)
                 replace(f"{self.root}/.kept/{name}", marshal.dumps((self.head(), zlib.crc32(body), body)))
 
+    def fact(self, name, make):
+        """What can never change and is dear to find out (the tests a commit holds, as a command of the project lists them): found once on this computer. The newest ones stay."""
+        path = f"{self.under or self.root}/.kept/facts/{name}"
+        with contextlib.suppress(OSError, ValueError, EOFError, TypeError, zlib.error):
+            with open(path, "rb") as f:
+                return marshal.loads(zlib.decompress(f.read()))
+        found = make()
+        if found is not None:
+            with contextlib.suppress(OSError):
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                replace(path, zlib.compress(marshal.dumps(found)))
+                for old in sorted(os.scandir(os.path.dirname(path)), key=lambda e: e.stat().st_mtime)[:-MANY]:
+                    os.remove(old.path)
+        return found
+
     def names(self, folder):
-        """The record files of a folder, by name."""
-        found = [set(os.listdir(p)) if os.path.isdir(p) else set() for p in [f"{self.root}/{folder}"] + [f"{self.under}/{folder}"] * bool(self.under and folder in ONCE)]
-        return sorted(n for n in set().union(*found) if n.endswith(".json"))
+        """The record files of a folder, by name. Views ask for every task: the folder is listed once, until it changes. The list belongs to all who ask."""
+        places = [p for p in [f"{self.root}/{folder}"] + [f"{self.under}/{folder}"] * bool(self.under and folder in ONCE) if os.path.isdir(p)]
+        mark = (*(os.stat(p).st_mtime_ns for p in places), self.wrote)
+        if self.lists.get(folder, (None,))[0] != mark:
+            self.lists[folder] = (mark, sorted(n for n in set().union(*map(os.listdir, places)) if n.endswith(".json")))
+        return self.lists[folder][1]
 
     def of(self, folder, task):
         """The records of one task in a folder that names them <task>--<what>.json. Views ask for every task: the folder is listed once, until it changes."""
@@ -21707,6 +21747,13 @@ class Kept:
                     by.setdefault("--".join(parts[:i]), []).append(name)
             self.tasks[folder] = ((mark, self.wrote), by)
         return self.tasks[folder][1].get(task, [])
+
+    def lately(self, what, seconds=10):
+        """Was this asked of the server a moment ago, by this very command? A view that asks for each of many tasks asks it once."""
+        if what in self.asked and time.monotonic() - self.asked[what] < seconds:
+            return True
+        self.asked[what] = time.monotonic()
+        return False
 
     def forget(self, path):
         """This command wrote the file."""
@@ -21795,7 +21842,7 @@ import subprocess
 
 from datetime import datetime, timezone
 
-from team_core import ROOT, Refused, emit, load
+from team_core import KEPT, ROOT, Refused, emit, load
 from team_settings import LIMITS
 
 
@@ -21927,11 +21974,12 @@ def lines_gone(was, now):
 
 def tip_of(branch):
     """The commit a branch stands at, on the server when the project has one, and None when git cannot say. The state folder
-    is a worktree of the project's repository, so no code folder has to be named."""
+    is a worktree of the project's repository, so no code folder has to be named. A view asks for many tasks: the server is asked once in ten seconds."""
     here, name = str(ROOT), "refs/heads/" + branch
     if git(here, "remote", "get-url", "origin") is not None:
         name = "refs/remotes/origin/" + branch
-        git(here, "fetch", "-q", "origin", f"+refs/heads/{branch}:{name}")   # not reached: the last known place counts
+        if not KEPT.lately(name):
+            git(here, "fetch", "-q", "origin", f"+refs/heads/{branch}:{name}")   # not reached: the last known place counts
     return git(here, "rev-parse", "--verify", "-q", name + "^{commit}")
 
 
@@ -22196,7 +22244,7 @@ is one move of MOVES with its evidence, or it is made on the owner's word (--own
 The evidence of a move is a record of the role that owns that step (a hand-over of the builder, a verdict hand-over of the
 reviewer, the merge record, a document record), never a line of a journal. The card rule, the save check, doctor, the
 dashboard and the scheduler all read this table."""
-from team_core import ASSIGN, CLOSE, HUB, PICKUP, REFRESH, REPORT, ROOT, SELECT, SETTLE, STEPS, VERIFY, Refused, cancelled, emit, finished, load, now, over, records, replied, there
+from team_core import KEPT, ASSIGN, CLOSE, HUB, PICKUP, REFRESH, REPORT, ROOT, SELECT, SETTLE, STEPS, VERIFY, Refused, cancelled, emit, finished, load, now, over, records, replied, there, messages_of
 from team_load import builds, is_small
 
 CREATED = "Created"
@@ -22298,7 +22346,7 @@ def passed(old, new):
 
 
 def _messages(task):
-    return [m for m in records("message") if m["task"] == task]
+    return messages_of(task)
 
 
 def missing_to_start(card):
@@ -22324,9 +22372,9 @@ def own_record(task, builder, said=None):
     status = ROOT / f"status/{builder}.json"
     seen, mine = load(status) if status.exists() else {}, _messages(task) if said is None else [m for m in said if m["task"] == task]
     return bool(builder) and (seen.get("task") == task or task in seen.get("worked_on", [])
-                              or any(r["role"] == builder and r["task"] == task for r in records("reflection"))
                               or any(m["from"] == builder for m in mine)
-                              or any(m["type"] == "assign" and m["to"] == builder and there(f"acks/{m['id']}--{builder}.json") for m in mine))
+                              or any(m["type"] == "assign" and m["to"] == builder and there(f"acks/{m['id']}--{builder}.json") for m in mine)
+                              or any(r["role"] == builder and r["task"] == task for r in records("reflection")))
 
 
 def begun(card, said=None):
@@ -22404,7 +22452,7 @@ def cancel_lacks(card):
     task, said, cards = card["task"], decision_of(card), list(records("card"))
     if said is None:
         return f"no decision on task {task} is named that says so in words alone (one with an effect says something else): {cancel_way(task)}"
-    if (ROOT / "landed").exists() and any((ROOT / "landed").glob(f"{task}--*.json")):
+    if KEPT.of("landed", task):
         return "it is merged: what is delivered is taken back by a new task, not by a word on this one"
     tied = [c["task"] for c in cards if not over(c) and c["task"] != task and task in needs_of(c) + list(c.get("passes_after") or [])]
     if tied:
@@ -23530,7 +23578,7 @@ from team_life import REFRESH, SELECT
 from team_joined import BACK, KEPT, NEVER, UNKNOWN, UNSURE, branch_names, branch_tip, now_missing
 from team_land import git, repository
 from team_owner import hold, holds_of, owner_questions
-from team_place import main_stop
+from team_place import main_stops
 from team_reach import unreachable
 from team_roles import by_hand, main_reader, merge_role
 from team_settings import landed_form, limit_tasks, main_name, settings
@@ -23577,7 +23625,7 @@ def way():
             for kind, why, _ in ([h for h in hold(card, memo) if h[0] != "limit"] or [("question", f"question {asked[card['task']]} on it waits for the owner's answer", "") for _ in [0] if card["task"] in asked])[:1]:
                 said.setdefault(why, (kind, f"task {card['task']} does not move now: {why}"))   # what holds the whole team is one reason
     stops += said.values()
-    stops += [("run", why) for why in (main_stop(c["task"], ran[c["task"]]) for c in bound if c["task"] in ran and there(c["task"])) if why]
+    stops += [("run", why) for why in main_stops({c["task"]: ran[c["task"]] for c in bound if c["task"] in ran and there(c["task"])}).values()]
     stops += ahead(root, at, dev, main)
     if stops or not at or not tasks:
         return Way(tasks, doubt, stops, free, by_hand(), at, 0)
@@ -24124,7 +24172,7 @@ def take_away(path, replaced, common):
 of every journey that its files can break. One gate for every way a merge is recorded: before the branch moves it refuses, and where the
 branch has moved already (a merge on the code host, team.py landed) the merge record names what was left out. The merge role owes that until it is done."""
 from team_checks import proofs_of
-from team_core import ROOT, Refused, card_of, lines_of, load
+from team_core import KEPT, ROOT, Refused, card_of, lines_of, load
 from team_depth import depth_of
 from team_journey import left, record_of
 from team_land import git, same
@@ -24192,7 +24240,7 @@ def owed_lines(role, only=None):
     """What the merge role owes: whatever a merge record says was left out, as long as nothing shows that it was done since."""
     from team_land import repository
     out, seen, root = [], set(), repository(None)
-    for r in map(load, sorted((ROOT / "landed").glob("*.json"))):
+    for r in (load(f"{ROOT}/landed/{n}") for n in (KEPT.of("landed", only) if only else KEPT.names("landed"))):
         made = r.get("run_on") or r["commit"]
         if not r.get("left_out") or r.get("gone") or made in seen or only and r["task"] != only:
             continue
@@ -24790,7 +24838,7 @@ def page(title, head, sections, foot, script="", reload=0, folded=()):
 ```python
 """The documents of a closed task as evidence: which are recorded, who checked them, and whether each commit of them is merged. Read here and never written
 (team_docs writes docs/ and docchecks/). The order is: recorded, checked by a role that did not write them, merged."""
-from team_core import ROOT, load, records
+from team_core import KEPT, ROOT, load, records
 from team_depth import depth_of
 from team_evid import same
 from team_settings import config, landed_form
@@ -24826,7 +24874,7 @@ def docs_unmerged(task):
     record = load(path) if path.exists() else {}
     if record.get("rules", 0) < DOC_RULES:
         return []
-    merged = [load(p) for p in sorted((ROOT / "landed").glob(f"{task}--*.json"))] if (ROOT / "landed").is_dir() else []
+    merged = [load(f"{ROOT}/landed/{n}") for n in KEPT.of("landed", task)]
     have = [c for m in merged for c in [m.get("commit"), m.get("head"), *m.get("covers", [])] if c]
     return sorted({e["commit"] for e in record.get("files", {}).values() if e.get("state") == "updated" and e.get("commit") and not any(same(e["commit"], h) for h in have)})
 
@@ -25013,22 +25061,44 @@ def beside(name, commit, root):
     return next((c["paths"] for c in parts if any(path.startswith(p.rstrip("/*") + "/") for p in c.get("paths") or [])), [os.path.dirname(path) or path])
 
 
-def holds(run, commit, root):
-    """True when the commit of this run came after this one and holds it."""
-    return bool(root) and git(root, "merge-base", "--is-ancestor", commit, run["commit"]) is not None
+class Seen:
+    """What the way to the main branch asks for every task, asked once for all of them: the passes of the full check, the places, the tests that somebody
+    named as gone, the tip of the main branch, and which of these commits holds which."""
+    def __init__(self, commits, root):
+        from team_content import at_hand
+        self.root, self.runs, self.places = root, full_runs(), places()
+        self.full = at_hand(root, sorted({*commits, *(r["commit"] for r in self.runs)})) if root else {}
+        self.at, self.inside = {c: n for n, c in enumerate(sorted(set(self.full.values())))}, None
+
+    def holds(self, late, early):
+        """True when the first commit came after the second one, or is it, and holds it."""
+        one, two = self.full.get(late), self.full.get(early)
+        if not one or not two:
+            return False
+        if self.inside is None:   # from the newest commit down, each hands to its parents who holds it: the history is read once, whatever the number of runs
+            self.inside, known = {}, {c: 1 << n for c, n in self.at.items()}
+            for line in (git(self.root, "rev-list", "--topo-order", "--parents", *self.at) or "").splitlines():
+                commit, *parents = line.split()
+                mine = known.pop(commit, 0)
+                if commit in self.at:
+                    self.inside[commit] = mine
+                for p in parents:
+                    known[p] = known.get(p, 0) | mine
+        return bool(self.inside.get(two, 0) >> self.at[one] & 1)
 
 
-def ran_in(name, commit, tree, runs, root):
+def ran_in(name, commit, tree, seen):
     """The run in which this test ran on this work: on the same files, on a later commit that holds it, or on an older one since when nothing beside the test changed."""
-    for r in runs:
+    root = seen.root
+    for r in seen.runs:
         if name in r.get("skipped", [name]):   # a run that names no skipped tests says nothing about this one
             continue
         if tree and r.get("tree") == tree or r["commit"] == commit:
             return r
-        if holds(r, commit, root):
+        if seen.holds(r["commit"], commit):
             return r
         paths = beside(name, commit, root) if root else []
-        if paths and git(root, "merge-base", "--is-ancestor", r["commit"], commit) is not None and git(root, "diff", "--quiet", r["commit"], commit, "--", *paths) is not None:
+        if paths and seen.holds(commit, r["commit"]) and git(root, "diff", "--quiet", r["commit"], commit, "--", *paths) is not None:
             return r
     return None
 
@@ -25036,9 +25106,9 @@ def ran_in(name, commit, tree, runs, root):
 def skipped_on(tasks, commit, root=None):
     """[(a test that a full run skipped on this commit, the run in which it did run, or None)] for the work of these tasks."""
     root = root or repository(None)
-    tree, runs = tree_of(commit, root), full_runs()
+    tree, seen = tree_of(commit, root), Seen([commit], root)
     same = [r for r in full_runs(tasks) if tree and r.get("tree") == tree or r["commit"] == commit]
-    return [(name, ran_in(name, commit, tree, runs, root)) for name in sorted({n for r in same for n in r.get("skipped") or []})]
+    return [(name, ran_in(name, commit, tree, seen)) for name in sorted({n for r in same for n in r.get("skipped") or []})]
 
 
 def nowhere(tasks, commit, root=None):
@@ -25062,15 +25132,18 @@ on("skipped", lambda tasks, commit: [print(line) for line in skipped_lines(tasks
 def places():
     """The places a joined commit has to be checked on before the main branch (setting checks.places), the one with the fewest recorded runs first."""
     named = [p for p in (settings().get("checks") or {}).get("places") or [] if isinstance(p, str) and p.strip()]
-    runs = [r for r in checks_of() if r["result"] == "pass" and whole(r)] if named else []
+    runs = [r for r in checks_of() if r["result"] == "pass" and whole(r)] if len(named) > 1 else []
     return sorted(named, key=lambda p: sum(p in (r.get("place") or "") for r in runs))
 
 
-def places_left(tasks, commit, root=None, tree=""):
+def places_left(tasks, commit, root=None, tree="", seen=None):
     """The named places on which no full run of this commit passed, the rarest first."""
-    tree = tree or tree_of(commit, root) if places() else ""
-    ran = [r.get("place") or "" for r in (full_runs() if places() else []) if tree and r.get("tree") == tree or r["commit"] == commit or holds(r, commit, root)]
-    return [p for p in places() if not any(p in x for x in ran)]
+    named = seen.places if seen else places()
+    if not named:
+        return []
+    tree, seen = tree or tree_of(commit, root), seen or Seen([commit], root)
+    ran = [r.get("place") or "" for r in seen.runs if tree and r.get("tree") == tree or r["commit"] == commit or seen.holds(r["commit"], commit)]
+    return [p for p in named if not any(p in x for x in ran)]
 
 
 def joined():
@@ -25097,25 +25170,33 @@ def place_note():
     return f"PLACES: the joined commit {found[1][:12]} (task {', '.join(found[0])}) was not checked on {', '.join(left)}, the rarest first. It goes to no main branch before that" if left else ""
 
 
-def main_stop(task, record=None):
-    """Why this task does not go to the main branch yet: a test that ran nowhere, or a place without a run, that no decision names; "" when nothing holds it.
-    `record`: the merge record, where the caller has read it."""
-    record = record or merged_as(task)
-    if not record:   # an earlier version merged it
-        return ""
+def main_stops(records):
+    """{task: why it does not go to the main branch yet} for these merge records, {task: record}, without the tasks that nothing holds."""
+    from team_land import tip_of
+    from team_settings import main_name
+    from team_tests import all_named, differ
+    records = {t: r for t, r in records.items() if r}   # without one an earlier version merged it
+    if not records:
+        return {}
+    root, tip = repository(None), tip_of(main_name())
+    seen, named = Seen([r["run_on"] for r in records.values()], root), all_named()
+    if tip and len(records) > 1:
+        differ(str(ROOT), [(tip, r["run_on"]) for r in records.values()])
+    return {t: why for t, why in ((t, stop_of(t, r, seen, tip, named)) for t, r in records.items()) if why}
+
+
+def stop_of(task, record, seen, tip, named):
+    """Why this task does not go to the main branch yet: a test that ran nowhere, or a place without a run, that no decision names; "" when nothing holds it."""
     tasks, commit, tree = record.get("with") or [task], record["run_on"], record.get("run_tree") or ""
-    runs, root = full_runs() if record.get("ran_nowhere") else [], repository(None)
-    lost = [n for n in record.get("ran_nowhere") or [] if not ran_in(n, commit, tree, runs, root) and not allowed("without-run", tasks, n, commit)]
-    left = [p for p in places_left(tasks, commit, root, tree) if not allowed("without-run", tasks, p, commit)]
+    lost = [n for n in record.get("ran_nowhere") or [] if not ran_in(n, commit, tree, seen) and not allowed("without-run", tasks, n, commit)]
+    left = [p for p in places_left(tasks, commit, seen.root, tree, seen) if not allowed("without-run", tasks, p, commit)]
     from team_owed import owed_lines
     from team_roles import merge_role
     open_ones = owed_lines(merge_role(), task) if record.get("left_out") else []
     if open_ones:
         return f"task {task} does not go to the main branch yet: {open_ones[0]}"
-    from team_land import tip_of
-    from team_settings import main_name
     from team_tests import main_lack
-    fewer = main_lack(task, tip_of(main_name()), commit)
+    fewer = main_lack(task, tip, commit, named)
     if fewer:
         return f"task {task} does not go to the main branch yet: {fewer}"
     what = ([f"these tests ran nowhere: {', '.join(lost[:5])}" + (f" and {len(lost) - 5} more" if len(lost) > 5 else "")] if lost else []) + ([f"it was not checked on {', '.join(left)}"] if left else [])
@@ -26025,7 +26106,7 @@ The evidence is read from records that only the save of the right role can write
 journals say what happened, in what order, and they carry the owner's word and the baseline of an upgrade, both only in
 the coordinator's own file."""
 
-from team_core import HUB, ROOT, STEPS, Refused, cancelled, emit, finished, journal, lines_of, load, records, there
+from team_core import KEPT, HUB, ROOT, STEPS, Refused, cancelled, emit, finished, journal, lines_of, load, records, there
 from team_hist import baseline, events, owner_moves, stages_passed
 from team_depth import risk_of
 from team_life import CANCELLED, CLOSE, CREATED, MARKS, PICKUP, PLANNER_FIELDS, REFRESH, REPORT, SELECT, SETTLE, STAGES, TABLE, VERIFY, decision_of, evidence, missing_to_start, own_record, reports, shape, stage_of
@@ -26072,7 +26153,7 @@ def gaps(card):
         if not seen or seen[-1]["result"] != "PASS":
             out.append(f"no PASS: the last verdict hand-over of its reviewer {card.get('reviewer')} is {seen[-1]['result'] if seen else 'missing'}")
     if need(REFRESH):
-        merged = [load(p) for p in sorted((ROOT / "landed").glob(f"{task}--*.json"))] if (ROOT / "landed").exists() else []
+        merged = [load(f"{ROOT}/landed/{n}") for n in KEPT.of("landed", task)]
         if not [m for m in merged if m.get("by") in ("merger", HUB)]:
             out.append("no merge record of the merger (or of the coordinator)")
         if unread_tests(task):
@@ -27411,7 +27492,7 @@ def usage_stop():
 """What is taken back: a PASS that is not merged yet, and a proof that was made on the wrong commit. Each is one record of the role that takes it back (checked/, written by
 team_checks), with the reason; what it takes back stays readable and counts for nothing. A merged PASS is not taken back: a new task repairs what is merged."""
 from team_checks import RETRACT, proofs_of, write_run
-from team_core import HUB, ROOT, Refused, card_of
+from team_core import KEPT, HUB, ROOT, Refused, card_of
 from team_evid import retraction, same, verdicts
 from team_life import CLOSE, VERIFY, stage_of
 from team_even import assign_back
@@ -27427,7 +27508,7 @@ def cmd_retract(a):
     if a.proof:
         return take_proof(a, card)
     seen = verdicts(a.task)
-    if any((ROOT / "landed").glob(f"{a.task}--*.json")):
+    if KEPT.of("landed", a.task):
         raise Refused(f"Task {a.task} is merged, so its PASS stays. What is wrong with it is repaired by a new task: tell the coordinator (team.py send {a.role} --to {HUB} --type blocker --task {a.task} --subject \"...\" --need \"...\")")
     if not seen or seen[-1]["result"] != "PASS" or retraction(card):
         raise Refused(f"Task {a.task} has no PASS that counts, so there is nothing to take back. Its records: team.py history {a.task}")
@@ -27800,7 +27881,7 @@ from collections import namedtuple
 
 from team_cards import write_card
 from team_check import blockers, card_index
-from team_core import HUB, ROOT, Refused, dump, emit, load, now, on, over, post, records
+from team_core import KEPT, HUB, ROOT, Refused, dump, emit, load, now, on, over, post, records
 from team_inbox import assign
 from team_evid import batch_fail, builder_of, merge_fail, same, thread, unread_tests, verdicts, verified, waits_for
 from team_papers import docs_checked, docs_merge_lack, docs_missing
@@ -27945,7 +28026,7 @@ def from_verify(card, task, builder, reviewer, said, given):
 
 def from_close(card, task, builder, reviewer, said, given):
     verdict, who = last_verdict(said, reviewer), merge_role()
-    if (ROOT / "landed").is_dir() and any((ROOT / "landed").glob(f"{task}--*.json")):
+    if KEPT.of("landed", task):
         if waits_for(card):
             return Hand(f"it is merged, and closes when task {', '.join(waits_for(card))} is Done (--passes-after)", "")
         if unread_tests(task):
@@ -28046,7 +28127,7 @@ def recorded(role, task, *_):
     hop = standard(card)
     if isinstance(hop, Hop) and (auto() or hop.move in OWN) and isinstance(next_hop(card), Hop):
         return advance(role, card)[0] > 0
-    merged = stage_of(card) == CLOSE and (ROOT / "landed").is_dir() and any((ROOT / "landed").glob(f"{task}--*.json"))
+    merged = stage_of(card) == CLOSE and KEPT.of("landed", task)
     if card["held_by"] != HUB and (isinstance(hop, Hop) or merged):
         write(role, card, {**card, "held_by": HUB, "next": f"the standard move: team.py route {HUB} {task}" if isinstance(hop, Hop) else hop.why})
     if isinstance(hop, Hop) or merged:
@@ -28064,7 +28145,7 @@ def check_failed(role, tasks):
         recorded(role, tasks[0])
         return
     seen = [r for r in checks_of(tasks[0]) if r.get("command") == "review" and r["by"] == role] if len(cards) == 1 else []
-    if seen and any((ROOT / "landed").glob(f"{tasks[0]}--*.json")):   # merged: no PASS is left to take away, and the defect stands on the branch
+    if seen and KEPT.of("landed", tasks[0]):   # merged: no PASS is left to take away, and the defect stands on the branch
         post(role, HUB, "blocker", tasks[0], f"a second review of task {tasks[0]} says no after its merge", {"commit": seen[-1]["commit"]}, body=seen[-1].get("body", ""),
              need="a task of its own that repairs it, or a decision that it stays as it is")
         print(f"Task {tasks[0]} is merged, so its PASS stays. The coordinator has the defects as a blocker, and a new task repairs them.")
@@ -28131,7 +28212,7 @@ def after_done(role, card, cites=None):
     dump(f"unblocked/{card['task']}.json", record)
     print(f"Task {card['task']} is Done. It unblocks: {', '.join(freed) or 'no task'}" + (f"; still waiting for another need: {', '.join(still)}" if still else "") + ".")
     for c in cards:   # a card that was merged and waited for this one (--passes-after) is closed now
-        if card["task"] in (c.get("passes_after") or []) and stage_of(c) == CLOSE and any(ROOT.glob(f"landed/{c['task']}--*.json")):
+        if card["task"] in (c.get("passes_after") or []) and stage_of(c) == CLOSE and KEPT.of("landed", c["task"]):
             recorded(role, c["task"])
     started = [t for tasks in emit("schedule", role, cites) for t in tasks]
     emit("board")
@@ -28148,7 +28229,7 @@ def moved_head(role, record):
     for card in records("card"):
         seen = verdicts(card["task"], messages)
         if not seen or seen[-1]["result"] != "PASS" or seen[-1]["id"] == record["id"] or over(card) \
-                or any((ROOT / "landed").glob(f"{card['task']}--*.json")):
+                or KEPT.of("landed", card["task"]):
             continue
         old = verified(card["task"]) or seen[-1]["refs"].get("commit")
         named = str(seen[-1]["refs"].get("pr") or card.get("pr")) == str(pr) if pr else \
@@ -30196,9 +30277,10 @@ import re
 import subprocess
 import tarfile
 import tempfile
+import zlib
 from collections import Counter
 
-from team_core import ROOT, Refused, records, quoted, typed
+from team_core import KEPT, ROOT, Refused, records, quoted, typed
 from team_effect import command, yes_for
 from team_land import git, repository, whole
 from team_settings import BEGINS, no_tests, settings
@@ -30233,11 +30315,17 @@ def names_of(path, text):
 @functools.lru_cache(None)
 def by_command(root, commit):
     """What the project's own command prints in a folder that holds this commit, or None: it names none, or it answers nothing there."""
-    from team_checks import listed
     cfg = settings()
     checks = cfg.get("checks") or {}
     if not checks.get("list_probe") or not checks.get("full"):
         return None
+    full = git(root, "rev-parse", "--verify", "-q", commit + "^{commit}")
+    return full and KEPT.fact(f"{full}-{zlib.crc32(str([checks['list_probe'], checks['full']]).encode())}", lambda: asked_in(root, full, cfg))
+
+
+def asked_in(root, commit, cfg):
+    """The names that the project's command prints in a folder that holds this commit, or None."""
+    from team_checks import listed
     with tempfile.TemporaryDirectory(prefix="tmp.") as folder:
         packed = subprocess.Popen(["git", "-C", root, "archive", "--format=tar", commit], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         with tarfile.open(fileobj=packed.stdout, mode="r|") as tar:
@@ -30256,19 +30344,61 @@ def inventory(root, commit, paths=None):
         return Counter(said)
     from team_arch import texts_at
     paths = [p for p in (whole(root, "ls-tree", "-r", "-z", "--name-only", commit) or "").split("\0") if p] if paths is None else paths
-    tests = [p for p in paths if p not in set(no_tests(paths))]
+    other = set(no_tests(paths))
+    tests = [p for p in paths if p not in other]
     return Counter(n for p, text in texts_at(root, commit, tests).items() for n in names_of(p, text.decode("utf-8", "replace")))
+
+
+FACTS, READ = {}, {}   # what lies between two commits, and what one content of a file holds: neither can change
+
+
+def differ(root, pairs):
+    """Read what lies between each of these pairs of commits, and the tests of the files that differ: a few calls of git for all pairs together."""
+    ask = lambda *args, text: subprocess.run(["git", "-C", root, *args], input=text.encode(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout
+    pairs = [p for p in dict.fromkeys(pairs) if (root, *p) not in FACTS]
+    names = list(dict.fromkeys(c for p in pairs for c in p))
+    said = ask("cat-file", "--batch-check", text="".join(f"{c}^{{tree}}\n" for c in names)).decode().splitlines() if names else []
+    trees = {c: line.split()[0] for c, line in zip(names, said) if line.split()[1:2] == ["tree"]}
+    found, at = {}, None
+    wanted = dict.fromkeys(f"{trees[a]} {trees[b]}" for a, b in pairs if a in trees and b in trees)
+    parts = iter(ask("diff-tree", "--stdin", "-r", "--raw", "-z", "--no-abbrev", "--no-renames", text="".join(f"{w}\n" for w in wanted)).decode("utf-8", "surrogateescape").split("\0") if wanted else [])
+    for part in parts:
+        if not part.startswith(":"):   # the two trees that the next entries lie between
+            head, _, part = part.rpartition("\n")
+            at = head.rpartition("\n")[2] or at
+        if part:
+            found.setdefault(at, {})[next(parts)] = part.split()
+    for a, b in pairs:
+        FACTS[root, a, b] = found.get(f"{trees.get(a)} {trees.get(b)}", {})
+    hold(root, {(path, one) for p in pairs for path, fact in FACTS[(root, *p)].items() for one in fact[2:4]})
+
+
+def hold(root, files):
+    """Read these files, (path, the name of its content), that are not read yet: (the names of its tests, how many lines say something)."""
+    files = [(p, one) for p, one in files if (p, one) not in READ and one.strip("0")]
+    other = set(no_tests([p for p, _ in files]))
+    files = sorted(f for f in files if f[0] not in other)
+    if not files:
+        return
+    out, at = subprocess.run(["git", "-C", root, "cat-file", "--batch"], input="".join(f"{one}\n" for _, one in files).encode(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout, 0
+    for path, one in files:
+        end = out.index(b"\n", at)
+        head, at = out[at:end].split(), end + 1
+        if len(head) == 3 and head[1] == b"blob":
+            text, at = out[at:at + int(head[2])].decode("utf-8", "replace"), at + int(head[2]) + 1
+            READ[path, one] = names_of(path, text), len([x for x in text.splitlines() if x.strip() and not x.strip().startswith("#")])
 
 
 @functools.lru_cache(None)
 def compare(root, was, now):
     """(the names of the tests that the first commit has and the second has not, sorted; those of them that only moved: the same name stands in another file)."""
-    one, two = by_command(root, was), by_command(root, now)
-    if one and two:
+    one = by_command(root, was)
+    two = one and by_command(root, now)   # a command that answers nothing for the first commit is not asked for hundreds of others
+    if two:
         return tuple(sorted(one - two)), ()
-    parts = [p for p in (whole(root, "diff", "--raw", "-z", "--no-abbrev", "--no-renames", was, now) or "").split("\0") if p]
-    facts = {path: said.split() for said, path in zip(parts[0::2], parts[1::2])}
-    old, new = inventory(root, was, list(facts)), inventory(root, now, list(facts))
+    differ(root, [(was, now)])
+    facts = FACTS[root, was, now]
+    old, new = (Counter(n for path, fact in facts.items() for n in READ.get((path, fact[side]), ((), 0))[0]) for side in (2, 3))
     lost, came = old - new, new - old
     bare = lambda name: name.rsplit("::", 1)[1] if "::" in name else facts[name][2]   # a file without names is known by what it holds
     arrived = Counter()
@@ -30279,20 +30409,17 @@ def compare(root, was, now):
         moved = min(arrived[bare(name)], lost[name])
         arrived[bare(name)] -= moved
         (out if lost[name] > moved else elsewhere).append(name)
-    return tuple(sorted(out + thinned(root, was, now, facts, new))), tuple(elsewhere)
+    return tuple(sorted(out + thinned(facts, new))), tuple(elsewhere)
 
 
 def gone(root, was, now):
     return compare(root, was, now)[0]
 
 
-def thinned(root, was, now, facts, new):
+def thinned(facts, new):
     """The files without test names that kept their place and lost more than half of their lines: they are there and ask nothing any more."""
-    from team_arch import texts_at
-    same = [p for p in facts if p in new]
-    count = lambda commit: {p: len([x for x in t.decode("utf-8", "replace").splitlines() if x.strip() and not x.strip().startswith("#")]) for p, t in texts_at(root, commit, same).items()}
-    before, after = count(was), count(now)
-    return [p for p in same if after.get(p, 0) * 2 < before.get(p, 0)]
+    lines = lambda path, side: READ.get((path, facts[path][side]), ((), 0))[1]
+    return [p for p in facts if p in new and lines(p, 3) * 2 < lines(p, 2)]
 
 
 def covers(pattern, name):
@@ -30361,6 +30488,10 @@ def told(tasks=None):
     return [k for m in records("message") if isinstance(m.get("tests_gone"), dict) and (tasks is None or m["task"] in tasks) for k in m["tests_gone"]]
 
 
+def all_named():
+    return told() + yes_for("test-gone", None)
+
+
 def lost_in(root, merge, tasks, sides=None):
     """The tests that this joined commit has lost and nobody named, compared with both of its sides. What the first side had taken away or moved
     before the two met is no loss of the second one."""
@@ -30382,12 +30513,13 @@ def join_lack(root, merge, tasks, sides=None, task=""):
                                 f"say for each that it is right: {command('test-gone', '<test, file or folder>', task, 'is it right that these tests are gone?')}"))
 
 
-def main_lack(task, tip, commit):
-    """Why this work does not go to the main branch: tests that the main branch has, that the work has not, and that nobody named; "" when nothing holds it."""
+def main_lack(task, tip, commit, named=None):
+    """Why this work does not go to the main branch: tests that the main branch has, that the work has not, and that nobody named; "" when nothing holds it.
+    `named`: what is named as gone (all_named), where a caller asks for many tasks."""
     root = str(ROOT)
-    if not tip or not commit or git(root, "rev-parse", "--verify", "-q", commit + "^{commit}") is None:
+    if not tip or not commit:
         return ""
-    named = told() + yes_for("test-gone", None)
+    named = all_named() if named is None else named
     lost = [n for n in gone(root, tip, commit) if not any(covers(k, n) for k in named)]
     return "" if not lost else (f"{len(lost)} tests that the main branch has are gone at {commit[:12]}, and nobody named them: {short(lost)}. Bring them back, or: "
                                 + command("test-gone", "<test, file or folder>", task, "is it right that these tests are gone?"))
@@ -32392,6 +32524,144 @@ if __name__ == "__main__":
     main()
 ```
 
+## `test_size.py`
+
+```python
+#!/usr/bin/env python3
+"""A project that finished many tasks: a view may not ask git, or read all records, once more for each of them.
+
+Two projects are made, one with three times as many finished tasks as the other: real merges in git, a server, a main branch that is far behind, runs on two
+places, messages. Each view runs on both, and what is counted is its work: the calls of git, which have to be as many in both, and the steps of the
+program, which may grow with the number of tasks and not with its square. No time is measured, so a slow computer changes nothing.
+
+Usage: test_size.py [finished tasks of the small one]     (default 40). Its folders are its own and are removed. It ends with "N cases, M failed"."""
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import test_outside  # noqa: E402
+COUNT = """import cProfile, io, pstats, runpy, subprocess, sys
+sys.path.insert(0, ".")
+sys.argv, asked, run = ["team.py", *sys.argv[1:]], [], subprocess.run
+subprocess.run = lambda words, *a, **k: (asked.append(words) if words[0] == "git" else None, run(words, *a, **k))[1]
+seen = cProfile.Profile()
+seen.enable()
+code = 0
+try:
+    runpy.run_path("team.py", run_name="__main__")
+except SystemExit as end:
+    code = end.code if isinstance(end.code, int) else 1 if end.code else 0
+seen.disable()
+print("COUNTED", len(asked), pstats.Stats(seen, stream=io.StringIO()).total_calls, code)
+"""
+STAMP, AT = "2026-01-02 00:00 UTC", "20260102T000000.000000Z"
+VIEWS = (["brief", "coordinator"], ["cycle"], ["due", "coordinator"], ["board"], ["doctor", "coordinator"], ["brief", "builder-1"], ["next"])
+
+
+def git(at, *words, text=None):
+    return subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "-C", str(at), *words], input=text, check=True,
+                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout.decode().strip()
+
+
+def history(many):
+    """What git reads at once: for each task a commit with a file and a test, and its merge. The main branch stands after the first tenth."""
+    out = [b"commit refs/heads/dev\nmark :1\ncommitter t <t@example.com> 1767225600 +0000\ndata 4\nbase\nM 100644 inline README.md\ndata 2\na\n\n"]
+    for n in range(1, many + 1):
+        test = f"def test_{n}():\n    assert {n}\n"
+        body = f"M 100644 inline src/f{n}\ndata {len(str(n))}\n{n}\nM 100644 inline tests/test_{n}.py\ndata {len(test)}\n{test}\n"
+        head = f"committer t <t@example.com> {1767225600 + n * 60} +0000\ndata 1\nx\n"
+        out.append(f"commit refs/heads/work\nmark :{2 * n}\n{head}from :{2 * n - 1}\n{body}\n".encode())
+        out.append(f"commit refs/heads/dev\nmark :{2 * n + 1}\n{head}from :{2 * n - 1}\nmerge :{2 * n}\n{body}\n".encode())
+    return b"".join(out) + f"reset refs/heads/main\nfrom :{2 * (many // 10) + 1}\n\n".encode()
+
+
+def make(home, many):
+    """A project with so many finished tasks: the code with its server, and the state folder beside it as every role has it."""
+    code, state = home / "code", home / "state"
+    code.mkdir(parents=True)
+    git(home, "init", "-q", "--bare", "server.git")
+    git(code, "init", "-q", "-b", "start")
+    git(code, "fast-import", "--quiet", f"--export-marks={home}/marks", text=history(many))
+    git(code, "checkout", "-q", "dev")
+    git(code, "remote", "add", "origin", str(home / "server.git"))
+    git(code, "push", "-q", "origin", "dev", "main")
+    name = dict(line.split() for line in open(home / "marks"))
+    tree = lambda commit: git(code, "rev-parse", commit + "^{tree}")
+    git(code, "worktree", "add", "-q", "--detach", str(state))
+    git(state, "checkout", "-q", "--orphan", "team-state")
+    git(state, "rm", "-rqf", ".")
+    for path in [*HERE.glob("team*.py"), *HERE.glob("*.sh"), HERE / ".gitignore", HERE / ".gitattributes"]:
+        shutil.copy(path, state)
+    put = lambda where, record: ((state / where).parent.mkdir(exist_ok=True), (state / where).write_text(json.dumps(record)))
+    roles = ["builder-1", "reviewer-1", "product-manager", "release-docs"]
+    put("config.json", {"host": "local", "tracker": "none", "roles": {r: {"model": "sonnet"} for r in roles}, "merge": {"dev": "dev", "main": "main"}, "main_after": "task",
+                        "checks": {"quick": {"a": "true"}, "full": {"b": "true", "c": "true"}, "places": ["Linux", "Darwin"]}})
+    for r in ["coordinator", *roles]:
+        put(f"status/{r}.json", {"role": r, "task": "none", "step": "none", "doing": "working", "next": "the next step", "blocked": "none", "needs_coordinator": "no", "updated": STAMP})
+    for n in range(1, many + 1):
+        task, head, made = f"T{n:04}", name[f":{2 * n}"], name[f":{2 * n + 1}"]
+        put(f"tasks/{task}.json", {"task": task, "title": f"Title {n}", "status": "Done", "step": "8 Select next", "held_by": "coordinator", "next": "none", "blocked": "none", "goal": f"thing {n} works",
+                                   "needs": [], "holds": [f"src/f{n}"], "uses": [], "lane": "1", "updated": STAMP, "reviewer": "reviewer-1", "builder": "builder-1", "rules": 3})
+        put(f"acceptance/{task}.json", {"task": task, "criteria": [{"id": "A1", "text": f"thing {n} prints its result", "check": "run it", "passes": True, "evidence": "ran", "checked_by": "reviewer-1", "commit": head}]})
+        for seq, (who, to, kind, more) in enumerate((("coordinator", "builder-1", "assign", {}), ("builder-1", "reviewer-1", "handover", {"result": "done", "refs": {"commit": head}, "body": "R"}),
+                                                     ("reviewer-1", "coordinator", "handover", {"result": "PASS", "refs": {"commit": head}, "body": "V"}), ("coordinator", "builder-1", "info", {}))):
+            one = f"20260102T00{n // 60 % 60:02}{n % 60:02}Z-{who}-{n * 8 + seq:04x}"
+            put(f"messages/{one}.json", {"id": one, "time": STAMP, "from": who, "to": to, "type": kind, "task": task, "step": "", "result": "", "subject": f"message {seq}", "body": "", "refs": {},
+                                         "reply_to": "", "need": "", "tried": "", "needs_reply": False, "seq": seq + 1, **more})
+            put(f"acks/{one}--{to}.json", {"message": one, "role": to, "time": STAMP, "by": "ack"})
+        put(f"landed/{task}--dev.json", {"task": task, "branch": "dev", "pr": None, "commit": made, "owner_said": "", "by": "coordinator", "time": STAMP, "at": AT, "head": head, "checked": "repository",
+                                         "tree": tree(made), "run_on": made, "run_tree": tree(made), "ran_nowhere": [f"tests/test_{n}.py::test_{n}"] if n % 5 == 0 else []})
+        put(f"checked/{task}--coordinator--{made[:12]}.json", {"task": task, "commit": made, "tree": tree(made), "result": "pass", "command": "full", "minutes": 1, "by": "coordinator", "time": STAMP, "at": n,
+                                                               "run": f"r{n}", "place": "Linux x86_64, root", "skipped": []})
+    (state / ".role").write_text("coordinator\n")
+    git(state, "add", "-A")
+    git(state, "commit", "-qm", "records")
+    git(state, "push", "-q", "origin", "HEAD:team-state")
+    return state
+
+
+def counted(state, words):
+    """(the calls of git, the steps of the program, what it printed) of one view; the first run fills what this computer keeps, the second one is counted."""
+    for _ in range(2):
+        out = subprocess.run([sys.executable, "-c", COUNT, *words], cwd=state, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8").stdout
+    found = re.search(r"^COUNTED (\d+) (\d+) (\d+)$", out, re.M)
+    return (int(found[1]), int(found[2]), out) if found and "Traceback" not in out else (None, None, out)
+
+
+def main():
+    test_outside.block()
+    many, home, bad, cases = int(sys.argv[1]) if len(sys.argv) > 1 else 40, Path(tempfile.mkdtemp(prefix="tmp.", dir=os.environ.get("TMPDIR") or None)), 0, 0
+    os.environ.update(KIT_GATE_DIR=str(home / "gate"), KIT_GATE_FREE_MB="999999")
+    try:
+        small, large = make(home / "small", many), make(home / "large", 3 * many)
+        for words in VIEWS:
+            (asked, steps, said), (asked3, steps3, said3) = counted(small, words), counted(large, words)
+            cases += 1
+            good = steps and steps3 and asked3 <= asked + 2 and steps3 <= 3.5 * steps
+            bad += not good
+            print(f"{'ok   ' if good else 'FAIL '} team.py {' '.join(words)}: {many} finished tasks: {asked} calls of git, {steps} steps; {3 * many}: {asked3}, {steps3}" + ("" if steps and steps3 else "\n" + (said if not steps else said3)[-900:]))
+        cases += 1
+        held = re.search(r"task T\d+ does not go to the main branch yet: .*more reasons", counted(large, ["brief", "coordinator"])[2])
+        bad += not held
+        print(f"{'ok   ' if held else 'FAIL '} the work was looked at: what holds each task back is said")
+    finally:
+        os.chdir("/")
+        shutil.rmtree(home, ignore_errors=True)   # made by this very run
+    print(f"{cases} cases, {bad} failed")
+    return bad > 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
+```
+
 ## `test_tools.sh`
 
 ```bash
@@ -32980,6 +33250,7 @@ for SEED in 25 51 83; do OUT=$(python3 "$HERE/states.py" 1 $SEED 2>&1); RC=$?; c
 for SEED in 1 3; do OUT=$(KIT_STATES_STRICT=1 python3 "$HERE/states.py" 1 $SEED 2>&1); RC=$?; check "3.3: the first time: an empty project ($SEED) under every strict rule at once reaches its last task by the printed commands" code 0; done
 OUT=$(KIT_STATES_LATER=1 python3 "$HERE/states.py" 1 40 2>&1); RC=$?; check "a way back: a tool reads what a made-up later version saved, with a field nobody knows in every kept file, at the top and nested, and a new kind of record, message, event and setting; a write drops none (states.py)" code 0
 OUT=$(python3 "$HERE/test_prove.py" 2>&1); RC=$?; check "M20: a proof on real small projects: a queue, a time limit, a stop in the middle, a patch that leaves the copy (test_prove.py)" eval 'code 0 && has "^[0-9]+ cases, 0 failed"'
+OUT=$(python3 "$HERE/test_size.py" 2>&1); RC=$?; check "3.3: three times as many finished tasks: no view asks git more often, and none does more than its share of work (test_size.py)" eval 'code 0 && has "^8 cases, 0 failed"'
 OUT=$(python3 "$HERE/test_top.py" 2>&1); RC=$?; check "N5: the head of the page with every number at its edge (test_top.py)" eval 'code 0 && has "^[0-9]+ cases, 0 failed"'
 check "import_plan.py is under 250 lines" test "$(wc -l < "$HERE/import_plan.py")" -lt 250
 check "import_read.py is under 250 lines" test "$(wc -l < "$HERE/import_read.py")" -lt 250
@@ -33337,6 +33608,7 @@ if __name__ == "__main__":
 | Any role | `team.py preflight <role> [--done] [--refused "<command>"]` | The commands this chat will need, each run once while a person is there; then the record that it was done |
 | Owner | `bash setup.sh --role <name> [--team <folder>] [--model <alias>]` | The folder of one role: `<folder>/<name>/code` and `<folder>/<name>/state`, the role and its model recorded |
 | Maintainer | `../state/speed.sh` | Nothing; builds 1,700 cards in a temporary folder and fails when a read command takes a second |
+| Maintainer | `python3 ../state/test_size.py` | Nothing; makes two finished projects in a temporary folder and fails when a view asks git more often in the larger one |
 | Coordinator | `team.py route coordinator --all`, or `NN`; with `--dry-run` nothing is written | Every card you hold whose records allow its standard next move is moved, with the assign. It ends with `ROUTED n`; `LEFT NN: <why>. <command>` names each that needs a decision, `WAITS NN: <why>` each that waits for a record of another role. It starts no card (that is `schedule`). `--even` once moves work that nobody began from a role that holds two or more such cards to one of its kind that has none; with the scheduler on the tool does this itself |
 | Any agent | `team.py moves` | Nothing; Created, the eight steps and the table of moves: seven forward, five named returns |
 | Coordinator | `team.py card coordinator NN --step "<step>" --owner-said "<the owner's words>"` | A move outside the table, on the owner's word. Only the coordinator, never with blank words. Recorded in the coordinator's journal, shown on the dashboard and counted |
@@ -33412,15 +33684,17 @@ Every suite was run on the sources of 3.3 on 30 December 2026, on Linux only (4 
 | `selftest.sh` | `670 cases, 0 failed.` |
 | `test-hooks.sh` | `431 cases, 0 failed.` |
 | `e2e.sh`, all four forms | passed |
-| `test_tools.sh`, with `speed.sh` and `test_prove.py` | `210 cases, 1 failed`: the speed test, see below |
+| `test_tools.sh`, with `speed.sh` and `test_prove.py` | `211 cases, 0 failed.` |
 | `test-probes.py`, `test-bound.sh` | `170 cases, 0 failed.`, `13 cases, 0 failed.` |
 | `check_arch.py`, `check_safe.py`, `check-skills.sh --kit` | `22 rules, 0 broken.`, `22 scripts, 0 faults.`, `9 skill files, 0 faults.` |
-| `attack.sh` | `2201 cases, 0 failed.` |
+| `attack.sh` | `2208 cases, 0 failed.` |
 | `test-install.sh`, with the upgrades from 2.0, 3.0, 3.1, 3.1.1, 3.2 and 3.2.1, and back | `294 cases, 0 failed.` |
 
-**The speed test failed, and 3.2.1 failed it too on the same computer.** With 1,700 cards the first `brief` of the coordinator took 1.06 seconds; the limit is 1. Run in turn that day, 3.2.1 took 1.05 to 1.64 seconds and 3.3 took 1.05 to 2.15, and the computer became slower while it was measured. So the work was counted in place of the time: `brief` makes 2,710,975 function calls in 3.2.1 and 2,711,275 in 3.3, `cycle` 2,081,714 and 2,081,990. 3.3 is not slower. The first run of a command also prepares the tool; that step stands close to the limit in both.
+**A project with many finished tasks.** A real coordinator reported 50 seconds for each overview and 59 for a save, with 2,100 cards and 14,000 messages. `speed.sh` had not shown it, for its finished tasks have no merges in git. A project of that size with real merges was made here: with 3.2.1 the overview did not end within 100 seconds; with 3.3 it took 2, the daily look of the doctor 2 to 3 in place of 18, and a save 7 in place of 65. The answers were compared with those of 3.2.1: 17 views and the page on 2 small projects, the reasons that hold each task back on 12, and 372 pairs of commits in 6 histories made at random. They were the same. `test_size.py` (8 cases) counts the work of each view; with 3.2.1 the calls of git grow from 275 to 825 when the finished tasks go from 25 to 75, with 3.3 they stay at 10.
 
-**New cases.** `attack.sh` part 51 (21 cases) follows finished tasks that are joined before their verdict or before their merge, and a page whose upload is lost; 17 of the 21 fail on 3.2.1. Part 52 and five cases of part 47 are about the first time.
+**The limit of one second** in `speed.sh` was missed by 3.2.1 and by an earlier build of 3.3 on this computer (1.05 seconds and more, on a busy day). This build kept it.
+
+**New cases.** `attack.sh` part 51 (21 cases) follows finished tasks that are joined before their verdict or before their merge, and a page whose upload is lost; 17 of the 21 fail on 3.2.1. Part 52 and five cases of part 47 are about the first time. Part 53 (7 cases) is about what is asked once for all tasks.
 
 **The first time.** 16 empty projects were made at random and stepped to their last task by the commands that the tool prints, with every strict rule switched on together (`KIT_STATES_STRICT=1 states.py`): none stood still. Two of them run in `test_tools.sh`. That test plays the roles by script and has no CI machine; the way of a new CI machine is in part 47, with a stand-in for the code host.
 
@@ -33562,7 +33836,7 @@ Speed limits live in one suite, `speed.sh`, which is run alone on a quiet comput
 - The guard with settings it cannot read was run with a `config.json` cut in the middle and with a state folder without the tool; other ways a settings file can be wrong were not run.
 - The state "stalled" after 6 and 24 hours was run by setting the time in a record by hand, not by waiting.
 - The lock for full checks on one computer was run with stand-in commands and a load given to the test, not with real test suites of several roles at once.
-- No team of real chats has run 3.2, 3.2.1 or 3.3. Two teams ran 3.1. The rules that 3.1.1 and 3.2 add were run by scripts only.
+- No team of real chats has worked with 3.2, 3.2.1 or 3.3. One real project of 2,100 cards was upgraded from 3.1 to 3.2.1: its cards, messages and settings were unchanged after it. Two teams ran 3.1. The rules that 3.1.1 and 3.2 add were run by scripts only.
 - Nothing ran on Windows, and 3.3 did not run on a Mac. What 3.2 and 3.2.1 did there stands above. On a Mac `test-hooks.sh` of 3.1.1 passed (431 cases) and `attack.sh` of 3.1.1 had no failed case, but 11 of its cases were not run in that run (see above); run alone they passed.
 - A CI machine with a real, long test suite, a database run there, several runs side by side, and the price of a month.
 - The scheduler and the table of moves were run by scripts with a stand-in for the agent command. How the teams that ran 3.1 used `schedule = auto` was not measured.

@@ -5,7 +5,7 @@ is one move of MOVES with its evidence, or it is made on the owner's word (--own
 The evidence of a move is a record of the role that owns that step (a hand-over of the builder, a verdict hand-over of the
 reviewer, the merge record, a document record), never a line of a journal. The card rule, the save check, doctor, the
 dashboard and the scheduler all read this table."""
-from team_core import ASSIGN, CLOSE, HUB, PICKUP, REFRESH, REPORT, ROOT, SELECT, SETTLE, STEPS, VERIFY, Refused, cancelled, emit, finished, load, now, over, records, replied, there
+from team_core import KEPT, ASSIGN, CLOSE, HUB, PICKUP, REFRESH, REPORT, ROOT, SELECT, SETTLE, STEPS, VERIFY, Refused, cancelled, emit, finished, load, now, over, records, replied, there, messages_of
 from team_load import builds, is_small
 
 CREATED = "Created"
@@ -107,7 +107,7 @@ def passed(old, new):
 
 
 def _messages(task):
-    return [m for m in records("message") if m["task"] == task]
+    return messages_of(task)
 
 
 def missing_to_start(card):
@@ -133,9 +133,9 @@ def own_record(task, builder, said=None):
     status = ROOT / f"status/{builder}.json"
     seen, mine = load(status) if status.exists() else {}, _messages(task) if said is None else [m for m in said if m["task"] == task]
     return bool(builder) and (seen.get("task") == task or task in seen.get("worked_on", [])
-                              or any(r["role"] == builder and r["task"] == task for r in records("reflection"))
                               or any(m["from"] == builder for m in mine)
-                              or any(m["type"] == "assign" and m["to"] == builder and there(f"acks/{m['id']}--{builder}.json") for m in mine))
+                              or any(m["type"] == "assign" and m["to"] == builder and there(f"acks/{m['id']}--{builder}.json") for m in mine)
+                              or any(r["role"] == builder and r["task"] == task for r in records("reflection")))
 
 
 def begun(card, said=None):
@@ -213,7 +213,7 @@ def cancel_lacks(card):
     task, said, cards = card["task"], decision_of(card), list(records("card"))
     if said is None:
         return f"no decision on task {task} is named that says so in words alone (one with an effect says something else): {cancel_way(task)}"
-    if (ROOT / "landed").exists() and any((ROOT / "landed").glob(f"{task}--*.json")):
+    if KEPT.of("landed", task):
         return "it is merged: what is delivered is taken back by a new task, not by a word on this one"
     tied = [c["task"] for c in cards if not over(c) and c["task"] != task and task in needs_of(c) + list(c.get("passes_after") or [])]
     if tied:

@@ -1,7 +1,7 @@
 """The records that are evidence, read and never written here: the verdicts and reports of a task, its verified points,
 its documents and their check, the hash of its acceptance list and the amendments to it. The table of moves
 (team_life.py) asks these functions; so do the save check and the views."""
-from team_core import VERIFY, emit, is_verdict, ROOT, lines_of, load, messages_of, over, records, replied, HUB, finished, cancelled, there
+from team_core import KEPT, VERIFY, emit, is_verdict, ROOT, lines_of, load, messages_of, over, records, replied, HUB, finished, cancelled, there
 from team_depth import depth_of
 import hashlib
 import json
@@ -154,7 +154,7 @@ def merge_runs(card):
     from team_checks import REVIEW, checks_of
     from team_roles import merge_role
     seen = verdicts(card["task"])
-    if not seen or seen[-1]["result"] != "PASS" or any((ROOT / "landed").glob(f"{card['task']}--*.json")):
+    if not seen or seen[-1]["result"] != "PASS" or KEPT.of("landed", card["task"]):
         return []
     on = seen[-1].get("refs", {}).get("commit") or verified(card["task"])
     runs = [r for r in checks_of(card["task"]) if (same(r["commit"], on) if r.get("command") == REVIEW else r["by"] == merge_role()) and r["result"] != "void" and "seq" in r and r["seq"] >= seen[-1].get("seq", 0)]
@@ -191,7 +191,7 @@ def returned(card):
     """What brought the card back after its last verdict: (the number of the message it came after, the reason in words), or None.
     A NOT PASS, a failed check of the merge role, or a report that names another commit than the PASS."""
     task, seen = card["task"], verdicts(card["task"])
-    if not seen or any((ROOT / "landed").glob(f"{task}--*.json")):
+    if not seen or KEPT.of("landed", task):
         return None
     last, fail = seen[-1], merge_fail(card)
     if last["result"] == "NOT PASS":
@@ -209,7 +209,7 @@ def returned(card):
 
 def stale_pass(task, root=None):
     """Why the PASS of a task no longer counts: its pull request moved to another commit afterwards. None when it counts."""
-    if any((ROOT / "landed").glob(f"{task}--*.json")):   # merged once: what is reported later belongs to another pull request
+    if KEPT.of("landed", task):   # merged once: what is reported later belongs to another pull request
         return None
     messages = list(records("message"))
     seen = verdicts(task, messages)
@@ -264,8 +264,7 @@ def checker_for(card):
 
 def list_records(task, kind=None):
     """The records of the checks, of the word "final" and of the reviewer's reading of one task's acceptance list, oldest first."""
-    folder = ROOT / "listchecks"
-    found = [load(p) for p in sorted(folder.glob(f"{task}--*.json"))] if folder.is_dir() else []
+    found = [load(f"{ROOT}/listchecks/{n}") for n in KEPT.of("listchecks", task)]
     return sorted((r for r in found if r.get("task") == task and kind in (None, r.get("kind"))), key=lambda r: r.get("time", ""))
 
 

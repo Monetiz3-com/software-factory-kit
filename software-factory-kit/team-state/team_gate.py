@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from team_core import emit, HUB, ROOT, Refused, card_of, dump, journal, load, now, over, finished
+from team_core import KEPT, emit, HUB, ROOT, Refused, card_of, dump, journal, load, now, over, finished
 from team_settings import host, landed_form, main_name, setting, settings
 
 LONG, SHARE, AVERAGE = 30, 0.10, 22   # words in a long sentence, allowed share of long sentences, allowed average
@@ -187,7 +187,7 @@ def landed_ready(a):
         raise Refused(why.replace("cannot close", "cannot be merged"))
     from team_life import CLOSE, REFRESH, SELECT, stage_of
     card, seen = load(ROOT / f"tasks/{a.task}.json"), verdicts(a.task)
-    first = not any((ROOT / "landed").glob(f"{a.task}--*.json"))
+    first = not KEPT.of("landed", a.task)
     if stage_of(card) != CLOSE and (first or stage_of(card) not in (REFRESH, SELECT)) or not seen or seen[-1]["result"] != "PASS":
         raise Refused(f"Task {a.task} is at '{stage_of(card)}'" + ("" if seen and seen[-1]["result"] == "PASS" else f" and the last verdict of its reviewer {card.get('reviewer')} is not a PASS")
                       + f". A merge is recorded when the card is at '{CLOSE}': after the PASS hand-over of the card's reviewer, not before")

@@ -1,6 +1,6 @@
 """The documents of a closed task as evidence: which are recorded, who checked them, and whether each commit of them is merged. Read here and never written
 (team_docs writes docs/ and docchecks/). The order is: recorded, checked by a role that did not write them, merged."""
-from team_core import ROOT, load, records
+from team_core import KEPT, ROOT, load, records
 from team_depth import depth_of
 from team_evid import same
 from team_settings import config, landed_form
@@ -36,7 +36,7 @@ def docs_unmerged(task):
     record = load(path) if path.exists() else {}
     if record.get("rules", 0) < DOC_RULES:
         return []
-    merged = [load(p) for p in sorted((ROOT / "landed").glob(f"{task}--*.json"))] if (ROOT / "landed").is_dir() else []
+    merged = [load(f"{ROOT}/landed/{n}") for n in KEPT.of("landed", task)]
     have = [c for m in merged for c in [m.get("commit"), m.get("head"), *m.get("covers", [])] if c]
     return sorted({e["commit"] for e in record.get("files", {}).values() if e.get("state") == "updated" and e.get("commit") and not any(same(e["commit"], h) for h in have)})
 

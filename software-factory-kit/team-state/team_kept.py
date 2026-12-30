@@ -18,6 +18,7 @@ from team_undo import replace
 ONCE = ("messages", "acks")   # written once and never changed: most of all files. A trial reads them where they are
 FRESH = 2_000_000_000   # a file that is younger may change once more within the same tick of the clock: it is read again next time
 LEAST = 40   # so many new ones make it worth to write the file again
+MANY = 1000   # so many of the facts that never change are kept
 LINKED = (".json", ".py", ".pyc", ".sh")   # replaced whole or not at all
 LEFT_OUT = (".git", ".trials", ".cycle-marks", ".still-named", ".unsaved", ".copies", ".undo", ".kept", "kit-guide")
 
@@ -25,7 +26,7 @@ LEFT_OUT = (".git", ".trials", ".cycle-marks", ".still-named", ".unsaved", ".cop
 class Kept:
     def __init__(self, root):
         self.root, self.on, self.seen, self.have, self.new = str(root), True, {}, {}, {}   # seen: what this command read, of any folder
-        self.tasks, self.wrote = {}, 0
+        self.tasks, self.lists, self.asked, self.wrote = {}, {}, {}, 0
         under = f"{self.root}/.under"
         self.under = open(under, encoding="utf-8").read() if os.path.exists(under) else ""   # this folder is a trial: the real one
 
@@ -77,10 +78,28 @@ class Kept:
                 os.makedirs(f"{self.root}/.kept", exist_ok=True)
                 replace(f"{self.root}/.kept/{name}", marshal.dumps((self.head(), zlib.crc32(body), body)))
 
+    def fact(self, name, make):
+        """What can never change and is dear to find out (the tests a commit holds, as a command of the project lists them): found once on this computer. The newest ones stay."""
+        path = f"{self.under or self.root}/.kept/facts/{name}"
+        with contextlib.suppress(OSError, ValueError, EOFError, TypeError, zlib.error):
+            with open(path, "rb") as f:
+                return marshal.loads(zlib.decompress(f.read()))
+        found = make()
+        if found is not None:
+            with contextlib.suppress(OSError):
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                replace(path, zlib.compress(marshal.dumps(found)))
+                for old in sorted(os.scandir(os.path.dirname(path)), key=lambda e: e.stat().st_mtime)[:-MANY]:
+                    os.remove(old.path)
+        return found
+
     def names(self, folder):
-        """The record files of a folder, by name."""
-        found = [set(os.listdir(p)) if os.path.isdir(p) else set() for p in [f"{self.root}/{folder}"] + [f"{self.under}/{folder}"] * bool(self.under and folder in ONCE)]
-        return sorted(n for n in set().union(*found) if n.endswith(".json"))
+        """The record files of a folder, by name. Views ask for every task: the folder is listed once, until it changes. The list belongs to all who ask."""
+        places = [p for p in [f"{self.root}/{folder}"] + [f"{self.under}/{folder}"] * bool(self.under and folder in ONCE) if os.path.isdir(p)]
+        mark = (*(os.stat(p).st_mtime_ns for p in places), self.wrote)
+        if self.lists.get(folder, (None,))[0] != mark:
+            self.lists[folder] = (mark, sorted(n for n in set().union(*map(os.listdir, places)) if n.endswith(".json")))
+        return self.lists[folder][1]
 
     def of(self, folder, task):
         """The records of one task in a folder that names them <task>--<what>.json. Views ask for every task: the folder is listed once, until it changes."""
@@ -94,6 +113,13 @@ class Kept:
                     by.setdefault("--".join(parts[:i]), []).append(name)
             self.tasks[folder] = ((mark, self.wrote), by)
         return self.tasks[folder][1].get(task, [])
+
+    def lately(self, what, seconds=10):
+        """Was this asked of the server a moment ago, by this very command? A view that asks for each of many tasks asks it once."""
+        if what in self.asked and time.monotonic() - self.asked[what] < seconds:
+            return True
+        self.asked[what] = time.monotonic()
+        return False
 
     def forget(self, path):
         """This command wrote the file."""

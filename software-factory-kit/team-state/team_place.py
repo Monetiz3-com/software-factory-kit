@@ -55,22 +55,44 @@ def beside(name, commit, root):
     return next((c["paths"] for c in parts if any(path.startswith(p.rstrip("/*") + "/") for p in c.get("paths") or [])), [os.path.dirname(path) or path])
 
 
-def holds(run, commit, root):
-    """True when the commit of this run came after this one and holds it."""
-    return bool(root) and git(root, "merge-base", "--is-ancestor", commit, run["commit"]) is not None
+class Seen:
+    """What the way to the main branch asks for every task, asked once for all of them: the passes of the full check, the places, the tests that somebody
+    named as gone, the tip of the main branch, and which of these commits holds which."""
+    def __init__(self, commits, root):
+        from team_content import at_hand
+        self.root, self.runs, self.places = root, full_runs(), places()
+        self.full = at_hand(root, sorted({*commits, *(r["commit"] for r in self.runs)})) if root else {}
+        self.at, self.inside = {c: n for n, c in enumerate(sorted(set(self.full.values())))}, None
+
+    def holds(self, late, early):
+        """True when the first commit came after the second one, or is it, and holds it."""
+        one, two = self.full.get(late), self.full.get(early)
+        if not one or not two:
+            return False
+        if self.inside is None:   # from the newest commit down, each hands to its parents who holds it: the history is read once, whatever the number of runs
+            self.inside, known = {}, {c: 1 << n for c, n in self.at.items()}
+            for line in (git(self.root, "rev-list", "--topo-order", "--parents", *self.at) or "").splitlines():
+                commit, *parents = line.split()
+                mine = known.pop(commit, 0)
+                if commit in self.at:
+                    self.inside[commit] = mine
+                for p in parents:
+                    known[p] = known.get(p, 0) | mine
+        return bool(self.inside.get(two, 0) >> self.at[one] & 1)
 
 
-def ran_in(name, commit, tree, runs, root):
+def ran_in(name, commit, tree, seen):
     """The run in which this test ran on this work: on the same files, on a later commit that holds it, or on an older one since when nothing beside the test changed."""
-    for r in runs:
+    root = seen.root
+    for r in seen.runs:
         if name in r.get("skipped", [name]):   # a run that names no skipped tests says nothing about this one
             continue
         if tree and r.get("tree") == tree or r["commit"] == commit:
             return r
-        if holds(r, commit, root):
+        if seen.holds(r["commit"], commit):
             return r
         paths = beside(name, commit, root) if root else []
-        if paths and git(root, "merge-base", "--is-ancestor", r["commit"], commit) is not None and git(root, "diff", "--quiet", r["commit"], commit, "--", *paths) is not None:
+        if paths and seen.holds(commit, r["commit"]) and git(root, "diff", "--quiet", r["commit"], commit, "--", *paths) is not None:
             return r
     return None
 
@@ -78,9 +100,9 @@ def ran_in(name, commit, tree, runs, root):
 def skipped_on(tasks, commit, root=None):
     """[(a test that a full run skipped on this commit, the run in which it did run, or None)] for the work of these tasks."""
     root = root or repository(None)
-    tree, runs = tree_of(commit, root), full_runs()
+    tree, seen = tree_of(commit, root), Seen([commit], root)
     same = [r for r in full_runs(tasks) if tree and r.get("tree") == tree or r["commit"] == commit]
-    return [(name, ran_in(name, commit, tree, runs, root)) for name in sorted({n for r in same for n in r.get("skipped") or []})]
+    return [(name, ran_in(name, commit, tree, seen)) for name in sorted({n for r in same for n in r.get("skipped") or []})]
 
 
 def nowhere(tasks, commit, root=None):
@@ -104,15 +126,18 @@ on("skipped", lambda tasks, commit: [print(line) for line in skipped_lines(tasks
 def places():
     """The places a joined commit has to be checked on before the main branch (setting checks.places), the one with the fewest recorded runs first."""
     named = [p for p in (settings().get("checks") or {}).get("places") or [] if isinstance(p, str) and p.strip()]
-    runs = [r for r in checks_of() if r["result"] == "pass" and whole(r)] if named else []
+    runs = [r for r in checks_of() if r["result"] == "pass" and whole(r)] if len(named) > 1 else []
     return sorted(named, key=lambda p: sum(p in (r.get("place") or "") for r in runs))
 
 
-def places_left(tasks, commit, root=None, tree=""):
+def places_left(tasks, commit, root=None, tree="", seen=None):
     """The named places on which no full run of this commit passed, the rarest first."""
-    tree = tree or tree_of(commit, root) if places() else ""
-    ran = [r.get("place") or "" for r in (full_runs() if places() else []) if tree and r.get("tree") == tree or r["commit"] == commit or holds(r, commit, root)]
-    return [p for p in places() if not any(p in x for x in ran)]
+    named = seen.places if seen else places()
+    if not named:
+        return []
+    tree, seen = tree or tree_of(commit, root), seen or Seen([commit], root)
+    ran = [r.get("place") or "" for r in seen.runs if tree and r.get("tree") == tree or r["commit"] == commit or seen.holds(r["commit"], commit)]
+    return [p for p in named if not any(p in x for x in ran)]
 
 
 def joined():
@@ -139,25 +164,33 @@ def place_note():
     return f"PLACES: the joined commit {found[1][:12]} (task {', '.join(found[0])}) was not checked on {', '.join(left)}, the rarest first. It goes to no main branch before that" if left else ""
 
 
-def main_stop(task, record=None):
-    """Why this task does not go to the main branch yet: a test that ran nowhere, or a place without a run, that no decision names; "" when nothing holds it.
-    `record`: the merge record, where the caller has read it."""
-    record = record or merged_as(task)
-    if not record:   # an earlier version merged it
-        return ""
+def main_stops(records):
+    """{task: why it does not go to the main branch yet} for these merge records, {task: record}, without the tasks that nothing holds."""
+    from team_land import tip_of
+    from team_settings import main_name
+    from team_tests import all_named, differ
+    records = {t: r for t, r in records.items() if r}   # without one an earlier version merged it
+    if not records:
+        return {}
+    root, tip = repository(None), tip_of(main_name())
+    seen, named = Seen([r["run_on"] for r in records.values()], root), all_named()
+    if tip and len(records) > 1:
+        differ(str(ROOT), [(tip, r["run_on"]) for r in records.values()])
+    return {t: why for t, why in ((t, stop_of(t, r, seen, tip, named)) for t, r in records.items()) if why}
+
+
+def stop_of(task, record, seen, tip, named):
+    """Why this task does not go to the main branch yet: a test that ran nowhere, or a place without a run, that no decision names; "" when nothing holds it."""
     tasks, commit, tree = record.get("with") or [task], record["run_on"], record.get("run_tree") or ""
-    runs, root = full_runs() if record.get("ran_nowhere") else [], repository(None)
-    lost = [n for n in record.get("ran_nowhere") or [] if not ran_in(n, commit, tree, runs, root) and not allowed("without-run", tasks, n, commit)]
-    left = [p for p in places_left(tasks, commit, root, tree) if not allowed("without-run", tasks, p, commit)]
+    lost = [n for n in record.get("ran_nowhere") or [] if not ran_in(n, commit, tree, seen) and not allowed("without-run", tasks, n, commit)]
+    left = [p for p in places_left(tasks, commit, seen.root, tree, seen) if not allowed("without-run", tasks, p, commit)]
     from team_owed import owed_lines
     from team_roles import merge_role
     open_ones = owed_lines(merge_role(), task) if record.get("left_out") else []
     if open_ones:
         return f"task {task} does not go to the main branch yet: {open_ones[0]}"
-    from team_land import tip_of
-    from team_settings import main_name
     from team_tests import main_lack
-    fewer = main_lack(task, tip_of(main_name()), commit)
+    fewer = main_lack(task, tip, commit, named)
     if fewer:
         return f"task {task} does not go to the main branch yet: {fewer}"
     what = ([f"these tests ran nowhere: {', '.join(lost[:5])}" + (f" and {len(lost) - 5} more" if len(lost) > 5 else "")] if lost else []) + ([f"it was not checked on {', '.join(left)}"] if left else [])

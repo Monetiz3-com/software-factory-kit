@@ -75,13 +75,15 @@ Then one of the teams joined 74 pull requests in one merge, and after it no chat
 
 The last report named three more things. When finished cards were joined into one version, each builder had to confirm it although nothing had changed; when one merge held several cards, only the first was recorded without an extra option; and a dashboard whose upload failed stood in the way of the next update. Version 3.3 repairs all three.
 
+A real project with 2,100 cards was then upgraded from 3.1 to 3.2.1. All its cards, messages and settings stayed as they were. But its coordinator waited 50 seconds for each overview, and a save took 59. The tool asked the same questions once more for each finished task. Version 3.3 asks once for all of them. In a test project of that size, with real merges, the overview went from more than 100 seconds to 2 and a save from 65 to 7. The answers of the old and the new version were compared on 14 small projects made at random, and were the same.
+
 In 3.3 we also looked at every rule for one question: does it ask for a proof that only an earlier success could give? Two did. A new CI machine counted only beside a green run on a computer of the team, and a project whose tests were red from its first day was not told what goes first. Both have a way to begin now. 16 empty projects, made at random and with every strict rule switched on, were followed by a script to their last task.
 
 What went well there: the full check stayed green, and work that reached the main branch was recorded by itself.
 
 ## Not tested
 
-- **Versions 3.2, 3.2.1 and 3.3 in a real project.** Their repairs were tested on invented data. Version 3.3 was not run on a Mac.
+- **Daily work with versions 3.2, 3.2.1 and 3.3 in a real project.** One real project was upgraded to 3.2.1. The repairs were tested on invented data. Version 3.3 was not run on a Mac.
 - **Long tests on a real CI machine.** One short check ran on one, from the start to the record. Red, cancelled and lost runs, limits of time and money were run with a stand-in for the code host.
 
 - **Windows.** Nothing was run there.
@@ -92,7 +94,7 @@ What went well there: the full check stayed green, and work that reached the mai
 - **The runner and the waiting at the end of a turn** with real chats and real costs. No product's own usage limit was read.
 - **Full checks of several roles at once** with real test suites.
 - **A real code host with two accounts**, reading an approval from it, a protected branch and its squash or rebase buttons, and real issues.
-- **The upgrade of a real project to 3.2 or later.** Upgrades from 2.0, 3.0, 3.1, 3.1.1, 3.2 and 3.2.1 were run with invented projects. Real ones went from 2.0 and from 3.0 to 3.1. The upgrade from 1.1 was not run on this build. The upgrade from 1.0 has no test of its own.
+- **The upgrade of a real project to 3.2 or later.** Upgrades from 2.0, 3.0, 3.1, 3.1.1, 3.2 and 3.2.1 were run with invented projects. Real ones went from 2.0 and from 3.0 to 3.1, and one from 3.1 to 3.2.1. The upgrade from 1.1 was not run on this build. The upgrade from 1.0 has no test of its own.
 - **Taking back an upgrade** from 1.1. It was run from 2.0, 3.0, 3.1, 3.1.1, 3.2 and 3.2.1.
 - **Whether the hooks also act on helpers** that a chat starts.
 - **Cloud sessions with several repositories.** The hooks may not run there.
