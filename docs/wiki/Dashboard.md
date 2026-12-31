@@ -2,7 +2,7 @@
 
 The dashboard is one file, `DASHBOARD.html`. It needs no network and no login. The tool builds it from the records.
 
-![Top of the dashboard: tasks done, progress over time, four numbers and what waits for you](images/dashboard-top.png)
+![Top of the dashboard: tasks done, the owner summary, progress over time and four numbers](images/dashboard-top.png)
 
 ## Open it
 
@@ -23,16 +23,17 @@ The page opens with one number, then what matters now. Everything else is folded
 | Open at once | What it tells you |
 |---|---|
 | Tasks done | For example "3 of 6 tasks are done", how old the records are, and one line on what is wrong |
+| Owner summary | The phase, whether the plan still matches what you agreed to, forecasts, costs and the latest risk, as the team wrote them. A line without a record says "No entry recorded" |
 | Finished tasks over time | A chart |
 | Four numbers | Done, in work now, not started, on the main branch |
 | Waiting for you | Each question and each thing you have to do, and in which chat |
-| Team | Each role that has started, and its last record |
+| Team | Each role, also one that has not started, and its last record |
 | Tasks in work, Latest activity | What happens now |
 
 | Folded | What it holds |
 |---|---|
 | Waits for a person | The same list as a table, with the tasks behind each line |
-| Goal | The goal, when it is reached, and what you agreed |
+| Goal | The goal, when it is reached, what you agreed, what has to be ready and who takes care of it, the tokens and the cost of each agent, and every planning note |
 | Key numbers | Done, merged, on the main branch, in review, blocked, reviews and more |
 | Challenges and open questions | What is in the way, and who has to act |
 | Rows | Where tasks queue |
@@ -40,9 +41,18 @@ The page opens with one number, then what matters now. Everything else is folded
 | How a task moves, How tasks are connected | The steps, the longest chain, what starts next |
 | Architecture | The components, how they use each other, and the flows |
 | Agents: health and model | The state of each role |
-| Recent decisions, Lessons, Documents still owed | The memory of the project |
+| Recent decisions | The register of your decisions: blocking, can wait, answered, decided by default or given to a role. Below it, the other decisions |
+| Lessons, Documents still owed | The memory of the project |
 
-![Tasks in work and the latest activity](images/dashboard-tasks.png)
+![What waits for you, the team and the tasks in work](images/dashboard-tasks.png)
+
+Under **Goal** you find what has to be ready and what each agent used:
+
+![What has to be ready before the plan and before building, and the tokens and the cost of each agent](images/dashboard-ready.png)
+
+The pictures show an invented shop, and its token numbers and prices are invented too.
+
+When the newest record on the page is more than an hour old, the page says so.
 
 ## Three numbers for "finished"
 

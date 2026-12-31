@@ -7,9 +7,10 @@ import json
 import os
 import re
 import sys
+import subprocess
 from pathlib import Path
 
-from team_core import HUB, ROOT, quoted, typed
+from team_core import emit, HUB, ROOT, quoted, typed
 from team_roles import code_folder, git, model_gaps, preflight_of, stored_role
 from team_docs import absent
 from team_settings import SETTINGS, settings, wake_lack
@@ -110,7 +111,15 @@ def code_lines(out, code, cfg):
             out("FAULT", f"the setting docs or rules changed since the last install ({'; '.join(moved[:3])}), and the instruction files still name the old path: the owner runs setup again")
     if ALLOW not in allow:
         out("FAULT", f"the allow list of .claude/settings.json does not hold {ALLOW}, so the agent is asked at every state command: the owner runs setup again, or adds the line")
-    trust_line(out, code)
+    if (code.parent / ".codex-role").is_file():
+        try:
+            probe = subprocess.run([sys.executable, str(code / ".codex/start-role"), str(code.parent), "--doctor"],
+                                   capture_output=True, text=True, timeout=25)
+            out("FAULT" if probe.returncode else "ok", (probe.stdout + probe.stderr).strip())
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            out("FAULT", f"Codex role doctor could not run: {exc}")
+    else:
+        trust_line(out, code)
 
 
 def trust_line(out, code):
@@ -158,6 +167,8 @@ def cmd_doctor(a):
     else:
         out("NOTE", "no role is stored in this folder yet: each chat stores its own with .claude/hooks/session-start.sh <role>")
     state_lines(out)
+    for kind, text in (x for found in emit("doctor", a.role or stored) for x in found):
+        out(kind, text)
     from team_checks import first_green
     if first_green():   # said by the records alone: no code folder is needed for it
         out("NOTE", first_green()[2:])
@@ -193,6 +204,9 @@ def cmd_doctor(a):
     out("ok" if (cfg.get("publish") or {}).get("url") else "NOTE", dashboard_line())
     if cfg.get("only"):
         out("NOTE", f"the owner's limit is set: work only on tasks {cfg['only']} (team.py only coordinator --lift --owner-said ... lifts it)")
+    from team_stack import advice
+    for line in filter(None, [advice(list(records("card")))]):
+        out("NOTE", line)
     from team_still import why
     still = why()
     if still:

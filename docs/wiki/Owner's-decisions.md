@@ -25,6 +25,18 @@ Each question comes with a recommendation and a default. It also says what waits
 
 The largest obstacle comes first. If a question that holds nothing is older than a day, the coordinator may close it with the default. That is then recorded as the default, not as your word.
 
+You can also leave a question to a role: "You decide." The coordinator records your words and the role that decides (`--delegate-to`), and the dashboard shows it.
+
+## Your own words
+
+Each answer is recorded with its author: `typed by the owner`, when your words stand in a message that you typed to the coordinator, else `reported by <role>`. In a new project a yes to money, to a permission or to the main branch counts only when you typed it there. The team waits until then. Another role that needs your yes names the answered question.
+
+The message itself is not kept, only a mark of each word on that computer. When several people or agents share one account, only a sign-in of its own or a signature proves who it was.
+
+## When the plan changes after your yes
+
+The dashboard compares the plan with the one you agreed to. When tasks or acceptance lists changed, it says so. Ask the coordinator what changed, and agree again or correct it.
+
 ## Permissions
 
 When the team needs your yes for one action, such as renting a test server, the question names the action, what it is for and when it ends. You answer yes or no, and you can take a yes back later. Work that stands on it names it. The tool does not see what a command really did.
@@ -45,7 +57,7 @@ It stands near the top of the dashboard. It names what to do, in which chat, and
 
 ## What you do not have to do
 
-You do not pass messages between chats, and you do not explain the project to a new chat. If an agent asks you something in its own chat, send it back: questions go to the coordinator. The only exception is a permission that Claude Code itself asks for.
+You do not pass messages between chats, and you do not explain the project to a new chat. If an agent asks you something in its own chat, send it back: questions go to the coordinator. The only exception is a permission that Claude Code or Codex itself asks for.
 
 ## Good to know
 

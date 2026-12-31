@@ -1,12 +1,82 @@
 # Changelog
 
-## Not released yet
+## 3.5
 
-**Repaired:** a task could bring work to the development branch that a reviewer had sent back. It happened where a task starts before the one it needs is finished: with `work.needs_from = review`, or with `--passes-after`. The second task was built on the reported code of the first. When the first was sent back and the second passed, the merge of the second brought the refused code of the first along.
+**One definition of an agent**
+
+- Every role follows one definition with twelve parts (`docs/AGENT-DEFINITION.md`, `team.py definition`). Its skill begins with a card of seven lines. With `agents.definition = must`, as a new install has it, an agent that lacks a part starts no work.
+- An agent writes down what it expects before it works (`team.py expect`). Its hand-over says what happened, how sure it is, on which facts, what it did not see and what would change its mind.
+- The tool compares how sure an agent was with how often it was right. One that is often certain and wrong gets one task at a time.
+- An exam with known answers follows each change of model, skill or rule (`team.py exam`). It holds for every role: without it a role reads and asks, and neither builds, judges nor decides.
+- One table says what each role may change, push and merge outside the tool. The guard asks it before every command, and now also before every edit of a file. **Changed:** only the merge role merges a pull request or brings code into the development branch, records are shared by `sync.sh` alone, and a merge into the main branch needs your recorded yes.
+- A chat cannot give its folder another role. The tool knows a folder whose role was changed by hand.
+- **Changed:** the coordinator cannot switch a protection off without your words (`--owner-said`).
+- A proposed lesson is owed until the coordinator accepts or refuses it. A task that reads like a repair says whether it is one.
+- An audit is part of the tests: it plays agents that ignore their instructions.
+
+**Finish by a given time**
+
+- `team.py deadline` names the narrowest of five limits (lists, hands, the chain, long tasks, the computer), plays the rest of the project 60 times with the measured hours of its own finished tasks, and searches the smallest set of changes that meets the time. While the time is not probable, the coordinator owes one next command.
+- `team.py release` computes the tasks behind a goal. What is missing stops the word "ready".
+- A task can start on the recorded interface of another one (`team.py interface`, `--needs-interface`). A changed signature stops the report of the task above.
+- A task that takes too long gives a part away (`team.py part`). A silent chat is woken once and then named.
+- Reported tasks are joined, tested and documented while they are reviewed (`work.ahead`).
+- Needs change one by one (`--need-add`, `--need-drop`). **Changed:** a list of needs that leaves one out is refused without `--replace-needs`.
+- Proof by risk (`proof = risk`): a planted fault for each point at risk, three of the reviewer among the others.
+- Each answer of the owner says who wrote it. With `owner.typed = must`, money, permissions and the main branch need words that the owner typed.
+- **Changed:** a card of an earlier version starts only when its list was checked, called final and read.
+
+**A team that is not watched**
+
+- A runner does not start a role again and again on the same duties. The third start waits, then the role is held and the coordinator is told (`team.py again`).
+- The owner decides by exception: an earlier decision closes a question, a small thing goes by its default on a named day unless the owner objects, and one word settles a whole proposal. Never for money, permissions or the main branch.
+- A changed requirement stops only the tasks that rest on it, until each was looked at (`team.py impact`).
+- A text from outside is taken in point by point, each with a receipt, and without addresses and long numbers (`team.py input`).
+- **A new optional agent, the investigator.** It makes a reported fault fail with a test and finds the cause (`team.py cause`); it never repairs. With it in the team a repair starts only with a cause, and its test may not be changed. It also answers questions about the code (`team.py known`).
+- A repair is reported on a test that was seen failing first (`--bug`). Without an investigator the builder names the cause (`--cause`).
+- The coordinator's cycle shows what other agents and the owner have in hand beside the tasks (`IN HAND`).
+- Answers about the code are kept with their files and commit, and say when they are old (`team.py known`).
+- One row for each requirement: built, checked, failing or not begun (`team.py proven` and the dashboard).
+- The tool names a refusal that comes too often (`team.py trouble`) and removes the old output of its own programs.
+- **Repaired:** each kind of record has its line in the rules of what may be saved. A check of the code stops the build when one is missing.
+- **Repaired:** documents of one task that were recorded at two commits kept the task from Done. The second merge record now keeps what the first one covered.
+- **Repaired:** a long journal could stop every command when its last part began inside a takeover line.
+- **Repaired:** a PASS on a later commit than the reported one is refused as before, and the refusal now prints the command with which the builder names that commit.
+- **Repaired:** two test runs recorded in the same second, on two computers, count as two.
+
+## 3.4
+
+An internal version, never published by itself. All of it is part of 3.5.
+
+Codex and Claude share the task engine, role instructions and approval rules. Builders see the base commit, and projects can require a lower PASS before starting. The coordinator can record ordered work on a shared file. The work queue shows upcoming acceptance lists, saves wait in order, and the scheduler can wake a stopped turn earlier.
+
+**Repaired:** a task could bring work to the development branch that a reviewer had sent back. It happened where a task starts before the one it needs is finished: with `work.needs_from = review`, or with `--passes-after`. The second task was built on the reported code of the first. When the first was sent back and the second passed, the merge of the second brought the refused code of the first along. Versions 3.2.1 and 3.3 have this fault.
 
 - Such a task now waits until the task below it has its approval. Both can then go together, the one below first.
 - When the repair is a new version that does not contain the refused one, the task above goes back to its builder, who takes the refused part out.
 - The builder of the task above gets a message at once when the task below is sent back or loses its approval.
+- When the task below is cancelled, a task that started with 3.4 on its reported code goes back to its builder.
+- Not seen: the code of a cancelled task under a card that started before 3.4 or with `--passes-after`, and a commit that no report and no verdict names.
+
+**What has to be ready**
+
+- One table names what must be true before the plan is agreed, before a task starts and before a merge: `team.py ready`. Each row has a kind of role that takes care of it and a check. The agents find their rows in `team.py due`, a person finds what only a person can do in the list of what waits for a person, and the dashboard shows all of it.
+- The rows: contradictions in the requirements, ways to build it, forecasts, the repository, the kind of data, the programs of each computer, the account and reach of each sign-in, the reviewing account, and designs. A project adds its own with `readiness.topics`.
+- The owner's word counts for the content it was given for. When that changes, it is asked again.
+- A new installation holds the work until the rows are ready (`readiness.hold = yes`). An upgrade shows the list and holds nothing.
+
+**What was used**
+
+- `team.py usage` adds up the tokens of each agent by the model that answered. It reads the log that Claude Code or Codex keeps on the computer, for the folders of this project alone, and records only sums. With prices from the owner (`prices.<model>`) it shows the cost; without them it says that the cost is unknown.
+
+**Planning**
+
+- On a code host the plan can be made before a reviewer account is named. Work for a builder, and every start, still wait for two different accounts.
+- Questions, risks, forecasts and costs can be recorded before the first task exists: `team.py note <role> --kind ... --text ...`.
+- The dashboard shows them, with one list of the owner's decisions and a notice when the plan changed after the agreement.
+- `team.py preflight <role> --host-check` reads what the account of a chat may do and how the branches are protected. What it cannot read it calls unknown.
+
+To upgrade, run the new installer the same way.
 
 ## 3.3
 

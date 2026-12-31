@@ -129,7 +129,8 @@ r = subprocess.run(["./sync.sh", "coordinator", "one card"], capture_output=True
 asked = len(open(sys.argv[2]).read().splitlines()); saved = "State saved." in r.stdout.splitlines()   # the lines after it say whom the save wakes
 bad = took > float(sys.argv[1]) or not saved or asked > 4
 print("%s %.2fs, %d questions to the server%s" % ("SLOW " if bad else "ok   ", took, asked, "" if saved else ": not saved: " + (r.stdout + r.stderr)[-200:]))' "$SAVE" "$TMP.bin/asked")"
-echo "$OUT  save of one changed card with $(ls messages | wc -l | tr -d ' ') messages (limit $SAVE s, at most 4 questions to the server)"; case "$OUT" in ok*) ;; *) SLOW=$((SLOW + 1)) ;; esac
+WOKE="$(grep -l '"for": "awake"' messages/*.json | wc -l | tr -d ' ')"   # two chats of this plan gave no sign since January: the save wakes each of them once
+echo "$OUT  save of one changed card, which wakes $WOKE silent chats, with $(ls messages | wc -l | tr -d ' ') messages (limit $SAVE s, at most 4 questions to the server)"; case "$OUT" in ok*) ;; *) SLOW=$((SLOW + 1)) ;; esac
 # The same plan as version 3.0 left it: no card says who built it, 150 of them may start, and files, rules, merges and checks are many.
 python3 - "$CARDS" <<'PY'
 import json, sys, time

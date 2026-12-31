@@ -21,7 +21,7 @@ def docs_checked(card, given=None, messages=None):
     may = {reviewer} | ({"product-manager"} if depth_of(card) == "light" else set())
     seen = ROOT / f"docchecks/{task}.json"
     mark, files = load(seen) if seen.exists() else {}, load(path).get("files", {}) if path.exists() else {}
-    found = [mark.get("by")] if mark and mark.get("files", said_of(files)) == said_of(files) else []   # a document that was recorded again after the check was not checked
+    found = [mark.get("by")] if mark and mark.get("files", said_of(files)) == said_of(files) and not draft_old(task, mark) else []   # a document that was recorded again after the check was not checked
     found += [m["from"] for m in list(records("message") if messages is None else messages) + ([given] if given and given.get("type") == "handover" else []) if m.get("task") == task and m["type"] == "handover" and m.get("result") == "done" and (m.get("refs") or {}).get("doc")]
     ok = [r for r in found if r in may and (r not in writers or r == "product-manager" and depth_of(card) == "light")]
     return "" if ok else (f"the documents of task {task} are not checked by a role that did not write them: team.py docs-check {reviewer or '<the reviewer>'} {task} "
@@ -52,4 +52,26 @@ def docs_merge_lack(task):
 def docs_missing(task):
     path = ROOT / f"docs/{task}.json"
     done = load(path)["files"] if path.exists() else {}
-    return [name for name in config()["required_docs"] if name not in done]
+    return [name for name in config()["required_docs"] if name not in done or draft_old(task, done[name])]
+
+
+def basis(task):
+    """The commit that a text written during the review stands on: that of the PASS, or, before there is one, the reported one; with the commit that a joined PASS came from."""
+    from team_evid import builder_of, reported, verdicts
+    from team_core import card_of
+    last = (verdicts(task) or [{}])[-1]
+    if last.get("result") == "PASS":
+        return [c for c in ((last.get("refs") or {}).get("commit"), (last.get("joined") or {}).get("reported")) if c]
+    return [c for c in [reported(task, builder_of(card_of(task)))] if c]
+
+
+def draft_old(task, entry):
+    """DRAFT IS OLD, with what changed, for a record that was made during the review (`on`: the commit it was made from); "" when it still counts, and for every record made after the merge."""
+    if not entry.get("on") or any(same(entry["on"], c) for c in basis(task)):
+        return ""
+    return f"DRAFT IS OLD: it was written from commit {entry['on'][:12]}, and the work stands on {(basis(task) or ['no commit'])[0][:12]} now"
+
+
+def old_drafts(task):
+    path = ROOT / f"docs/{task}.json"
+    return [f"{name}: {draft_old(task, e)}" for name, e in (load(path)["files"] if path.exists() else {}).items() if draft_old(task, e)]

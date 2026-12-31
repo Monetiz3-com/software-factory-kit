@@ -10,8 +10,7 @@ from team_flow import followup, handover_rules, subject_check
 from team_inbox import assign, cmd_reflect, put_ack, put_status, refs_of
 from team_intake import connection_record
 from team_life import PICKUP, VERIFY, stage_of
-from team_project import project_problems
-from team_roles import role_name
+from team_roles import kind_of, role_name
 from team_route import advance, goes, handed_over, moved_head
 from team_sched import run
 from team_settings import tracker
@@ -60,7 +59,8 @@ def handover_check(a, card):
         joined, why = next(iter(emit("carried", a.task, told, next(iter(commits)), repository(None))), (None, "nothing here can compare them"))
         if not joined:
             raise Refused(f"PASS is for the commit the builder reported. {builder_of(card)} reported {told}, and the points are verified on {next(iter(commits))}: {why}. "
-                          f"Verify the points on {told}, or the builder reports the other commit first")
+                          f"Verify the points on {told}, or the builder names the other commit first: team.py send {builder_of(card)} --to {HUB} --type info --task {a.task} "
+                          f"--subject \"the branch goes on\" --ref replaces={told[:12]} --ref commit={next(iter(commits))[:12]}")
         a.reported_as = joined["reported"]
     return {**handover_rules(a, card), **({"joined": joined} if joined else {})}
 
@@ -98,6 +98,7 @@ def finish(a, card):
         handover_check(a, card)   # every check first: a refused hand-over leaves no reflection behind
     elif not a.ref and not a.body:
         raise Refused(evidence())
+    a.knows = next((x for x in emit("knows", a, card) if x), {})   # how sure, on which facts, and what came of what was expected (team_sure)
     cmd_reflect(a)
     a.to, a.type, a.reply_to, a.need, a.tried = HUB, "handover", None, None, None
     cmd_send(a)
@@ -160,9 +161,11 @@ def cmd_send(a):
     if a.reply_to and not there(f"messages/{a.reply_to}.json"):
         raise Refused(f"There is no message {a.reply_to} to reply to. Copy the id from team.py inbox")
     if a.role == HUB and a.type == "assign":
-        from team_project import intake_open
-        if intake_open():
-            raise Refused("No work is handed over yet: " + "; ".join(project_problems()) + ". Finish the intake with the owner first (team.py project)")
+        from team_project import account_problems, goal_problems
+        if kind_of(a.to) == "builder" and not goal_problems() and account_problems():
+            raise Refused("No work is handed to a builder yet: " + "; ".join(account_problems()) + ". Planning goes on meanwhile. Ask the owner, then record it with team.py project")
+        if goal_problems():
+            raise Refused("No work is handed over yet: " + "; ".join(goal_problems()) + ". Finish the intake with the owner first (team.py project)")
     first = twice("message", {"from": a.role, "to": a.to, "type": a.type, "task": a.task, "subject": a.subject, "body": a.body, "refs": refs, "result": a.result, "reply_to": a.reply_to})
     if first:
         raise Refused(f"This {a.type} is recorded already, a moment ago: {first}. It is not written twice")
@@ -182,8 +185,9 @@ def cmd_send(a):
         hop = None if picked else goes(card, given)
         more.update({"routed_to": hop.to} if hop else {})   # the tool goes on with the card: the coordinator's message is a copy
     fields = dict(step=a.step or "", result=a.result or "", body=a.body or "", reply_to=a.reply_to or "", need=a.need or "", tried=a.tried or "",
-                  **({"person": a.person} if getattr(a, "person", None) else {}), **({"counts_as": "pickup"} if picked else {}), **({"answers_info": info} if info else {}), **more)
+                  **({"person": a.person} if getattr(a, "person", None) else {}), **({"counts_as": "pickup"} if picked else {}), **({"knows": a.knows} if getattr(a, "knows", None) else {}), **({"answers_info": info} if info else {}), **more)
     record = assign(a.role, a.to, a.task, a.subject, refs, **fields) if a.type == "assign" else post(a.role, a.to, a.type, a.task, a.subject, refs, **fields)
+    emit("replacement-head", record)
     if a.reply_to:
         if not there(f"acks/{a.reply_to}--{a.role}.json"):
             put_ack(a.reply_to, a.role, "reply")

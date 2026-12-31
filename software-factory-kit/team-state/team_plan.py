@@ -49,9 +49,10 @@ def ready(cards):
     index, memo = card_index(cards), memo_of(cards)
     return by_chain(cards, [c for c in cards if at(c, CREATED) and not wait_reason(c, cards, index, memo, WHOLE + ("person", "hand"))])
 
-def focus(cards, pool=None):
+def focus(cards, pool=None, can_start=None):
     """The cards of the pool (default: all) worth showing in a large plan: in work, then blocked, then ready."""
-    can_start = {c["task"] for c in ready(cards)}
+    if can_start is None:
+        can_start = {c["task"] for c in ready(cards)}
 
     def rank(c):
         if c["status"] in ACTIVE + ("Closed",):

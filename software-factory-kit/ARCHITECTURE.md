@@ -1,4 +1,4 @@
-# Software Factory Kit 3.3: architecture
+# Software Factory Kit 3.5: architecture
 
 This document is the plan every change of the kit is held against. A change that fits none of the parts named here
 is not built until a part is widened on purpose, in this document first. It is written for any project.
@@ -26,15 +26,15 @@ module"); `check_arch.py --map` prints this table and the module map of 3(c) fro
 | # | Part | What it is | Modules (and what each alone writes) |
 |---|---|---|---|
 | P1 | Records | Files under the state folder, one per fact, joined between copies by git and one merge driver; the protocol of messages; who may save which file. | `team_core.py` (`journal/`, `messages/`; the protocol table; the events), `team_undo.py` (a refused command leaves no half of its records), `team_kept.py` (what this computer has read already, `.kept/`, local; the trial of a command), `team_merge.py` (the join), `team_inbox.py` (`status/`, `acks/`, `reflections/`, `notes/`, `lessons.jsonl`, `lessons-refused.jsonl`, `decisions.jsonl`), `team_rules.py` (the check at every save), `team_fresh.py` (the records of the others, fetched; a refusal is asked once more on them) |
-| P2 | Roles and identity | A role is a name stored in its folder; the stored name wins over anything typed; the kind of a role comes from one table. | `team_roles.py` (`models/`; `stored_role`, `kind_of`, `hook_facts`; the forms of task ids and commit names) |
-| P3 | Lifecycle and evidence | Nine stages, one table of moves, and for each move the record that proves it; commands, save check, doctor and scheduler use the same table. | `team_life.py` (table, check), `team_hist.py` (what the journals say of a card), `team_evid.py` (readers of evidence), `team_stand.py` (which proofs and answers stand for a card), `team_depth.py` (which duties a task has), `team_ahead.py` (everything a card still needs, by role), `team_earlier.py` (what an earlier version left open), `team_reach.py` (how a user reaches what a card builds), `team_design.py` (`designs/`), `team_permit.py` (whether a permission holds; no record of its own), `team_papers.py` (what is said of the documents of a card), `team_retract.py` (a PASS or a proof is taken back; its record is one of `checked/`), `team_place.py` (where a run was made and what ran nowhere; no record of its own), `team_proof.py` (recompute at save and in doctor; the baseline), `team_cards.py` (`tasks/`, `acceptance/`), `team_flow.py` (hand-overs, verdicts, routes), `team_land.py`, `team_gate.py` (`landed/`, `approvals/`, `qa/`), `team_train.py` (the joined commit and the move of the development branch; no record of its own), `team_docs.py` (`docs/`, `docchecks/`) |
-| P4 | Scheduler and routing | After every hand-over, merge, document record, check of the documents and Done it makes the routine moves of the table and sends each duty to the role that owns it. It is called by events of the parts below, never imported by them. | `team_sched.py` (starts the next cards), `team_route.py` (the routine moves after a record; `unblocked/`), `team_even.py` (work that nobody began goes from a full role to one of its kind that has none), `team_queue.py` (the order of a lane and why a card waits), `team_load.py` (how much a builder has). Every card they change goes through `team_cards.write_card` |
-| P5 | Plan and settings | What may start and why not: needs, lanes, the owner's limits and questions, the project record, the shape of the plan; every setting in one table. | `team_settings.py` (`config.json`), `team_lists.py` (`listchecks/`: the check, the final word and the reading of a list, and the one step for a small change), `team_probes.py` (the table of traits and questions), `team_rest.py` (who rests; `.usage`, `.rest-named`, local), `team_check.py`, `team_arch.py` (`plan/`, `arch/`), `team_owner.py` (`owner/`), `team_project.py`, `team_start.py` (may this task start now, and why not: the one answer), `team_plan.py`, `team_bulk.py` (`requirements.jsonl`), `team_gap.py`, `team_intake.py` (`connections/`), `import_read.py`, `import_plan.py` |
-| P6 | Checks | A run of the project's checks is a record keyed by commit and tree, so no role runs the same check twice. | `team_checks.py` (`checked/`), `team_ci.py` (`ciruns/`; a heavy check on a CI machine), `team_host.py` (the code host as the checks see it, behind one class), `team_slots.py` (the queue as the tool reads it, and the number that fits a computer), `team_prove.py` (`proofs/`), `team_room.py` (the free disk while a run goes on), `checks.sh`, `gate.sh` (the one queue of the computer for every project on it: the classes heavy, data, short, light and save; the floor of free disk) |
-| P7 | Views | Read-only texts and pages built from records: brief, show, cycle, plan --next, plan --chain, doctor, the state of an agent, the clocks, dashboard, flow document. | `team_agent.py`, `team_pace.py` (tasks done and the time of each step), `team_speed.py`, `team_doctor.py`, `team_chart.py`, `team_facts.py`, `team_top.py`, `team_page.py`, `team_dash.py` (`DASHBOARD.html`), `team_board.py` (`board.json`, `BOARD.md`); these three files are generated, never a source, `team_view.py`, `team_brief.py`, `team_loop.py`, `team_due.py` |
+| P2 | Roles and identity | A role is a name stored in its folder; the stored name wins over anything typed; the kind of a role comes from one table. | `team_roles.py` (`models/`; `stored_role`, `kind_of`, `hook_facts`; the forms of task ids and commit names), `team_author.py` (`.heard`, local: who wrote the words of the owner; it is asked through the events origin, typed and sensitive), `team_define.py` (the twelve parts of an agent, the kind of each command), `team_exam.py` with `team_cases.py` (`exams/`), `team_repeat.py` (`repeats/`, `freed/`: a role that is started again and again on the same duties waits, then is held) |
+| P3 | Lifecycle and evidence | Nine stages, one table of moves, and for each move the record that proves it; commands, save check, doctor and scheduler use the same table. | `team_life.py` (table, check), `team_hist.py` (what the journals say of a card), `team_evid.py` (readers of evidence), `team_stand.py` (which proofs and answers stand for a card), `team_depth.py` (which duties a task has), `team_ahead.py` (everything a card still needs, by role), `team_earlier.py` (what an earlier version left open), `team_reach.py` (how a user reaches what a card builds), `team_design.py` (`designs/`), `team_permit.py` (whether a permission holds; no record of its own), `team_papers.py` (what is said of the documents of a card), `team_retract.py` (a PASS or a proof is taken back; its record is one of `checked/`), `team_place.py` (where a run was made and what ran nowhere; no record of its own), `team_proof.py` (recompute at save and in doctor; the baseline), `team_cards.py` (`tasks/`, `acceptance/`), `team_flow.py` (hand-overs, verdicts, routes), `team_land.py`, `team_gate.py` (`landed/`, `approvals/`), `team_qa.py` (`qa/`), `team_train.py` (the joined commit and the move of the development branch; no record of its own), `team_docs.py` (`docs/`, `docchecks/`), `team_links.py` (the needs of a card, one by one), `team_face.py` (the mark of a signature) and `team_interface.py` (`interfaces/`), `team_early.py` (joined and documented during the review), `team_sure.py` (`expected/`: what a role expected, how sure it was, and whether it was right), `team_weight.py` (how much proof a point gets) |
+| P4 | Scheduler and routing | After every hand-over, merge, document record, check of the documents and Done it makes the routine moves of the table and sends each duty to the role that owns it. It is called by events of the parts below, never imported by them. | `team_sched.py` (starts the next cards), `team_route.py` (the routine moves after a record; `unblocked/`), `team_even.py` (work that nobody began goes from a full role to one of its kind that has none), `team_queue.py` (the order of a lane and why a card waits), `team_runway.py` (upcoming list duties), `team_stack.py` (pinned reported commits), `team_shared.py` (ordered file agreements), `team_load.py` (how much a builder has), `team_help.py` (`parts/`: a part of a long task, and the one wake of a silent chat), `team_limits.py` (the five limits and the model, from numbers alone) and `team_deadline.py` (`deadlines/`; `.deadline`, local). Every card they change goes through `team_cards.write_card` |
+| P5 | Plan and settings | What may start and why not: needs, lanes, the owner's limits and questions, the project record, the shape of the plan; every setting in one table. | `team_settings.py` (`config.json`), `team_lists.py` (`listchecks/`: the check, the final word and the reading of a list, and the one step for a small change), `team_probes.py` (the table of traits and questions), `team_rest.py` (who rests; `.usage`, `.rest-named`, local), `team_check.py`, `team_arch.py` (`plan/`, `arch/`), `team_owner.py` (`owner/`), `team_project.py`, `team_start.py` (may this task start now, and why not: the one answer), `team_plan.py`, `team_bulk.py` (`requirements.jsonl`), `team_gap.py`, `team_intake.py` (`connections/`), `import_read.py`, `import_plan.py`, `team_ready.py` (`ready/`; the one table of what has to be true before the plan, the building and a merge; the parts below ask it through the events ready-stops, ready-duties and ready-entries), `team_needs.py` (how each row is seen to be ready), `team_release.py` (`releases/`: the tasks behind a goal), `team_except.py` (what needs no decision of the owner: covered by an earlier one, a default on a day, one word for a proposal; it writes through `team_owner.py`), `team_impact.py` (`impacts/`: what rests on a changed requirement), `team_input.py` (`inputs/`: outside text, point by point, each with a receipt) |
+| P6 | Checks | A run of the project's checks is a record keyed by commit and tree, so no role runs the same check twice. | `team_checks.py` (`checked/`), `team_ci.py` (`ciruns/`; a heavy check on a CI machine), `team_host.py` (the code host as the checks see it, behind one class), `team_access.py` (read-only host preflight), `team_slots.py` (the queue as the tool reads it, and the number that fits a computer), `team_prove.py` (`proofs/`), `team_room.py` (the free disk while a run goes on), `checks.sh`, `gate.sh` (the one queue of the computer for every project on it: the classes heavy, data, short, light and save; the floor of free disk), `team_known.py` (`asked/`, `known/`: questions about the product and the investigator's answers, with files and commit), `team_bug.py` (`causes/`: a repair, its cause found by the investigator, its test red before and green after) |
+| P7 | Views | Read-only texts and pages built from records: brief, show, cycle, plan --next, plan --chain, doctor, the state of an agent, the clocks, dashboard, flow document. | `team_agent.py`, `team_pace.py` (tasks done and the time of each step), `team_speed.py`, `team_doctor.py`, `team_chart.py`, `team_facts.py`, `team_top.py`, `team_page.py`, `team_dash.py` (`DASHBOARD.html`), `team_board.py` (`board.json`, `BOARD.md`); these three files are generated, never a source, `team_view.py`, `team_brief.py`, `team_loop.py`, `team_due.py`, `team_proven.py` (one row for each requirement: built, checked, failing) |
 | P8 | Hooks | Small scripts the product runs around a turn: refuse a forbidden command, record the session, hold a turn while a duty of this role is open. They read the role mark (`.role`), the sizes of the journals (to see that a record arrived) and their own local marks (`.stop-count`, `.wait-count`, `.turn-count`); every setting, kind of role and state they ask from the tool. The guard starts Python and loads three modules of the tool at every shell command and at every read or search of a file; `test-hooks.sh` measures it and fails at 100 ms. | `code/guard.sh`, `session-start.sh`, `turn-start.sh`, `stop-check.sh`, `pre-compact.sh`, `lib.sh` |
-| P9 | Install and upgrade | One script puts the kit into a project or over an older kit, keeps every record, completes the settings, writes the baseline, runs every suite. | `setup.sh`, `pack31.py`, `build31.py` (`VERSION`) |
-| P10 | Runner and local marks | The loop that wakes a role's chat when a record waits for it; the marks of the programs a role started and of the copies it made. Local to one computer, never saved. | `run.sh`, `sync.sh`, `team_programs.py` (`.programs/`), `team_shell.py`, `team_only.py`, `team_local.py` (`.cycle-marks`, `.still-named`; `.brief-mark`, what a chat was shown last; `.unsaved`, the commands since the last shared save, and their replay on the state of the others when two records do not agree), `team_awake.py` (`turns/`, `wakes/`: which chat is in a turn and whom to wake), `team_copies.py` (`.copies/`: the working copies of a role, their end, and the paragraph for a helper) |
+| P9 | Install and upgrade | One script puts the kit into a project or over an older kit, keeps every record, completes the settings, writes the baseline, runs every suite. | `setup.sh`, `codex/install.py`, `tools/build-release.py` |
+| P10 | Runner and local marks | The loop that wakes a role's chat when a record waits for it; the marks of the programs a role started and of the copies it made. Local to one computer, never saved. | `codex/start-role` (bounded Codex dispatch through the shared due list), `run.sh`, `sync.sh`, `team_programs.py` (`.programs/`), `team_shell.py`, `team_fence.py` (what each role may change, push and merge outside the tool; the guard asks here), `team_only.py`, `team_local.py` (`.cycle-marks`, `.still-named`; `.brief-mark`, what a chat was shown last; `.unsaved`, the commands since the last shared save, and their replay on the state of the others when two records do not agree), `team_awake.py` (`turns/`, `wakes/`: which chat is in a turn and whom to wake), `team_copies.py` (`.copies/`: the working copies of a role, their end, and the paragraph for a helper), `team_meter.py` (`usage/`, `.meter`; the tokens of the chats of a folder, read from the product's own log), `team_trouble.py` (`.trouble`, local; `trouble/`, `settled/`: refusals that come too often, and the old output of own programs) |
 
 `team.py` is the command layer above all parts: it names every command and the module that owns it. `team_send.py`
 belongs to it: `cmd_finish` and `cmd_send`, which write a hand-over through the owners (`write_card`, `post`, `put_status`, `put_ack`).
@@ -106,43 +106,47 @@ highest module it imports. `check_arch.py --map` prints this; the copy here is t
 agent parts   G1 identity   G2 loop   G3 skills   G4 reflection   G5 metacognition   G6 observability   G7 persistence   G8 workspace   M communication   AL alignment
 (no module of their own: each is the use of the layers below that section 5 names)
    |
-layer 30: team
-layer 29: team_view
-layer 28: team_brief
-layer 27: team_board
-layer 26: team_dash  team_doctor  team_send
-layer 25: team_awake  team_still
-layer 24: team_due
-layer 23: team_intake  team_loop  team_retract  team_sched
-layer 22: team_even  team_gap
-layer 21: import_plan  team_route  team_train
-layer 20: team_batch  team_bulk  team_facts  team_flow  team_lists  team_local
-layer 19: team_cards  team_speed
-layer 18: team_carry  team_earlier  team_main  team_plan  team_prove  team_rules
-layer 17: team_docs  team_joined  team_queue
-layer 16: team_ahead  team_ci  team_gate  team_pace  team_proof
-layer 15: team_chart  team_hist  team_place  team_start
+layer 34: team
+layer 33: team_view
+layer 32: team_brief
+layer 31: team_board
+layer 30: team_dash  team_doctor  team_send
+layer 29: team_awake  team_still
+layer 28: team_due
+layer 27: team_intake  team_loop  team_retract  team_sched
+layer 26: team_early  team_even  team_gap
+layer 25: import_plan  team_route  team_train
+layer 24: team_batch  team_bulk  team_facts  team_flow  team_lists  team_local
+layer 23: team_cards  team_deadline  team_speed
+layer 22: team_help  team_plan  team_runway
+layer 21: team_queue
+layer 20: team_ahead
+layer 19: team_bug  team_start
+layer 18: team_carry  team_earlier  team_main  team_prove  team_rules  team_stack  team_weight
+layer 17: team_docs  team_joined
+layer 16: team_ci  team_gate  team_pace  team_proof
+layer 15: team_chart  team_hist  team_impact  team_interface  team_place  team_proven  team_sure
 layer 14: team_life  team_tests
 layer 13: team_stand
-layer 12: team_design
+layer 12: team_design  team_exam  team_known
 layer 11: team_inbox  team_owed
-layer 10: team_content  team_copies  team_effect  team_journey
-layer 9: team_land  team_load  team_project
-layer 8: team_arch  team_owner
+layer 10: team_content  team_copies  team_effect  team_input  team_journey  team_qa  team_ready
+layer 9: team_author  team_except  team_land  team_load  team_project
+layer 8: team_arch  team_owner  team_release  team_shared
 layer 7: team_check  team_papers
 layer 6: team_agent  team_evid  team_ran  team_reach  team_slots
-layer 5: team_checks  team_depth  team_rest
+layer 5: team_checks  team_define  team_depth  team_links  team_meter  team_needs  team_rest
 layer 4: team_fresh  team_only  team_probes  team_roles  team_top
-layer 3: team_page  team_permit  team_programs  team_settings
-layer 2: team_core
+layer 3: team_page  team_permit  team_programs  team_repeat  team_settings  team_trouble
+layer 2: team_access  team_core
 layer 1: team_host  team_kept
-layer 0: import_read  team_merge  team_room  team_shell  team_short  team_undo
+layer 0: import_read  team_cases  team_face  team_fence  team_limits  team_merge  team_room  team_shell  team_short  team_undo
 beside    code/*.sh (hooks) ask team.py or team_roles.hook_facts; setup.sh, pack31.py, build31.py, toolfiles.py; run.sh, sync.sh, checks.sh, gate.sh, limits.sh (the one table of time limits)
 ```
 
 No module imports another in a circle, imports inside functions included. A lower module never calls a higher one. It announces what it wrote (`team_core.emit`), and the module
 that acts on it has registered for that event (`team_core.on`): `closed`, `done`, `landed`, `docs-recorded`,
-`docs-checked`, `tests-read`, `schedule`, `setting`, `board`, `standing`. The table of moves (`team_life.py`) imports only modules of
+`docs-checked`, `tests-read`, `schedule`, `setting`, `board`, `standing`, and since 3.5 `command` (before every command), `setting-asked`, `settings-saved`, `requirement-changed`, `owner-word`, `refused`, `in-hand`. The table of moves (`team_life.py`) imports only modules of
 lower layers. The test: `check_arch.py`, run by `attack.sh`, which also adds one late import to a copy and expects the
 check to name the circle.
 
@@ -164,6 +168,7 @@ check to name the circle.
 Kept on purpose, and each named in the list `KEPT` of `check_arch.py`, whose rule fails on any other `except`
 that neither raises nor calls anything:
 - `team_core.read_time` returns "no time" for a text that is not a time; a view shows that as "not recorded".
+- `team_access.invited` answers "unknown" for an account the code host says nothing about; `team_meter.entry_of` answers "no entry" for a line that is no record of the log, and `team_meter.load_mark` begins the count anew at the end of the logs when its mark was cut off.
 - `team_arch.violations` skips a tracked file that cannot be read as text; the blind spots count it in a printed line.
 - `team_rules.check_one` returns the sentence of the refusal for a record that is not valid JSON.
 - `team_settings.pattern` answers "no" for a pattern that does not compile; `cmd_setting` takes a value that is not JSON as plain text.

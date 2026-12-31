@@ -1,6 +1,6 @@
 """The brief at the start of a turn: what a role holds, its next action, who waits for it, the rules of the project."""
 from team_arch import vision
-from team_core import HUB, ROOT, aged, now, open_messages, records
+from team_core import HUB, ROOT, aged, now, open_by_role, records
 from team_inbox import in_force, prepared
 from team_plan import clip, focus, short, status_counts
 from team_project import has_read, project_problems
@@ -11,9 +11,9 @@ from team_short import shorten
 SHOWN = 8   # of each kind (cards held, messages, rows of the board) the first ones are shown, and a count of the rest
 
 
-def held_cards(role, limit=SHOWN):
+def held_cards(role, limit=SHOWN, cards=None):
     """The cards a role holds; when there are many, the first ones in work, blocked or ready, and a note on the rest."""
-    cards = list(records("card"))
+    cards = list(records("card")) if cards is None else cards
     held = [c for c in cards if c["held_by"] == role]
     if len(held) <= limit:
         return held, held, None
@@ -64,19 +64,22 @@ def cmd_brief(a):
     from team_roles import preflight_of
     if not (ROOT / f"status/{a.role}.json").exists() and not preflight_of(a.role):   # the first session: a person is there now
         print(f"PREFLIGHT NOT DONE: before anything else run python3 ../state/team.py preflight {a.role} and what it prints, while a person sits at this chat.")
+    cards = list(records("card"))
+    messages = list(records("message"))
+    agents = list(records("status")) if a.role == HUB else None
     if a.role == HUB:
         from team_owner import person_lines, person_list, question_line
-        for line in person_lines(person_list()):
+        for line in person_lines(person_list(cards, messages, agents)):
             print(line)
         if question_line():
             print(question_line())
     from team_owner import limit_line
     if limit_line():
         print(limit_line())
-    held, shown, rest = held_cards(a.role)
-    inbox = open_messages(a.role)
+    held, shown, rest = held_cards(a.role, cards=cards)
+    inbox = open_by_role(messages).get(a.role, [])
     from team_board import build_board
-    board = build_board(write=False) if a.role == HUB else {}   # the board files are local and may be old: read the records
+    board = build_board(write=False, cards=cards, messages=messages, agents=agents) if a.role == HUB else {}   # the board files are local and may be old: read the records
     big = bool(rest or "cards_not_listed" in board)
     cut = (lambda text: short(text, 60)) if big else str
     print(f"Team state for {a.role}, {aged(now())}." + (f" Vision: {shorten(vision(), 200)}" if vision() else ""))
@@ -85,17 +88,20 @@ def cmd_brief(a):
     elif not has_read(a.role):
         print(f"READ FIRST: python3 ../state/team.py read {a.role} (the project goal and details; no task starts before it).")
     from team_queue import chain_behind
-    behind = chain_behind(list(records("card")))[0] if shown else {}
+    behind = chain_behind(cards)[0] if shown else {}
     for card in shown:
         print(f"Holds task {card['task']} '{cut(card['title'])}', step {card['step']}. Goal: {cut(card.get('goal', ''))}. "
               f"Next action: {cut(card['next'])}. Blocked: {cut(card['blocked'])}." + (f" [chain {behind[card['task']]} behind]" if behind.get(card["task"]) else ""))
+        if card.get("stands_on"):
+            from team_stack import branch_text
+            print("  Base: " + branch_text(card))
         for m in prepared(card["task"])[-5:]:
             print(f"  PREPARED before the start ({m['time']}, {m['from']}): {cut(m['subject'])}. The whole note: team.py history {card['task']}")
     from team_roles import kind_of
     if len(shown) > 1 and kind_of(a.role) == "builder":   # a main card and small cards beside it: each has its own limit, report and verdict
         from team_load import builds
         from team_settings import limit
-        main, small = builds(a.role, list(records("card")))
+        main, small = builds(a.role, cards)
         print(f"In build: {len(main)} main ({', '.join(main) or 'none'}; limit {limit('build')}) and {len(small)} small beside ({', '.join(small) or 'none'}; limit {limit('small')}). "
               "Each card has its own report and its own verdict.")
     if rest:
@@ -113,13 +119,13 @@ def cmd_brief(a):
         print(line)
     if a.role == HUB:
         from team_main import delivery_line
-        print("Delivery: " + delivery_line(list(records("card"))))
+        print("Delivery: " + delivery_line(cards))
         print(dashboard_line())
         from team_gate import main_moved
         if main_moved():
             print(main_moved())
         from team_queue import outlook
-        for line in outlook(list(records("card"))):
+        for line in outlook(cards):
             print(line)
     if a.role == HUB:
         for key in ("waiting_for_coordinator", "ready_not_assigned", "free_builders", "possibly_stuck",

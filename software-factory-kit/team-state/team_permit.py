@@ -18,6 +18,8 @@ def owner_questions(open_only=True):
         said = load(answer) if answer.exists() else {}
         q["answer"], q["stands"] = said.get("text"), bool(said.get("default_stands"))
         q.update({"given": said["given"]} if said.get("given") else {})   # closed by its default: no word of the owner
+        if said.get("delegate_to"):
+            q["delegate_to"] = said["delegate_to"]
         if not (open_only and q["answer"] is not None):
             out.append(q)
     return out

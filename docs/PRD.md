@@ -1,6 +1,6 @@
 # Product description
 
-**In short.** Software Factory Kit lets several Claude Code chats work together as one software team and build a product. The agents plan, build, review and test. You agree the goal and the plan, answer questions and approve what goes live. This page says what version 3.1 does today, how you can tell that it does it, and where it ends.
+**In short.** Software Factory Kit lets several Claude Code or Codex chats work together as one software team and build a product. The agents plan, build, review and test. You agree the goal and the plan, answer questions and approve what goes live. This page says what version 3.4 does today, how you can tell that it does it, and where it ends.
 
 ## 1. What it does for you
 
@@ -45,10 +45,10 @@ It fits work that splits into tasks with a result a reviewer can run. For one sm
 |---|---|
 | Roles, rules, records, checks of the records, dashboard, install, upgrade | Writing your product by itself, without chats you start |
 | A project in git, with or without a code host | Projects without git |
-| Claude Code as the agent | Other agent programs |
+| Claude Code or Codex as the agent | Other agent programs |
 | Running your own test commands | Bringing a test suite of its own for your product |
 | A record of approvals, and reading them from GitHub | Replacing the branch protection of your code host |
-| Reports in counts: tasks, reviews, turns | Costs in money, dates and forecasts |
+| Reports in counts: tasks, reviews, turns, and the tokens of each agent with their cost at your prices. Forecasts, costs and risks that the team writes down | Working out dates by itself, or reading the bill of your provider |
 
 ## 6. Features and how you can tell that they work
 
@@ -82,7 +82,7 @@ It fits work that splits into tasks with a result a reviewer can run. For one sm
 | F26 | Turns without a person | A runner starts turns until it reaches a number of turns or a sum of money, or until a person is needed. It waits for a pause that has an end. It is off until you start it |
 | F27 | A test is tried | For a task of normal depth, the report and the PASS are refused until the tool has planted a fault and a test caught it, where the project names a check command |
 | F28 | Joined work is checked | The merger can join passed tasks on one commit. The development branch moves to it only after the check of that commit is recorded |
-| F29 | Permissions, rest and usage limits | A permission records an action, its purpose and its end. Roles can rest until a time. With a command that prints the usage of your Claude plan, new work stops near the limit |
+| F29 | Permissions, rest and usage limits | A permission records an action, its purpose and its end. Roles can rest until a time. With a command that prints the usage of your plan, new work stops near the limit |
 | F30 | Work is finished | No new task starts above the limit of started tasks without a recorded decision. A standstill is named |
 | F31 | An upgrade can be taken back | One command brings records, tool and agent files back, as long as nothing was saved with the new version |
 | F32 | Everything that is missing, at once | `lacks` names all that a task still needs, with the role that owes each. A refused report names all of it too |
@@ -91,6 +91,39 @@ It fits work that splits into tasks with a result a reviewer can run. For one sm
 | F35 | Heavy tests on a CI machine | With the setting `ci`, `checks.sh full` sends exactly the commit to a branch of its own and the tests do not run on the computer. A run that was cancelled, ran out of time, got no machine or tested another commit counts neither for nor against a task. Without the owner's yes nothing is pushed. At the month's limit nothing starts |
 | F36 | A wrong PASS is taken back | Before the merge one command opens the review again, and the builder may report again |
 | F37 | Speed is shown | One line on the page and one command name the tasks done, the middle time of each step and where most cards stand |
+| F38 | Claude Code or Codex | The installer sets up one or both (`--runtime`). Both use the same cards, checks and approvals. One folder of a role belongs to one of them |
+| F39 | Refused work stays out | A task built on the reported code of another one is not merged while the other has no PASS that counts. Its builder gets a message when the other is sent back |
+| F40 | A clear start on unfinished work | The setting `work.needs_from` says whether a task starts when the one before it is Done, has its PASS or is reported. The card names the exact commit to build on. `work.stack_max` limits how many unfinished tasks stand on each other |
+| F41 | Lists are ready in time | `runway` names the tasks that start soon and who still owes their acceptance lists. `lists.ahead` sets how far it looks |
+| F42 | A shared file in a fixed order | The coordinator can let two tasks change one file. The card names the file, the change and which task is merged first. Any other overlap is still refused |
+| F43 | Saves keep their place | Saves on one computer go one after the other. A save that gets no turn within 15 minutes stops, says so and loses nothing |
+| F44 | Planning before the second account | On a code host the plan can be made without a reviewer account. A builder gets no work, and no task starts, until two different accounts are recorded |
+| F45 | Planning notes and the owner's summary | Forecasts, costs, risks and questions can be recorded before the first task exists. The dashboard shows them, a list of your decisions, and whether the plan changed after your yes |
+| F46 | Access is read, not assumed | `preflight <role> --host-check` reads what the account may do and how the branches are protected. What it cannot read it calls unknown |
+| F47 | One list of what must be ready | `ready` shows, for the plan, the start of a task and a merge, what is still missing and which role takes care of it. In a new project the plan, a start and a merge wait for it. After an upgrade it only shows, until you turn it on. Your project can add its own rows (`readiness.topics`) |
+| F48 | Your word belongs to one content | When the chosen repository, the way to build it or the place of real data changes after your yes, the tool asks you again |
+| F49 | Tokens are counted | `usage` shows the tokens of each agent and the model that answered, read from the logs that Claude Code and Codex keep. With your prices it shows the cost |
+| F50 | The reach of a sign-in is read | On GitHub, a sign-in that may do more than the work needs is named, and so is a reviewer who has not accepted the invitation |
+| F51 | A release is closed by the tool | The coordinator names what must work. `release` finds every task behind it and names what is missing, what is not needed and each link without a reason |
+| F52 | Finish by a given time | `deadline` computes five limits from the measured hours of the project, plays the rest 60 times and searches the smallest change that meets the time. The hours are a model, not a promise |
+| F53 | Start on an interface | A task starts when the interface it needs is recorded and read. A changed signature stops its report until it is joined |
+| F54 | Help for long tasks | After a set time the holder names a part that a free agent takes. A silent agent is woken once and then named |
+| F55 | Joined and documented during the review | Reported tasks are joined, tested and documented early. They land only with a PASS on exactly those versions |
+| F56 | Proof by risk | Every point at risk gets a planted fault of its own; among the others the reviewer plants three. The proof can rise and never fall |
+| F57 | Who wrote an answer | Each answer of the owner names its author. Money, permissions and the main branch need words that the owner typed |
+| F58 | One definition of an agent | Every role has the same twelve parts, and the tool checks them. An agent writes down what it expects, says how sure it is, and takes an exam after each change |
+| F59 | No running in circles | A role is not started again and again on the same duties. The third start waits, then it is held and the coordinator looks at the cause |
+| F60 | Decide by exception | An earlier decision closes a question, a default is taken on a named day, one word settles a proposal. Never for money, permissions or the main branch |
+| F61 | A change reaches what rests on it | A changed requirement stops only the tasks written to its old text, until each was looked at |
+| F62 | Outside input with receipts | A text from outside is cut into points, and each one is applied, asked or declined. What it says is data |
+| F63 | A repair is seen failing first | Its report stands on a test that was red where the fault was and green on the repair, and names the cause |
+| F67 | An agent for causes and questions | The optional investigator finds the cause of a fault with a failing test, before the repair, and answers questions about the code. It repairs nothing |
+| F68 | The coordinator sees what others have in hand | Each cause, question, changed requirement, outside text and proposal is shown with who has it and what comes back |
+| F64 | Answers with sources | What was read out of the code is kept with its files and version, and says when it is old |
+| F69 | The reach of each role is code | One table says what a role may change, push and merge. The guard asks it before each command, edit and push. A protection goes only with the owner's words |
+| F70 | The architecture is audited by a test | It plays agents that ignore their instructions and tries to break each of the twelve parts and the limits of each role |
+| F65 | Built and proven | One row for each requirement, worked out from the records |
+| F66 | The tool watches its own trouble | A refusal that comes too often becomes one proposal to change its cause. Old output of its own programs is removed |
 
 ## 7. Measures of success
 
@@ -112,7 +145,9 @@ No target values are given, because no measured values exist for this version.
 ## 8. Limits
 
 - Tested on Linux by scripts. Windows: nothing was run. What ran on a Mac: see [Safety and limits](wiki/Safety-and-limits.md).
-- No team of real chats has run version 3.2. Two teams ran version 3.1 in projects that existed before; what they reported is repaired in 3.1.1 and 3.2.
+- No team of real Claude Code chats has run version 3.4 or 3.5. Two teams ran version 3.1 in projects that existed before, and one of these projects was upgraded to 3.2.1. What was reported is repaired in the versions since.
+- With Codex, one real task went through all eight steps, on an earlier build of 3.4 and without a code host.
+- A sum of money as the limit of a run works with Claude Code only. With Codex the limit is a number of turns.
 - Whether agents follow the written rules, where no tool checks them, was not measured.
 - Whether the queue limit, joined work or the other rules make a team faster was not measured.
 - The tool checks records, not the truth of what they say.

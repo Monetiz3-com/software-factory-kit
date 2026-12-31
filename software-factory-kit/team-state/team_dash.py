@@ -5,7 +5,7 @@ import hashlib
 import html
 import re
 
-from team_core import ROOT, cancelled, finished, STEPS, load, now, put, records
+from team_core import emit, ROOT, cancelled, finished, STEPS, load, now, put, records
 from team_docs import absent
 from team_facts import GROUPS, HEALTHY, dev_branch, gather, group_of, main_branch, upper
 from team_hist import owner_moves
@@ -264,7 +264,8 @@ def build_dashboard(summary, cards, agents):
     from team_owner import owner_questions, owner_texts, person_list
     from team_papers import docs_missing
     from team_checks import disk_lines
-    f, disk = gather(summary, cards, agents), disk_lines()
+    messages = list(records("message"))
+    f, disk = gather(summary, cards, agents, messages), disk_lines()
     cfg, known, comps = f["cfg"], {c["task"]: c for c in cards}, components()
     comps_of = {c["task"]: card_components(c, comps) for c in cards}
     link = lambda t: f'<a href="#{anchor(t)}">{esc(t)}</a>' if t in known else esc(t)
@@ -272,8 +273,8 @@ def build_dashboard(summary, cards, agents):
     owner, project = owner_questions(), cfg.get("project") or {}
     blocked = [t for t, word in f["state"].items() if word == "Blocked"]
     from team_still import why as why_still
-    still = why_still(cards, agents)   # one answer to "why does nothing move", as the cycle, the doctor and the runner give it
-    waits = person_list(cards, None, agents)   # the one list of what waits for a person: the words above, the health and the table below read it
+    waits = person_list(cards, messages, agents)   # the one list of what waits for a person: the words above, the health and the table below read it
+    still = why_still(cards, agents, messages, asked=waits)
     kinds = {e["kind"] for e in waits}
     asleep = wake_lack(cfg) if "wake" in kinds else ""
     health = "Needs the owner" if kinds & {"answer", "limit", "goal", "plan-agreed"} else "Blocked" if blocked else "Not woken" if asleep else "On track"
@@ -285,12 +286,38 @@ def build_dashboard(summary, cards, agents):
            "No task is blocked and no question waits for the owner.") + (f" Nothing moves now: {esc(still[2])}." if still else "")
     n, main = f["numbers"], main_branch(cfg)
     facts = upper(f, cards, owner_texts(waits), re.sub("<.*?>", "", why), said)
+    from team_project import compare_plan
+    matches, comparison = compare_plan(project, cards)
+    planning = sorted((v for v in records("note") if v.get("kind") and v.get("task") == "none"),
+                      key=lambda v: (v["time"], v["id"]))
+    phase = ("Goal confirmation" if not project.get("agreed") else "Plan approval" if not project.get("plan_agreed")
+             else "Plan changes awaiting review" if matches is False else "All recorded tasks done" if cards and n["done"] == n["total"] else "Approved work")
+    measured, use = next(iter(emit("usage-page")), ("", []))
+    facts["overview"] = [("Phase", phase), ("Scope", comparison), ("Measured use", measured)]
+    for kind, label in (("first-use", "First useful delivery"), ("full-release", "Full release forecast"), ("milestone", "Milestone forecast"), ("subscription", "Subscription cost"), ("shared-allowance", "Shared account allowance"), ("operating-cost", "Recurring operating cost estimate"), ("estimate", "Cost or time estimate"), ("actual-cost", "Attributable project spend"), ("risk", "Latest recorded risk")):
+        last = next((v for v in reversed(planning) if v["kind"] == kind), None)
+        facts["overview"].append((label, f'{last["text"]} ({last["time"]})' if last else "No entry recorded"))
     head = (top({**facts, "sentence": html.unescape(facts["sentence"])}) + '<p class="note">' + f"{'Project: ' + esc(project['name']) + '. ' if project.get('name') else ''}Project health: {badge(health, KIND.get(health, 'bad'))}. Built {vol(when(now()))} from the team's records. "
             f"The times below are UTC. The page is written again when a task, a verdict, a merge, a question or a decision changes, and for a role's own line when it is older than {FRESH} minutes; an open page reads it again every {RELOAD} seconds.</p>"
             + vol("".join(f'\n<p class="lead">{esc(line)}</p>' for line in disk[1:]) + f'\n<p class="note">{esc(disk[0])} on the computer that built this page. {esc(usage_line()[:1].upper() + usage_line()[1:])}.</p>'))
     goal = (f"<p>{esc(project.get('goal') or 'No goal is recorded yet.')}</p>\n<p>Done when: {esc(project.get('done_when') or MISSING)}.</p>\n"
             f"<p>Goal agreed by the owner: {'yes' if project.get('agreed') else 'not yet'}. Plan agreed by the owner: {'yes' if project.get('plan_agreed') else 'not yet'}.</p>\n"
             f"<p>Vision: {esc(vision() or MISSING)}</p>")
+    goal += f"<p>The current plan contains {len(cards)} tasks. {comparison}</p>"
+    listed = [e for found in emit("ready-entries") for e in found]
+    if listed:
+        word = {"plan": "The plan", "build": "Building", "merge": "Merging"}
+        goal += "<h3>What has to be ready</h3>" + table(["Before", "What", "State", "Who"], [[esc(word[e["stage"]]), esc(e["key"].replace("--", ": ")), badge("Open", "warn") + " " + esc("; ".join(e["lacks"])) if e["lacks"] else
+                 badge("Left out", "mute") + " " + esc(e["waived"]) if e["waived"] else badge("Ready", "good"), esc("the owner" if e["owner"] else e["who"])] for e in listed], wide=(2,))
+    elif project and not project.get("plan_agreed"):
+        from team_project import planning_readiness
+        missing = planning_readiness(planning)
+        if missing:
+            goal += "<h3>Planning work before approval</h3><ul>" + "".join(f"<li>{esc(action)}</li>" for _, action in missing) + "</ul>"
+    goal += "<h3>What the agents used</h3>" + table(["Agent", "Model that answered", "Input", "Written to the cache", "Read from the cache", "Output", "Cost at the recorded prices"], [[esc(x) for x in r] for r in use], numbers=(2, 3, 4, 5, 6), none="Nothing is measured yet.")
+    goal += "<h3>Planning notes</h3>" + table(["Planning item", "Text", "References", "Recorded by", "When"],
+                  [[esc(v["kind"]), esc(v["text"]), esc(", ".join(f"{k}={value}" for k, value in sorted((v.get("refs") or {}).items())) or "-"), esc(v["role"]), when(v["time"])] for v in planning],
+                  wide=(1,), none="No project planning items recorded.")
     listed = [e for e in waits if e["kind"] != "answer"]   # the questions stand above with their whole text
     asked = table(["What to do", "In the chat of", "Task", "Tasks behind it", "Age"],
                   [[esc(e["do"][:1].upper() + e["do"][1:]), esc(e["chat"]), whole(e["task"]), str(e["behind"]) ,
@@ -316,6 +343,17 @@ def build_dashboard(summary, cards, agents):
     learned = table(["Task", "Lesson", "Kept by this check", "When"],
                     [[whole(x.get("task")), esc(x.get("text", "")), esc(x.get("check", "") or MISSING), when(x.get("time", ""))]
                      for x in list(records("lesson"))[-10:][::-1]], wide=(1, 2))
+    register = []
+    for q in owner_questions(open_only=False):
+        state = ("Delegated to " + q["delegate_to"] if q.get("delegate_to") else "Default applied" if q.get("stands") else
+                 "Answered" if q.get("answer") is not None else "Blocking" if q.get("holds", "none") != "none" else "Deferrable")
+        register.append([esc(state), whole(q.get("task")), esc(q["question"]), esc(q.get("options") or "-"),
+                         esc(q.get("recommend") or "-"), esc(q.get("answer") or q.get("default") or "-"), when(q["time"])])
+    if not register:
+        decided = "<h3>Owner decision register</h3>" + empty("No owner questions recorded.") + decided
+    else:
+        decided = "<h3>Owner decision register</h3>" + table(["Status", "Task", "Owner question", "Options", "Recommendation", "Answer or default", "Asked"],
+                        register, wide=(2, 3, 4, 5)) + decided
     owners = cfg.get("required_docs", {})
     owed = table(["Task", "Title", "Documents not recorded", "Recorded by"],
                  [[link(t), esc(known[t].get("title", "")), esc(", ".join(docs_missing(t))), esc(", ".join(sorted({owners.get(d, "") for d in docs_missing(t)})))]
@@ -325,7 +363,11 @@ def build_dashboard(summary, cards, agents):
         owed += f'\n<p class="note">Not written yet, on the development branch: {esc(", ".join(missing))}.</p>'
     one = n["cancelled"] == 1
     dropped = f'\n<p class="note">{n["cancelled"]} task{" was" if one else "s were"} cancelled by a decision and {"is" if one else "are"} not counted in these numbers.</p>' if n["cancelled"] else ""
-    sections = [("waits", "Waits for a person", asked), ("goal", "Goal", goal), ("numbers", "Key numbers", tiles(f, summary, cards) + f'\n<p class="note">Done, merged and on {esc(main)} are three numbers. {esc(f["delivery"])}</p>{dropped}'
+    from team_proven import GOOD, WORDS, rows
+    built, words = rows(), dict(WORDS)
+    proven = table(["Requirement", "What it says", "State", "Points passed", "Tasks"], [[esc(i), esc(text), badge(words[word], GOOD.get(word, "mute")), f"{good} of {of}", ", ".join(map(link, tasks)) or "-"] for i, text, word, good, of, tasks in built], numbers=(3,), wide=(1,), none="No requirement is recorded.")
+    proven = f'<p>{sum(r[2] == "works" for r in built)} of {len(built)} requirements work and are checked. Worked out from the records: nobody types it.</p>' * bool(built) + proven
+    sections = [("waits", "Waits for a person", asked), ("goal", "Goal", goal), ("proven", "What is built and proven", proven), ("numbers", "Key numbers", tiles(f, summary, cards) + f'\n<p class="note">Done, merged and on {esc(main)} are three numbers. {esc(f["delivery"])}</p>{dropped}'
                  f'\n<p class="note">The plan: {esc(f["depth"].split(": ", 1)[1])}. The longest chain, not the count of tasks, says how far the end is: '
                  f'the plan cannot end sooner than {f["chain"]} task{"" if f["chain"] == 1 else "s"} in a row.</p>'),
                 ("challenges", "Challenges and open questions", hard), ("rows", "Rows", lines), ("work", "In work or blocked, with every column", moving),
@@ -339,5 +381,5 @@ def build_dashboard(summary, cards, agents):
     mark, lines_now, path = f"<!-- state {short(key)} -->", short(repr((facts["team"], facts["records_time"]))), ROOT / "DASHBOARD.html"
     old = path.read_text() if path.exists() else ""
     was = re.search(r"<!-- lines (\w+) at ([^>]*) -->\s*$", old)
-    if mark not in old or was and was[1] != lines_now and minutes(was[2]) >= FRESH:
+    if mark not in old or not was or was[1] != lines_now and minutes(was[2]) >= FRESH:
         put("DASHBOARD.html", f"{text}\n{mark}\n<!-- lines {lines_now} at {now()} -->\n")

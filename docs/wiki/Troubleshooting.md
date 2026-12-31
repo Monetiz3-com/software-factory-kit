@@ -50,6 +50,26 @@ python3 ../state/team.py lacks coordinator 03
 
 In the first list, the line of the task says why it waits: a need, an incomplete card, an acceptance list that is not final, a limit, a person, a pause, or a lane that no builder has.
 
+## `no reviewer account is named (holds the building, not the planning)`
+
+Go on with the plan. Before the first task starts, record the second account: `team.py project coordinator --reviewers <login>`.
+
+## A task has its PASS and is not merged
+
+It was built on another task that has no PASS, or that was sent back. This names the task and the reason:
+
+```bash
+python3 ../state/team.py route coordinator --all
+```
+
+## Codex does not start a role
+
+The launcher says what is missing: trust in the project, the review of its five hooks, a model or a permission profile. This checks a role without starting it:
+
+```bash
+python3 ../team/coordinator/code/.codex/start-role ../team/coordinator --doctor
+```
+
 ## Nothing moves
 
 1. Look at **Waiting for you** on the dashboard.
@@ -72,6 +92,8 @@ The line names the file and the reason. Do not repair the state folder by hand a
 python3 ../state/team.py unsaved builder-1
 python3 ../state/team.py unsaved builder-1 --drop 1 --reason "not needed any more"
 ```
+
+A save that waited 15 minutes for its turn stops and says so. Run it again; nothing is lost.
 
 A save that was stopped half way loses nothing. The next save says so and makes the records again that were not shared.
 
@@ -99,6 +121,7 @@ python3 ../state/team.py lesson coordinator --retire all --keep L3,L9 --reason "
 | `STOPPED ... needs up to ... MB in the temporary folder` | Make room on the disk, or name a temporary folder on another disk with `export TMPDIR=<folder>`, then run it again |
 | `BUSY ... could not be judged` | The computer had too much else to do for this test. No fault was found and the install goes on |
 | `These chats hold work that the others do not have yet` | In each folder it names, run `./sync.sh <role> "before the upgrade"`, then upgrade again |
+| `SKILL.md.kit-3.5` lies beside a skill | Your project has its own text for this role. Put your lines into `PROJECT.md` of that skill, take over the new file, run `bash .claude/hooks/check-skills.sh`, then the setup again |
 | The upload of the upgrade is refused | Somebody saved meanwhile. In the `state` folder run `./sync.sh coordinator "the upgrade"`, then upload again |
 
 ## The checks say `not_run`

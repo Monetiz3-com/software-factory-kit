@@ -9,6 +9,11 @@
 # on the state of the others (team.py replay): one that is refused there is named and stays in the log (team.py unsaved).
 set -eu
 cd "$(dirname "$0")"
+# On macOS a parallel index refresh spends more CPU on the many small state records.
+# Keep any explicit Git setting and limit this default to this save and its children.
+if [[ ${OSTYPE:-} == darwin* ]] && ! git config --get core.preloadIndex >/dev/null; then
+  export GIT_CONFIG_PARAMETERS="${GIT_CONFIG_PARAMETERS:+$GIT_CONFIG_PARAMETERS }'core.preloadIndex'='false'"
+fi
 . ./limits.sh && . ./gate.sh || { echo "sync.sh needs gate.sh and limits.sh beside it"; exit 1; }   # the queue of this computer: the roles on it save one after the other
 REMOTE='+refs/heads/team-state:refs/remotes/origin/team-state'; SHARED=refs/remotes/origin/team-state
 
@@ -109,7 +114,7 @@ share_page() {   # a generated page never delays a record: it is built once, aft
 }
 
 main() {
-  local AGAIN="" DEADLINE BOTH LINES STORED MINE SAVED BEFORE HELD="" WOKEN="" SAID="" LOST="" OWED HALF
+  local AGAIN="" DEADLINE BOTH LINES STORED MINE SAVED BEFORE ORIGIN GATE_ROW="" HELD="" WOKEN="" SAID="" LOST="" OWED HALF
   ROLE="${1:?Give your role first, for example builder-1}"
   MSG="${2:?Give a short message: which task, which step}"
   REPLAYED=""; FAILS=0
@@ -136,7 +141,10 @@ main() {
   LINES="$(save_log)"; commit_all "$ROLE: $MSG"
   git rev-parse -q --verify HEAD > "$SAVED" 2>/dev/null || true
   git remote get-url origin >/dev/null 2>&1 || { python3 team.py unsaved "$ROLE" --saved "$LINES"; stay "the shared copy cannot be reached: this folder has no server (git remote origin)." "Without one, the save on this computer is the whole save."; }
-  gate_enter save || true   # what is looked at up to here is this folder alone; from here on the saves of this computer go one after the other
+  # What is looked at up to here is this folder alone; from here on the saves of this computer go one after the other. Is the shared copy a folder of this computer, then every save
+  # of it goes through this row, and none goes on without its place: the one that does makes others lose, and who loses joins and checks again while the row grows.
+  GATE_ROW="$LIMIT_ROW"
+  GATE_WHAT=save; gate_enter save || stay "it waited $LIMIT_ROW seconds, and $(gate_row)" "Run this again; it takes a new place in the row."
   DEADLINE=$((SECONDS + LIMIT_SAVE))
   while :; do
     rm -f .merge-clash

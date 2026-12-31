@@ -201,10 +201,11 @@ def links(cards, state):
     return {"after": after, "chain": chain, "next_up": next_up, "circle": circle}
 
 
-def gather(summary, cards, agents):
+def gather(summary, cards, agents, messages=None):
     """All the facts of the page in one read of the records."""
     from team_settings import config
-    messages, events, cfg = list(records("message")), list(records("journal")), config()
+    messages = list(records("message")) if messages is None else messages
+    events, cfg = list(records("journal")), config()
     can_start = set(summary.get("ready_not_assigned", []))
     state = {c["task"]: state_of(c, can_start) for c in cards}
     verdicts = verdicts_by_task(messages, cards)
@@ -284,7 +285,7 @@ def upper(f, cards, waits, sentence, said):
     news = sorted((e for e in f["events"] if e.get("event") not in OWN), key=lambda e: (e.get("at") or e.get("time", ""), e.get("time", "")))[-12:][::-1]
     own = lambda a: a["why"].startswith(f"for {OWN_JOB}")   # a job that runs is work
     team = [{"role": a["role"], "updated": utc(a["updated"]), "until": utc((rest.get(a["role"]) or {}).get("until") or whole), "state": "blocked" if a["blocked"] != "none" else "working" if own(a) else {"paused": "resting", "waiting": "blocked"}.get(a["state"], a["state"]),
-             "doing": a["blocked"] if a["blocked"] != "none" else f"waiting {a['why']}" if own(a) else a["why"] if a["state"] in ("paused", "waiting", "stalled", "replaced") else a["doing"]} for a in f["agents"] if a["state"] != "not started"]
+             "doing": a["blocked"] if a["blocked"] != "none" else f"waiting {a['why']}" if own(a) else a["why"] if a["state"] in ("paused", "waiting", "stalled", "replaced", "not started") else a["doing"]} for a in f["agents"]]
     return {"done": len(done), "total": n["total"], "percent": round(100 * len(done) / n["total"]) if n["total"] else 0, "in_work": len(doing), "not_started": n["total"] - len(done) - len(doing),
             "on_main": None if f["not_known"] else len(f["on_main"] & set(f["state"])), "records_time": utc(max((e.get("time", "") for e in f["events"]), default="")), "sentence": " ".join(x for x in (sentence, persons_text(cards)) if x),
             "done_dates": [utc(ended.get(t, "")) for t in done], "team": team,

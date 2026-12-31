@@ -23,9 +23,12 @@ def differ(was, new):
 def whole_way(task):
     """The reading of a text that was checked with a pass, called final and read, with the points it had: of several the one nearest to the text of now, and of equal ones the last that was read. None when there is none."""
     passed = {r["hash"] for r in list_records(task, "check") if r.get("result") == "pass"} & {r["hash"] for r in list_records(task, "final")}
+    read = [r for r in list_records(task, "read") if r.get("points") and r["hash"] in passed]
+    if len(read) < 2:   # nothing to choose from: the journal, the longest record of all, is not read for it
+        return read[0] if read else None
     order = [e.get("hash") for e in records("journal") if e.get("event") == "list-read" and e.get("task") == task]   # a time holds minutes only; a journal is written in order
     last = {text: n for n, text in enumerate(order)}
-    return min((r for r in list_records(task, "read") if r.get("points") and r["hash"] in passed), key=lambda r: (len(differ(r["points"], points(task))), -last.get(r["hash"], -1)), default=None)
+    return min(read, key=lambda r: (len(differ(r["points"], points(task))), -last.get(r["hash"], -1)))
 
 
 def small_change(card):
@@ -67,7 +70,7 @@ def cmd_list(a):
     """The life of an acceptance list before the assign: its check (list-check), the word that it is final (list-final), the
     reading by the card's reviewer (list-read). Each record names the text it is about by its hash, so any change of the text clears it."""
     from team_evid import checker_for, counted, list_hash, list_records, points_lack
-    from team_roles import kind_of
+    from team_roles import kind_of, list_roles, writes_lists
     kind, card = a.command[5:], card_of(a.task)
     if getattr(a, "change", None):
         return read_change(a, card) or emit("schedule", a.role) and None
@@ -100,7 +103,9 @@ def cmd_list(a):
         dump(f"listchecks/{a.task}--{a.role}--{kind}-{text}.json", {**record, **({} if begun else {"points": points(a.task)})})
         journal(a.role, "list-" + kind, task=a.task, hash=text)
         return emit("schedule", a.role) and None   # the last evidence of the start: the scheduler, when it is on, starts what can start
-    elif a.role not in (HUB, "product-manager") and not (kind == "check" and kind_of(a.role) == "reviewer"):
+    elif kind == "check" and list_roles("checker") and a.role not in list_roles("checker"):
+        raise Refused(f"The lists of this project are checked by {', '.join(list_roles('checker'))} (setting lists.checker)")
+    elif not writes_lists(a.role) and not (kind == "check" and (kind_of(a.role) == "reviewer" or a.role in list_roles("checker"))):
         raise Refused("The product manager calls an acceptance list final (the coordinator where the project has no product manager); "
                       "its check is recorded by the coordinator, a reviewer or the product manager, never by the role that wrote the list")
     elif kind == "check":

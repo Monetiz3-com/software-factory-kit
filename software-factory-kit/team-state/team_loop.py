@@ -124,6 +124,7 @@ def owed(cards, agents, messages, plan, opened, lists=None):
         time ago. Nothing else keeps an owed action quiet, and a merge into the main branch is never kept quiet."""
         return any(m["from"] == HUB and m["to"] in roles and m["type"] == "assign" and m.get("task", "none") in (task, "none")   # for this task, or for the matter as a whole
                    and m.get("refs", {}).get("for") == kind and age(m["time"]) < TOLD_FOR for m in messages)
+    acts += [("ready", x) for found in emit("duties", HUB) for x in found]
     named = lambda p: p.split()[1] if p.startswith("task ") else "none"   # the task a plan problem is about
     from team_project import intake_open
     why = agreement_lacks(cards_all) if plan["ready_not_assigned"] and plan_waits() else []
@@ -138,7 +139,7 @@ def owed(cards, agents, messages, plan, opened, lists=None):
                                         "--components, --needs or --uses, with its value)")))
     if big and len(problems) > 20:
         acts.append(("plan", f"{len(problems) - 20} more plan problems. team.py plan lists them all"))
-    from team_gate import qa_owed
+    from team_qa import qa_owed
     acts += main_acts()
     if qa_owed(cards_all, agents) and not told(("qa",), "qa"):
         acts.append(("qa", qa_owed(cards_all, agents) + " with --ref for=qa"))
@@ -146,9 +147,9 @@ def owed(cards, agents, messages, plan, opened, lists=None):
 
 
 def plan_waits():
-    """True when the project is recorded and agreed, and only the owner's word on the plan is missing."""
-    from team_project import plan_open, project, project_problems
-    return project() is not None and not project_problems() and bool(plan_open())
+    """True when the goal is recorded and agreed, and the owner's word on the plan is missing. The accounts are not asked for here: they hold the building, not the plan."""
+    from team_project import intake_open, plan_open, project
+    return project() is not None and not intake_open() and bool(plan_open())
 
 
 def old_ids(messages):
@@ -286,6 +287,8 @@ def cmd_cycle(a):
             print(line)
         for line in reach_lines(cards):
             print(line)
+        for what, who, comes in (x for found in emit("in-hand") for x in found):   # what other agents and the owner have in hand beside the tasks: the coordinator sees who has it and what comes back
+            print(f"IN HAND {who}: {what}. Comes back: {comes}")
         if wait_line(cards, messages):
             print(wait_line(cards, messages))
         all_done = bool(done) and done == len(cards) - gone

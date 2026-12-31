@@ -9,7 +9,8 @@ import re
 import unicodedata
 from collections import deque
 
-from team_core import ROOT, cancelled, finished, load, records
+from team_core import ROOT, emit, cancelled, finished, load, records
+from team_depth import ends_after
 from team_settings import settings
 
 OPEN = ("Specified", "In progress", "In review")
@@ -85,7 +86,7 @@ def findings(cards):
     level, out = profile(), []
     gone, cards = {c["task"] for c in cards if cancelled(c)}, [c for c in cards if not cancelled(c)]
     out += [("blocker", c["task"], f"needs task {n}, which is cancelled: take the need off the card, or plan what it was needed for again") for c in cards
-            if c["status"] in OPEN for n in needs_of(c) + list(c.get("passes_after") or []) if n in gone]
+            if c["status"] in OPEN for n in needs_of(c) + ends_after(c) if n in gone]
     if gone:   # the same rule for an acceptance point that was moved to a task and lost it
         from team_evid import moved_to
         known = {c["task"] for c in cards}
@@ -119,13 +120,13 @@ def findings(cards):
     for t in seq:
         before[t] = set(waits[t]).union(*(before[n] for n in waits[t])) if waits[t] else set()
     for c in todo:
-        later = [t for t in c.get("passes_after") or []]   # a card that passes after another one builds on the agreed interface of that one, and of what comes before it
+        later = ends_after(c)   # a card that passes after another one builds on the agreed interface of that one, and of what comes before it
         agreed = before.get(c["task"], set()).union(later, *(before.get(t, set()) for t in later))
         for thing in c.get("uses") or []:
             if thing not in owner:
                 out.append((strict, c["task"], f"uses '{thing}', which no task provides (record it as existing with --provides on a done task, or name a stand-in)"))
             elif not any(o in agreed or o == c["task"] for o in owner[thing]):
-                out.append((strict, c["task"], f"uses '{thing}' from task {owner[thing][0]}, which is not among its needs (--needs {owner[thing][0]}; or --passes-after {owner[thing][0]} when an agreed interface of it is enough to begin)"))
+                out.append((strict, c["task"], f"uses '{thing}' from task {owner[thing][0]}, which is not among its needs (--need-add {owner[thing][0]}=\"{thing}\"; or --passes-after {owner[thing][0]} when an agreed interface of it is enough to begin)"))
         if level == "large" and not c.get("provides"):
             out.append(("warning", c["task"], "names nothing it provides; cannot check who owns what"))
         if c.get("person_step"):
@@ -301,6 +302,15 @@ def clash(one, two):
         return False
     from team_settings import settings
     free = set(settings().get("counters") or {})   # changed by a rule, by every task: nobody waits for them
+    for upper, lower in ((one, two), (two, one)):
+        for path, agreement in (upper.get("shared_files") or {}).items():
+            if agreement.get("after") == lower.get("task") and path in (lower.get("holds") or []) and path in (upper.get("holds") or []):
+                # Only this exact pair of claims is shared. An overlapping directory still blocks.
+                a = {**upper, "holds": [p for p in upper.get("holds", []) if p != path]}
+                b = {**lower, "holds": [p for p in lower.get("holds", []) if p != path]}
+                if meet(a, {"holds": [path]}) or meet({"holds": [path]}, b):
+                    return True
+                free.add(path)
     return not free or meet(*({**c, "holds": [p for p in c.get("holds") or [] if p not in free], "adds": [p for p in c.get("adds") or [] if p not in free]} for c in (one, two)))
 
 
@@ -320,7 +330,10 @@ def open_needs(card, by_id):
 
 def in_review(card):
     """True when a need on this card is met before it is Done, for the start alone: the project builds on reported code (work.needs_from = review)."""
-    return (settings().get("work") or {}).get("needs_from") == "review" and not cancelled(card) and card["status"] != "Specified" and card["step"][0] in "5678"
+    if cancelled(card) or card["status"] == "Specified" or card["step"][0] not in "5678":
+        return False
+    mode = (settings().get("work") or {}).get("needs_from")
+    return mode == "review" or mode == "pass" and any(emit("passed-head", card))
 
 
 def held_by(card, in_work):

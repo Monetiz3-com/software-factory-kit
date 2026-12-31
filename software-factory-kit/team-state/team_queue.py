@@ -3,7 +3,7 @@ each card, the order of a lane, the card that starts next, why each other one wa
 that run dry and the cards that hold others back."""
 from team_agent import able, seen_now
 from team_check import card_index, holds_up, holds_up_text, open_needs
-from team_core import HUB, STEPS, ago, on, records, over, typed
+from team_core import HUB, STEPS, ago, emit, on, records, over, typed
 from team_load import builds
 from team_roles import builders, folder_command, kind_of, lanes, usual_model
 from team_start import WHOLE_WORK, builder_lack, memo_of, wait_reason
@@ -59,8 +59,10 @@ def builder_for(lane, cards):
     idle = [r for r in have if str((roles.get(r) or {}).get("lane") or "") not in left and at.get(r, {lane}) == {lane}]
     free = next(iter(sorted(idle, key=lambda r: r not in at)), None)
     name = free or next(f"builder-{n}" for n in range(1, 1000) if f"builder-{n}" not in roles)
-    model = (roles.get(free or (have or [""])[0]) or {}).get("model") or usual_model(name)
-    return f"team.py role {HUB} --name {name} --model {typed(model)} --lane {typed(lane)}" + ("" if free else f"; then its folder and its chat: {folder_command(name)}")
+    from team_roles import codex_role
+    model = (roles.get(free or (have or [""])[0]) or {}).get("model") or ((roles.get(HUB) or {}).get("model") if codex_role() else usual_model(name))
+    arg = typed(model) if model else '"${CODEX_MODEL:?set an available model}"'
+    return f"team.py role {HUB} --name {name} --model {arg} --lane {typed(lane)}" + ("" if free else f"; then its folder and its chat: {folder_command(name)}")
 
 
 def lanes_without(cards):
@@ -122,8 +124,7 @@ def ready_line(cards=None):
     """ "ready: N (with a final list: M)": the Created cards that nothing keeps from starting but, for N - M of them, the
     acceptance list (its check, the word final, its reading by the reviewer). The difference is the product manager's queue."""
     cards = list(records("card")) if cards is None else cards
-    index, memo = card_index(cards), memo_of(cards)
-    why = [wait_reason(c, cards, index, memo, WHOLE_WORK) for c in cards if c["status"] == "Specified"]
+    why = reasons(cards).values()
     final, draft = sum(w is None for w in why), sum(bool(w) and w[0] == "list" for w in why)
     return f"ready: {final + draft} (with a final list: {final})" + (f"; {draft} wait only for their acceptance list: its check, the word final, its reading" if draft else "")
 
@@ -192,8 +193,11 @@ ROW = dict(zip(STEPS, ("assign", "pickup", "report", "settle", "verify", "close"
 
 def reasons(cards):
     """{task: why it does not start now} for every Created card: asked once for the lines below."""
-    index, memo = card_index(cards), memo_of(cards)
-    return {c["task"]: wait_reason(c, cards, index, memo, WHOLE_WORK) for c in cards if c["status"] == "Specified"}
+    memo = memo_of(cards)
+    if "why" not in memo:
+        index = card_index(cards)
+        memo["why"] = {c["task"]: wait_reason(c, cards, index, memo, WHOLE_WORK) for c in cards if c["status"] == "Specified"}
+    return dict(memo["why"])
 
 
 def rows(cards, why=None):
@@ -239,15 +243,22 @@ def held_back(cards, why=None, behind=None):
     return sorted(out, key=lambda x: (-x[0], x[4], x[1]))
 
 
+def steps_of(card, cards):
+    """The steps that the list of this card still needs, worked out once for all the views of one page."""
+    from team_evid import list_steps
+    from team_start import memo_of
+    memo, key = memo_of(cards), ("steps", card["task"])
+    return memo[key] if key in memo else memo.setdefault(key, list_steps(card))
+
+
 def lists_owed(cards, most=5):
     """{role: its lines} for the acceptance lists that can be brought on now: who writes, corrects, checks, calls final or reads
     the next one (team_evid.list_steps). The most tasks behind first."""
     from team_ahead import fault_hint
-    from team_evid import list_steps
     behind, why, late, out = chain_behind(cards)[0], reasons(cards), {}, {}
     for c in by_chain(cards, cards, behind):
-        if (why.get(c["task"]) or ("",))[0] == "list" and list_steps(c):
-            role, what = list_steps(c)[0]
+        if (why.get(c["task"]) or ("",))[0] == "list" and steps_of(c, cards):
+            role, what = steps_of(c, cards)[0]
             what += fault_hint(c) if what.startswith("the reading") else ""
             late.setdefault(role, []).append(f"list of task {c['task']}: it lacks {shorten(what, 400)}" + (f" [chain {behind[c['task']]} behind]" if behind.get(c["task"]) else ""))
     from team_evid import thread
@@ -257,8 +268,10 @@ def lists_owed(cards, most=5):
     for c in by_chain(cards, [c for c in cards if c["status"] == "In progress" and c.get("reviewer")], behind):
         if faults_lack(c) and not any(hold(c, memo)) and not any(m.get("attacked") for m in thread(c["task"])):   # what the gate holds, nobody owes
             late.setdefault(c["reviewer"], []).insert(0, faults_lack(c))
-    for role, lines in late.items():
-        out[role] = lines[:most] + ([f"lists: and {len(lines) - most} more cards wait for theirs (team.py plan --next)"] if len(lines) > most else [])
+    early = {role: lines for found in emit("runway", cards) for role, lines in found.items()}   # the lists of the cards that start soon (team_runway): after those a free card waits for
+    for role in [*late, *(r for r in early if r not in late)]:
+        lines = late.get(role, [])
+        out[role] = lines[:most] + ([f"lists: and {len(lines) - most} more cards wait for theirs (team.py plan --next)"] if len(lines) > most else []) + early.get(role, [])
     return out
 
 
@@ -297,6 +310,7 @@ def outlook(cards, most=5):
     idle, ready, draft = dry(cards), sum(w is None for w in why.values()), sum(bool(w) and w[0] == "list" for w in why.values())
     if idle:
         out.append(f"DRY {', '.join(idle)}: nothing waits for them; {ready} cards are ready, {draft} cards lack only a final list")
+    out += filter(None, emit("runway-line", cards))
     behind, by_id = chain_behind(cards)[0], {c["task"]: c for c in cards}
     waiting_ones = [c for c in cards if c["status"] == "Specified" and behind.get(c["task"])]   # only a card with tasks behind it can be held up by another
     ups = [(c["task"], holds_up(c, waiting_ones, behind, by_id)) for c in cards if c["task"] in why and why[c["task"]] is None]

@@ -26,9 +26,11 @@ flowchart LR
 | Field | Meaning |
 |---|---|
 | Goal | One sentence that is true only for this task |
-| Needs | Tasks that must be Done before this one starts |
+| Needs | Tasks that must be Done before this one starts. With the setting `work.needs_from`, their PASS or their report is enough |
 | Passes after | Tasks that must be Done before this one closes; it may start earlier |
-| Holds | Files this task changes. No other task in work may change them |
+| Stands on | The exact commits this task was built on, when the tasks below it are not merged yet. The tool writes it |
+| Holds | Files this task changes. No other task in work may change them, unless the coordinator recorded a shared file |
+| Shared files | A file that two tasks may change, and which of them is merged first |
 | Adds | Files to which it only adds lines |
 | Requirements | What part of the product description it covers |
 | Lane | Which builder takes it |
@@ -40,6 +42,7 @@ flowchart LR
 - **A start that no longer holds:** back to Created, before it is shared.
 - **The check of the merge fails:** back to the builder.
 - **A new commit after the PASS:** back to the reviewer.
+- **The task it was built on is sent back:** it waits. When it holds the refused work, it goes back to its builder.
 - **Not needed any more:** cancelled by a recorded decision, any time before the merge.
 
 Every other change of step is refused. Only your word goes around it. The coordinator records your words, and the dashboard shows the move.

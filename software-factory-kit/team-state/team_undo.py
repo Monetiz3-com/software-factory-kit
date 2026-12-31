@@ -4,7 +4,6 @@ killed is taken back: by itself, or by the next command of this folder, which sa
 import contextlib
 import json
 import os
-import secrets
 import time
 
 
@@ -37,6 +36,7 @@ class Undo:
     def open(self):
         """The folder of this run, made with its first write. Its list is locked while the run lives, so nobody takes it back meanwhile."""
         import fcntl
+        import secrets
         self.name = f"{os.getpid()}-{secrets.token_hex(4)}"
         self.place = f"{self.root}/.undo/{self.name}"
         os.makedirs(self.place)

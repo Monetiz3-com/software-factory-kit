@@ -269,10 +269,15 @@ def cmd_show(a):
     from team_life import stage_of
     from team_depth import depth_of, duties
     from team_stand import probe_lines
-    from team_evid import waits_for
+    from team_evid import list_of, waits_for
     from team_inbox import rule_applies
+    said = {}   # what was noted on the tasks it holds: the packet of a turn carries it, so that no agent has to know that there is more to ask for
+    for note in records("note"):
+        if note.get("task") in tasks:
+            said.setdefault(note["task"], []).append(f"{note['role']}: {short(note['text'], 300)}")
     some = lambda lines: lines[:6] + [f"... and {len(lines) - 6} more rules: team.py brief {a.role} --rules"] * (len(lines) > 6)
-    extra = lambda c: {"step": stage_of(c), "depth": depth_of(c), "duties": duties(c) + probe_lines(c) + some([f"rule L{i + 1}: {short(l.get('text', ''), 120)}" for i, l in enumerate(records("lesson")) if rule_applies(l, c)]),
+    point = lambda p: f"{p['id']}{' (passed)' if p.get('passes') else ''}: {short(p['text'], 300)}" + (f" Check: {short(p['check'], 200)}. Expect: {short(p.get('expect') or '', 200)}" if p.get("check") else "")
+    extra = lambda c: {"step": stage_of(c), "points": [point(p) for p in list_of(c["task"]).get("criteria") or [] if not p.get("moved")], **({"notes": said[c["task"]][-5:]} if c["task"] in said else {}), "depth": depth_of(c), "duties": duties(c) + probe_lines(c) + some([f"rule L{i + 1}: {short(l.get('text', ''), 120)}" for i, l in enumerate(records("lesson")) if rule_applies(l, c)]),
                        **({"closes_after": waits_for(c)} if waits_for(c) else {})}
     shown = [{**c, **extra(c)} if isinstance(c, dict) and "status" in c else c for c in shown]   # Created, or the step in work; the depth and its duties
     most = next((n for n in range(1, len(shown)) if len(json.dumps(shown[:n + 1])) > SHOW_MOST), len(shown))   # what a chat can read at one look: the first card always, the others while there is room

@@ -22,12 +22,13 @@ def table(cols, rows):
 SHOWN_CARDS = 200   # rows of a large board: keeps BOARD.md under 100 KB
 
 
-def build_board(write=True):
+def build_board(write=True, *, cards=None, messages=None, agents=None):
     """Build the board from the records. The board files are local: only the dashboard is saved, when the project changed."""
-    cards, agents = list(records("card")), list(records("status"))
+    cards = list(records("card")) if cards is None else cards
+    agents = list(records("status")) if agents is None else agents
     count = status_counts(cards)
     waiting = [s["role"] for s in agents if str(s["needs_coordinator"]).lower().startswith("yes")]
-    unread = sorted(open_by_role())
+    unread = sorted(open_by_role(messages))
     old = [s["role"] for s in agents if s["task"] != "none" and stale(s["updated"]) and s["role"] not in resting()]
     turns = {}
     for event in records("journal"):
@@ -42,7 +43,7 @@ def build_board(write=True):
     summary["ready"] = (emit("ready-line", cards) or ["not counted"])[0]   # "ready: N (with a final list: M)": said by the scheduler, which decides what may start
     shown, extra, note, whole = cards, {}, [], summary   # the dashboard lists every task, so it gets the lists uncut
     if len(cards) > BIG_PLAN:
-        wanted = focus(cards)
+        wanted = focus(cards, can_start=set(summary["ready_not_assigned"]))
         shown = wanted[:SHOWN_CARDS]
         listed = {c["task"] for c in shown}
         rest = status_counts(c for c in cards if c["task"] not in listed)

@@ -133,6 +133,7 @@ SETTINGS = {
     "depth_default": ("standard", lambda v: v in DEPTHS, "the depth of a card that names none: light, standard or deep"),
     "depth": ({}, lambda v: isinstance(v, dict), "the depth table: depth.<depth>.<duty> = yes|no"),
     "risk": ({}, lambda v: v == {}, "what makes a card deep whatever depth was typed: risk.money, risk.data, risk.machine, risk.access = a list of paths, component:<name>, trait:<name>"),
+    "proof": ("count", lambda v: v in ("count", "risk"), "count: each card has as many planted faults as its depth asks for; risk: beside these, one for every point that touches a risk (the table risk, or its words) or failed once, and three of the reviewer among the others"),
     "rethink_after": (3, whole(1), "after this many verdicts NOT PASS on one task its builder writes the design anew, with the one cause, before it reports again"),
     "urgent_minutes": (5, whole(1), "an urgent card that nobody began after this many minutes goes to a free role of the same kind; where none is free, the coordinator owes it"),
     "never": (NEVER, lambda v: isinstance(v, list) and all(isinstance(x, str) and x.strip() and pattern(x) for x in v),
@@ -187,8 +188,16 @@ SETTINGS = {
         ("work", {}, "the tasks under way: work.open_max (how many may be started and not Done before the tool starts no new one; two for each builder), "
          "work.still_hours (3: so many hours of recorded work without a closed task, and the project is said to stand still), "
          "work.batch_most and work.batch_minutes (8 and 120: a candidate of the merge role takes no more tasks when it holds so many, or when its first one has waited so long), "
-         "work.needs_from (done: a card starts when the tasks it needs are Done; review: when they are reported and in review, and it closes after them; done), "
+         "work.needs_from (done: a card starts when the tasks it needs are Done; review: when they are reported and in review, and it closes after them; pass: after a current independent PASS on the reported commit; default done), "
+         "work.ahead (no; yes: while a card is reviewed the merge role joins and tests it and the owners of the documents write from its report), "
+         "work.stack_max (3: so many unfinished cards may stand on each other when a card starts on reported code), "
          "work.reach (must: no PASS on a code card that does not say how a user reaches what it built, the field reach of a card; note)"),
+        ("readiness", {}, "what has to be true before the plan is agreed, before a task starts and before a merge (team.py ready): readiness.hold (yes: these wait for it; no: it is only shown), readiness.topics (the project's own rows)"),
+        ("prices", {}, "what a million tokens cost, for team.py usage: prices.<model> = {input, cache_write, cached, output}, prices.currency"),
+        ("lists", {}, "the acceptance lists: lists.ahead (2: the list of a card is owed while at most so many tasks not begun stand in a row before it; 0: only once its card waits for nothing else), lists.writer and lists.checker (one role or a list of roles each; the same role is never in both: who writes a list and who checks it; the product manager, and the coordinator)"),
+        ("agents", {}, "the agents: agents.definition (note; must: an agent that lacks one of the twelve parts of the definition starts no work, and each hand-over says how sure it is)"),
+        ("owner", {}, "the owner's words: owner.typed (note; must: a yes to money, to a permission or to the main branch is recorded only when the owner typed it in the chat of the coordinator)"),
+        ("help", {}, "help for a long task: help.build_hours (4) and help.review_hours (3): after so many hours its holder names a part that another chat can take; help.silent_minutes (30): after so many minutes without a sign a chat that holds a card is woken once, then named to the coordinator; 0 turns one off"),
         ("paused", {}, "the owner's pause (team.py pause)"))},
     "wake": ({}, lambda v: v in ("", "runner", "person") or isinstance(v, dict), "what starts the turn of a role when work arrives: runner (run.sh runs), person (a person starts every turn), or wake.command (the project's own command wakes a chat); wait_seconds needs none of it"),
 }
@@ -258,13 +267,13 @@ def setting_check(key, value):
     if top in ("project", "roles", "only", "only_said", "paused", "plan_agreed_for"):
         raise Refused(f"{top} has its own command (team.py project, role, only, pause)")
     if top == "required_docs" and "." in key:
-        known = set(settings().get("roles", {})) | {p.stem for p in (ROOT / "status").glob("*.json")} | {HUB, "product-manager", "release-docs", "infra", "qa", "merger"}
+        known = set(settings().get("roles", {})) | {p.stem for p in (ROOT / "status").glob("*.json")} | {HUB, "product-manager", "release-docs", "infra", "qa", "merger", "investigator"}
         if value not in known and value != "none":
             raise Refused(f"The value of {key} is the role that records this document, one of {sorted(known)}, or none: the project does not want this document")
     if top not in SETTINGS:
         raise Refused(f"{top} is not a setting this version reads. team.py settings lists every one")
     if top in GROUPS and "." in key:
-        return GROUPS[top][0](key.split("."), value)
+        return GROUPS[top][0](key.split(".", 1 if top == "prices" else -1), value)
     if "." not in key and not SETTINGS[key][1](value):
         raise Refused(f"{key} is {SETTINGS[key][2]}. '{value}' is not a value it takes (now: {json.dumps(setting(key))})")
     if key == "checks.preflight" and not (isinstance(value, list) and all(isinstance(v, str) and v.strip() for v in value)):
@@ -273,11 +282,11 @@ def setting_check(key, value):
         raise Refused('checks.full_by is a list of kinds of role: --value \'["reviewer", "merger", "qa"]\'')
     if key == "checks.test_paths" and not (isinstance(value, list) and value and all(isinstance(v, str) and v.strip("*/. ") for v in value)):
         raise Refused('checks.test_paths is a list of folders and patterns: --value \'["tests/", "test_*.py"]\'')
-    words = {**{f"checks.where{k}": ("local", "ci", "ci-then-local") for k in ("", "_full", "_database", "_long")}, "work.needs_from": ("done", "review"), "work.reach": ("note", "must")}
+    words = {**{f"checks.where{k}": ("local", "ci", "ci-then-local") for k in ("", "_full", "_database", "_long")}, "work.needs_from": ("done", "review", "pass"), "work.reach": ("note", "must"), "work.ahead": ("yes", "no")}
     if key in words and value not in words[key]:
         raise Refused(f"{key} is {' or '.join(words[key])}, not {value}")
-    if top == "work" and key not in words and (key.split(".")[1:] not in (["open_max"], ["still_hours"], ["batch_most"], ["batch_minutes"]) or not whole(1)(value)):
-        raise Refused(f"work.open_max, work.still_hours, work.batch_most and work.batch_minutes are whole numbers, 1 or more; {key} = '{value}' is none of that")
+    if top == "work" and key not in words and (key.split(".")[1:] not in (["open_max"], ["still_hours"], ["batch_most"], ["batch_minutes"], ["stack_max"]) or not whole(1)(value)):
+        raise Refused(f"work.open_max, work.still_hours, work.batch_most, work.batch_minutes and work.stack_max are whole numbers, 1 or more; {key} = '{value}' is none of that")
     if key == "checks.guards" and not (isinstance(value, dict) and all(isinstance(v, str) and v.strip() for v in value.values())):
         raise Refused('checks.guards names short tests that look at the whole repository, each with its command: --value \'{"rules": "<command>"}\'')
     if key in ("checks.journeys", "checks.ties") and not (isinstance(value, dict) and all(isinstance(v, dict) and isinstance(v.get("run"), str) and v["run"].strip() and isinstance(v.get("paths"), list) and v["paths"]
@@ -316,10 +325,10 @@ def cmd_setting(a):
         raise Refused("Only the coordinator changes a setting")
     if not a.key or a.value is None:
         raise Refused("Name the setting and its value: team.py setting coordinator --key <name> --value <value>")
-    cfg = settings()
+    cfg, was = settings(), json.loads(json.dumps(settings()))
     node = cfg
     parts = a.key.split(".")
-    if parts[0] in ("required_docs", "counters") and len(parts) > 1:   # the rest of the key is a file name, and a file name holds dots
+    if parts[0] in ("required_docs", "counters", "prices") and len(parts) > 1:   # the rest of the key is a file name, and a file name holds dots
         parts = [parts[0], a.key.split(".", 1)[1]]
     for part in parts[:-1]:
         node = node.setdefault(part, {})
@@ -335,7 +344,8 @@ def cmd_setting(a):
     node[parts[-1]] = value
     if parts[0] == "required_docs" and value == "none":
         node.pop(parts[-1])
+    word = next((w for w in emit("setting-asked", a, was, cfg) if w), {})   # a protection is taken back by the owner alone
     save(cfg)
-    journal(a.role, "setting", key=a.key)
+    journal(a.role, "setting", key=a.key, **word)
     print(f"Setting {a.key} = {json.dumps(value)}")
     emit("setting", a.role, parts)   # the owner of what the setting steers acts on it (documents owed, the scheduler)

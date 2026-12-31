@@ -10,7 +10,7 @@ Tell us the version, your system, the steps to see the problem, and what an atta
 
 - A way to run a command that the guard hook is meant to refuse, with a plain shell command.
 - A way to move a task without its proof, using only the kit's own tools.
-- A way to read a folder named in the setting `private`, with the read or search tools of Claude Code or a plain shell command.
+- A way to read a folder named in the setting `private`, with the read or search tools of Claude Code or a plain shell command. With Codex, private folders also need the permission profile from the [setup guide](codex/README.md).
 - A key or password that the tool writes into a record although it has a known form.
 - A script of the kit that changes or removes files it should not touch.
 

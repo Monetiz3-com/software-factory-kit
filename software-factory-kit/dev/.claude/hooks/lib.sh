@@ -9,7 +9,8 @@ if [ -z "${TEAM_STATE_DIR:-}" ] && [ -d "$STATE" ] && [ "$(cd "$STATE" 2>/dev/nu
   case "$0" in *session-start.sh) echo "Team state: the folder $(cd "$STATE" && pwd) belongs to another repository, so it is not used. Move this repository into a parent folder of its own, or name another state folder in TEAM_STATE_DIR. Then start again." ;; esac
   exit 0
 fi
-ROLE="$(cat "$STATE/.role" 2>/dev/null)"   # the stored role wins: TEAM_ROLE names a role only where none is stored
+ROLE=""
+[ ! -r "$STATE/.role" ] || ROLE="$(< "$STATE/.role")"   # the stored role wins: TEAM_ROLE names a role only where none is stored
 if [ -n "$ROLE" ] && [ -n "${TEAM_ROLE:-}" ] && [ "$TEAM_ROLE" != "$ROLE" ]; then
   case "$0" in *session-start.sh) echo "Team state: this folder holds the role $ROLE, and TEAM_ROLE says $TEAM_ROLE. The stored role counts; team.py and sync.sh refuse the other one. A second role works in a folder of its own." ;; esac
   export TEAM_ROLE="$ROLE"   # the hooks call the tool as the role they act for

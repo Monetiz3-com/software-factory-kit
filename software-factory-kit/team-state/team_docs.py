@@ -120,18 +120,20 @@ def cmd_doc(a):
         raise Refused(f"{a.file} is recorded by {owner}")
     if a.state == "updated" and not a.commit or a.state == "no-change" and not a.reason:
         raise Refused("Give --commit for an updated document, or --reason when no change is needed")
-    from team_life import REFRESH, SELECT, stage_of
-    if stage_of(card_of(a.task)) not in (REFRESH, SELECT):
-        raise Refused(f"Task {a.task} is at '{stage_of(card_of(a.task))}'. Its documents are recorded once it is Closed: after the PASS and the record of the merge, not before")
+    from team_life import CLOSE, REFRESH, SELECT, VERIFY, stage_of
+    from team_papers import DOC_RULES, basis
+    card, early = card_of(a.task), basis(a.task)
+    early = early[0] if early and stage_of(card) in (VERIFY, CLOSE) else ""   # written from the report while the card is reviewed: it counts after the merge, when the commit is still that one
+    if not early and stage_of(card) not in (REFRESH, SELECT):
+        raise Refused(f"Task {a.task} is at '{stage_of(card)}'. Its documents are written from its report while it is reviewed, or after it is Closed, and it has no report yet")
     if a.state == "updated" and doc_problem(config(), a.file, a.root):
         raise Refused(doc_problem(config(), a.file, a.root))
     if a.state == "no-change" and not batches().get(a.file) and absent([a.file], look=True):
         raise Refused(f"{a.file} does not exist on the development branch, so it cannot need no change. Write it and record it (--state updated --commit <sha>); a document this project "
                       f"does not want is taken off the list by the coordinator: team.py setting {HUB} --key required_docs.{a.file} --value none")
     path = ROOT / f"docs/{a.task}.json"
-    from team_papers import DOC_RULES
     record = load(path) if path.exists() else {"task": a.task, "files": {}, "rules": DOC_RULES}
-    entry = {"state": a.state, "by": a.role, "commit": a.commit or "", "reason": a.reason or "", "time": now(), "at": stamp()}
+    entry = {"state": a.state, "by": a.role, "commit": a.commit or "", "reason": a.reason or "", "time": now(), "at": stamp(), **({"on": early} if early else {})}
     if a.state == "updated":
         entry["base"], holds = base_of(a)
         if holds is not None:
@@ -149,12 +151,13 @@ def cmd_docs_check(a):
     if not path.exists():
         raise Refused(f"There is no card of task {a.task}")
     card = load(path)
-    from team_life import REFRESH, stage_of
-    from team_papers import docs_missing, said_of
-    if stage_of(card) != REFRESH:
-        raise Refused(f"Task {a.task} is at '{stage_of(card)}'. The documents are checked when the card is Closed, at '{REFRESH}'")
+    from team_life import CLOSE, REFRESH, VERIFY, stage_of
+    from team_papers import basis, docs_missing, old_drafts, said_of
+    early = (basis(a.task) or [""])[0] if stage_of(card) in (VERIFY, CLOSE) else ""   # read in the visit of the review; it counts after the merge when text, commit and verdict are unchanged
+    if not early and stage_of(card) != REFRESH:
+        raise Refused(f"Task {a.task} is at '{stage_of(card)}'. The documents are checked with the review, or when the card is Closed, at '{REFRESH}'")
     if docs_missing(a.task):
-        raise Refused(f"The documents of task {a.task} are not all recorded yet: {docs_missing(a.task)}")
+        raise Refused(f"The documents of task {a.task} are not all recorded yet: {docs_missing(a.task)}" + "".join(f". {text}" for text in old_drafts(a.task)))
     docs = load(ROOT / f"docs/{a.task}.json").get("files", {}) if (ROOT / f"docs/{a.task}.json").exists() else {}
     light = depth_of(card) == "light"
     if a.role != card.get("reviewer") and not (light and a.role == "product-manager"):
@@ -164,7 +167,7 @@ def cmd_docs_check(a):
     if len((a.evidence or "").split()) < 3:
         raise Refused("Say what you checked: --evidence \"<every sentence that says something was run or works is backed by the verdict>\"")
     from team_core import dump, journal, now
-    dump(f"docchecks/{a.task}.json", {"task": a.task, "by": a.role, "evidence": a.evidence, "time": now(), "files": said_of(docs)})
+    dump(f"docchecks/{a.task}.json", {"task": a.task, "by": a.role, "evidence": a.evidence, "time": now(), "files": said_of(docs), **({"on": early} if early else {})})
     journal(a.role, "docs-check", task=a.task)
     print(f"The documents of task {a.task} are recorded as checked by {a.role}.")
     emit("docs-checked", a.role, a.task)   # with the scheduler on, the card is Done by this record

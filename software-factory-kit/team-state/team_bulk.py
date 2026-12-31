@@ -6,12 +6,13 @@ import csv
 import json
 from pathlib import Path
 
-from team_core import HUB, ROOT, Refused, append, journal, load, now, records
+from team_core import HUB, ROOT, Refused, append, emit, journal, load, now, records
 from team_cards import write_card
 from team_life import PLANNER_FIELDS
+from team_links import kept
 
 TEXT = ("title", "goal", "reviewer", "lane", "size", "person_step", "issue", "pr", "branch", "next", "blocked", "kind")
-LISTS = ("needs", "holds", "adds", "requirements", "components", "provides", "uses", "after")
+LISTS = ("needs", "holds", "adds", "requirements", "components", "provides", "uses", "after", "needs_interface")
 GATED = ("status", "step", "held_by", "builder")
 PLANNER = tuple(f for f in LISTS if f in PLANNER_FIELDS)   # what the product manager sets, on a card that is Created
 ID_NAMES = ("task", "id")
@@ -117,6 +118,10 @@ def cmd_cards(a):
             bad = [n for n in card["needs"] if n not in cards or n == task]
             if bad:
                 stop(where, f"task {task} needs task {bad[0]}, which " + ("is the task itself" if bad[0] == task else "has no card"))
+            try:
+                kept(old, card, a.replace_needs)
+            except Refused as why:
+                stop(where, str(why).split(". One need goes")[0] + ". To replace the lists on purpose: add --replace-needs")
         if card.get("kind") not in (None, "", "code", "documents"):
             stop(where, f"kind is code or documents, not '{card['kind']}'")
         if card.get("reviewer") and card["reviewer"] in (card.get("held_by"), card.get("builder")) and card["reviewer"] != HUB:
@@ -165,8 +170,11 @@ def requirements_from(a):
 
 def add_requirement(role, rid, text):
     """The one place that writes a requirement."""
+    was = next((r["text"] for r in reversed(list(records("requirement"))) if r["id"] == rid), None)
     append("requirements.jsonl", {"id": rid, "text": text, "time": now()})
     journal(role, "requirement", id=rid)
+    if was is not None and " ".join(was.split()) != " ".join(text.split()):
+        emit("requirement-changed", role, rid, was, text)
 
 
 def record_plan(paths, needs):

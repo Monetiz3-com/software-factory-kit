@@ -25,16 +25,20 @@ sequenceDiagram
   R->>R: Reads the final lists
   C->>O: The plan in a few lines
   O->>C: Yes
-  Note over C,R: Only now can a task start
+  Note over C,R: Only now can a task start.<br/>On a code host it also needs two accounts
 ```
+
+On a code host the plan can be made before the reviewer has an account. Building waits until two different accounts are recorded.
+
+The team can write down forecasts, costs, risks and open questions while it plans (`team.py note <role> --kind ...`). You see them on the dashboard. When the plan changes after your yes, the dashboard says so.
 
 ## The eight steps
 
 | Step | Who acts | What is handed over | What proves it |
 |---|---|---|---|
 | Created (before the steps) | Coordinator and product manager | The card: goal, requirement, component, reviewer, what it uses, acceptance list | The card is written |
-| 1 Assign | Coordinator or tool | The card, with an `assign` | The card is complete: its list was checked, called final and read by the reviewer. Every task it needs is Done |
-| 2 Confirm pickup | Builder | A short plan | The builder's own record that it started |
+| 1 Assign | Coordinator or tool | The card, with an `assign` | The card is complete: its list was checked, called final and read by the reviewer. Every task it needs is Done, or has come as far as `work.needs_from` asks |
+| 2 Confirm pickup | Builder | A short plan, on the commit that the card names | The builder's own record that it started |
 | 3 Report | Builder | The commit, the pull request if there is one, what it attacked and what it did not | The hand-over of the builder, with the proofs its depth asks |
 | 4 Settle | Product manager | A decision for each numbered question. Without a question the tool passes this step | The recorded decisions |
 | 5 Independently verify | Reviewer | PASS, or NOT PASS with numbered defects | Each acceptance point recorded on one commit, a clean architecture check, the reviewer's own proofs, and a recorded run of the project's checks where it names them |
@@ -79,8 +83,22 @@ You choose where the full check is made (`checks.full_at`). `review`, the usual 
 
 You can name **journeys** (`checks.journeys`): ways of a user through the product, the files that can break each, and a command that walks it. When joined work changes such a file, a passed run of that command must be recorded before the branch moves. The tool sees the record, not the run.
 
+## A task that is built on another one
+
+With `work.needs_from` on `pass` or `review`, a task can start before the one it needs is Done. It is still merged after it.
+
+| The task below | What happens to the task above |
+|---|---|
+| Is sent back, or loses its PASS | Its builder gets a message at once. It is not merged |
+| Is repaired in a new version | The builder joins the new version and checks its own work again |
+| Passes with a version that does not contain the refused one | It goes back to its builder, who takes the refused part out |
+| Has its PASS | Both can be merged together, the one below first |
+
+Two tasks that must change the same file can do so in a fixed order (`team.py card coordinator 07 --share-after 06 src/gift.py "adds the price"`). Task 07 is merged after 06 and is checked on the merged work.
+
 ## Keeping work moving
 
+- The acceptance lists of the next tasks are asked for early (`lists.ahead`, 2 tasks). `team.py runway` shows who owes what.
 - What is started is finished first. No new task starts while too many are started and not Done (`work.open_max`; without it, two for each builder). The coordinator can start one over the limit only with a recorded decision that names it (`--decision`).
 - When the team recorded work for several hours and no task closed (`work.still_hours`, 3), the tool says so, with the tasks nearest to Done.
 
@@ -107,6 +125,7 @@ The guard refuses a push to that branch in a role's chat. If a new commit is rep
 ```mermaid
 flowchart LR
   A[Chat stops] --> B[Its status gets old]
+  B --> W[After 15 quiet minutes with new work waiting:<br/>it is due to be woken]
   B --> C[After 6 hours with a task:<br/>stalled, the coordinator has to act]
   C --> D[You start a new chat<br/>in the same folder]
   D --> E[team.py takeover prints the task,<br/>messages, notes and lessons]
@@ -127,7 +146,7 @@ It sends a record to the coordinator and ends its turn. The coordinator answers,
 | The plan | Say yes, or change it |
 | A question | Answer it in the coordinator's chat. It holds only what it has to hold |
 | A step only a person can do | Do it, then say so |
-| A permission that Claude Code asks for | Press it in that chat |
+| A permission that Claude Code or Codex asks for | Press it in that chat |
 | An outside service | Give access through the coordinator. Name the place of a key, never the key |
 | The main branch | Approve what goes there |
 

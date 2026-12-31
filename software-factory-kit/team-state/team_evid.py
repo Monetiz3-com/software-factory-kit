@@ -2,7 +2,7 @@
 its documents and their check, the hash of its acceptance list and the amendments to it. The table of moves
 (team_life.py) asks these functions; so do the save check and the views."""
 from team_core import KEPT, VERIFY, emit, is_verdict, ROOT, lines_of, load, messages_of, over, records, replied, HUB, finished, cancelled, there
-from team_depth import depth_of
+from team_depth import depth_of, ends_after
 import hashlib
 import json
 from team_settings import config, landed_form
@@ -12,8 +12,8 @@ from team_short import shorten
 def waits_for(card, cards=None):
     """The tasks of --passes-after that are not Done yet: the card may start, and cannot be closed before them."""
     by = {c["task"]: c for c in (cards if cards is not None else records("card"))}
-    early = [n for n in card.get("needs") or [] if n != "none"] if (config().get("work") or {}).get("needs_from") == "review" else []   # begun on reported code: closed after it
-    return [t for t in [*(card.get("passes_after") or []), *early] if not finished(by.get(t, {}))]
+    early = [n for n in card.get("needs") or [] if n != "none"] if (config().get("work") or {}).get("needs_from") in ("review", "pass") else list(card.get("stands_on", {}))   # begun on reported code: closed after it
+    return [t for t in [*ends_after(card), *early] if not finished(by.get(t, {}))]
 
 
 def list_hash(task):
@@ -230,7 +230,6 @@ def stale_pass(task, root=None):
     return None
 
 
-LIST_RULES = 3   # a list that carries this mark is checked, called final and read before the assign; a list of an earlier version is taken as it reads
 POINT_RULES = 4  # a list first written by this version carries this mark: each point names its check, and a report names the list it was built to
 
 
@@ -242,6 +241,15 @@ def needs_check(point):
 def list_of(task):
     path = ROOT / f"acceptance/{task}.json"
     return load(path) if path.exists() else {"task": task, "criteria": []}
+
+
+WORDS = (("a check", "check"), ("the word", "final"), ("the reading", "reading"), ("a list whose", "check"))   # how a lack of list_lacks begins, and its one word
+
+
+def not_started(lacks):
+    """The one line for a list that is not through: NOT STARTED: the list lacks check, final, reading."""
+    words = [word for begin, word in WORDS for x in lacks if x.startswith(begin)]
+    return f"NOT STARTED: the list lacks {', '.join(dict.fromkeys(words))}" if words else ""
 
 
 def points_lack(task):
@@ -258,7 +266,11 @@ def points_lack(task):
 def checker_for(card):
     """A role that may check the list of this card: not the one that wrote its last change."""
     from team_core import HUB
+    from team_roles import list_roles
     by = list_of(card["task"]).get("by")
+    named = [r for r in list_roles("checker") if r != by]
+    if named:
+        return named[0]
     return HUB if by != HUB else card.get("reviewer") or "<reviewer>"
 
 
@@ -272,8 +284,7 @@ def start_rules(card):
     """The mark a card gets when it starts: 5 when the check, the final word and the reading of its list are evidence of that start, else 4.
     A card of an earlier version has 3 or 2 for the same. From 4 on faults are planted by the tool and probes are answered (team_depth.PROVEN)."""
     from team_depth import applies
-    path = f"acceptance/{card['task']}.json"
-    return 5 if there(path) and load(f"{ROOT}/{path}").get("rules", 0) >= LIST_RULES and applies(card, "list") else 4
+    return 5 if there(f"acceptance/{card['task']}.json") and applies(card, "list") else 4   # the list of an earlier version too: a card that nobody has started is asked for all three
 
 
 def listed(mark):
@@ -290,7 +301,7 @@ def ask_traits(card):
 def list_lacks(card, text=None):
     """What the acceptance list of a card lacks before the assign: a check that passed, the word "final" and the reading
     by the card's reviewer, each for the text as it reads now (`text`: the hash of another text, for a card that has started).
-    Any change of the text changes its hash, so it clears all three. Empty for a depth without this duty and for a list of an earlier version."""
+    Any change of the text changes its hash, so it clears all three. Empty for a depth without this duty."""
     task = card["task"]
     if text is None and not listed(start_rules(card)):
         return []
@@ -317,12 +328,14 @@ def list_lacks(card, text=None):
 def list_steps(card):
     """[(role, what it lacks)] for every step that the list of a card still needs before the start, in their order: to write, to correct and to call
     it final is the product manager's, the check is of a role that did not write it, the reading is the reviewer's."""
-    from team_roles import settle_role
+    from team_roles import writer_for
+    writer = writer_for(card["task"], list_of(card["task"]).get("by"))
     if not (ROOT / f"acceptance/{card['task']}.json").exists():
-        return [(settle_role(), f"an acceptance list (team.py criterion {settle_role()} {card['task']} --id A1 --text ... --check ... --expect ...); then it is checked by another role, called final, and read by the reviewer")]
-    for text in filter(None, emit("small-change", card) if list_lacks(card) else []):
+        return [(writer, f"an acceptance list (team.py criterion {writer} {card['task']} --id A1 --text ... --check ... --expect ...); then it is checked by another role, called final, and read by the reviewer")]
+    lacks = list_lacks(card)
+    for text in filter(None, emit("small-change", card) if lacks else []):
         return [(card["reviewer"], text)]
-    return [(checker_for(card) if x.startswith("a check of its acceptance list as it reads now") else card["reviewer"] if x.startswith("the reading") else settle_role(), x) for x in list_lacks(card)]
+    return [(checker_for(card) if x.startswith("a check of its acceptance list as it reads now") else card["reviewer"] if x.startswith("the reading") else writer, x) for x in lacks]
 
 
 def run_lack(card, move, given=None):

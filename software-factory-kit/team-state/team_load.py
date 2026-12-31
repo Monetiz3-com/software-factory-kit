@@ -1,7 +1,21 @@
 """How much a builder has: its cards in build and in review, the small cards beside the main one, and whether there is room
 for one more. The limits are settings (schedule_build, schedule_small, schedule_review)."""
+import os
+
 from team_check import ACTIVE
-from team_core import HUB, PICKUP, REPORT, SETTLE
+from team_core import emit, HUB, PICKUP, REPORT, ROOT, SETTLE, WROTE, records, there
+
+
+READ = []   # the cards of this moment, with the time of their folder and the count of this run's writes
+
+
+def cards_now():
+    """Every card, read once for all who only look at them, until one is written. Who changes a card takes it from card_of."""
+    mark = (str(ROOT), os.stat(f"{ROOT}/tasks").st_mtime_ns if there("tasks") else 0, len(WROTE))
+    if not READ or READ[0] != mark:
+        READ[:] = [mark, list(records("card"))]
+    return READ[1]
+
 
 
 def load_of(builder, cards):
@@ -60,7 +74,8 @@ def room_lack(builder, card, cards):
     main, small = builds(builder, cards)
     review = load_of(builder, cards)[1]
     mine, name = (small, "small") if is_small(card) else (main, "build")
-    if len(mine) >= limit(name) or len(review) >= limit("review"):
+    fewer = [n for n in emit("at-most", builder) if n]   # a role that is often certain and wrong gets less to do (team_sure)
+    if len(mine) >= min([limit(name), *fewer]) or len(review) >= limit("review"):
         return (f"{builder} has {len(main)} in build, {len(small)} small beside and {len(review)} in review "
-                f"(limits: schedule_build {limit('build')}, schedule_small {limit('small')}, schedule_review {limit('review')})")
+                f"(limits: schedule_build {limit('build')}, schedule_small {limit('small')}, schedule_review {limit('review')}{'; it is often certain and wrong, so it gets ' + str(min(fewer)) + ' at a time' if fewer else ''})")
     return ""

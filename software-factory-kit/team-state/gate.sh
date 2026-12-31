@@ -11,7 +11,8 @@
 #   light   a quick check. GATE_LIGHT at once (default: processors / 6, at least 1); its workers share what heavy leaves over
 #   data    a run against a database (checks.sh run --kind database). GATE_DATA at once (default 1), beside the heavy ones
 #   short   a heavy command that ended within GATE_SHORT_MOST seconds the last time it ran here. GATE_SHORT at once (default: as light)
-#   save    one save of the state at a time; it needs no free disk, and after 60 seconds it goes on without a place
+#   save    one save at a time. The ticket stays in order until admission or the configured deadline.
+#           On timeout gate_enter returns 3 with the caller’s records still local.
 # The caller sets, before it enters: the three numbers above (0: the default), GATE_FIRST (the word of a run that goes to the head
 # of the queue, else empty), GATE_WHAT (one word for what the run does: full, quick, run), GATE_DISK (a folder on the disk the run fills; default the folder it runs in) and GATE_FLOOR_GB (the
 # free disk that is never used up, default 10; the smaller of it and a twentieth of the disk counts; 0 turns it off).
@@ -30,19 +31,21 @@ GATE_PROCS="${KIT_GATE_PROCS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null)}"   # whe
 case "$GATE_PROCS" in ''|*[!0-9]*) GATE_PROCS="$(python3 -c 'import os; print(os.cpu_count() or 1)' 2>/dev/null)" ;; esac; case "$GATE_PROCS" in ''|*[!0-9]*|0) GATE_PROCS=1 ;; esac
 GATE_HOST="$(hostname 2>/dev/null || uname -n 2>/dev/null)"; GATE_HOST="$(printf '%s' "$GATE_HOST" | tr -c 'A-Za-z0-9.-' '-' | cut -c1-60)"; [ -n "$GATE_HOST" ] || GATE_HOST=unknown
 
-gate_run() {   # <process id>: the run as <process id>.<the time it started>; the time is empty where the computer does not tell it
+gate_run() {   # <process id>: the run as <process id>.<the time it started>; the time is empty where the computer does not tell it.
+  # A run that has ended and that its parent has not asked after yet still has a process id: it is named "ended", or its place would stay taken
   local line="" f=()
   if [ -r "/proc/$1/stat" ]; then
     read -r line < "/proc/$1/stat" 2>/dev/null || true
-    read -r -a f <<< "${line##*) }"; echo "$1.${f[19]:-}"
-  else echo "$1.$(LC_ALL=C ps -o lstart= -p "$1" 2>/dev/null | tr -cd '0-9A-Za-z')"; fi
+    read -r -a f <<< "${line##*) }"; case "${f[0]:-}" in Z|X) echo "$1.ended" ;; *) echo "$1.${f[19]:-}" ;; esac
+  else read -r -a f <<< "$(LC_ALL=C ps -o stat= -o lstart= -p "$1" 2>/dev/null)"; line="${f[*]:1}"
+    case "${f[0]:-}" in Z*) echo "$1.ended" ;; *) echo "$1.${line//[!0-9A-Za-z]/}" ;; esac; fi
 }
 GATE_SELF="$(gate_run $$)"
 gate_alive() {   # <run>: 0 when that very run still lives; another program that got its process id later is not that run
   local pid="${1%%.*}" now
   case "$pid" in ''|*[!0-9]*) return 1 ;; esac
   kill -0 "$pid" 2>/dev/null || return 1
-  now="$(gate_run "$pid")"
+  now="$(gate_run "$pid")"; [ "$now" != "$pid.ended" ] || return 1
   [ "${1#*.}" = "$1" ] || [ -z "${1#*.}" ] || [ -z "${now#*.}" ] || [ "$now" = "$1" ]
 }
 gate_free_mb() {   # the free disk under GATE_DISK, in MB; empty where it cannot be read
@@ -129,7 +132,7 @@ gate_name() {   # <class>: what the lines for a person call it, and the setting 
     short) what="short run(s)"; key=checks.short_parallel ;; *) what="full check(s) or heavy run(s)"; key=checks.parallel ;; esac
 }
 gate_enter() {
-  local class="$1" need="${2:-0}" places=1 first=1 began=$SECONDS k what key held="${KIT_GATE_HELD:-}"
+  local class="$1" need="${2:-0}" places=1 first=1 began=$SECONDS said=5 k what key held="${KIT_GATE_HELD:-}"
   mkdir -p "$GATE_DIR" 2>/dev/null
   if [ "$class" != save ]; then
     if [ -n "$held" ] && gate_alive "${held#*:}"; then   # this run is part of the run that holds a place
@@ -146,11 +149,13 @@ gate_enter() {
   [ "$class" = save ] || [ -z "${GATE_FIRST:-}" ] || first=0
   if ! { [ -d "$GATE_DIR" ] && [ -w "$GATE_DIR" ] && command -v ln >/dev/null 2>&1 && command -v readlink >/dev/null 2>&1; }; then   # no queue can be kept here: say so and run, never wait for ever
     [ "$class" = save ] || echo "NO PLACE: the folder $GATE_DIR cannot be used for the queue, so this run did not wait for the others on this computer" >&2
+    [ "$class" != save ] || return 3
     GATE_PLACE="none"
   else   # a line in the queue: first or not, arrival, run. The glob lists them in that order
     GATE_TICKET="$GATE_DIR/wait-$class-$first-$(python3 -I -c 'import time; print("%017d" % (time.time() * 1000000))' 2>/dev/null || date +%s)-$GATE_SELF"
     : > "$GATE_TICKET" 2>/dev/null || GATE_TICKET=""
-    [ "$class" = save ] || gate_note
+    [ "$class" != save ] || [ -n "$GATE_TICKET" ] || return 3
+    [ "$class" = save ] && [ -z "${GATE_ROW:-}" ] || gate_note
   fi
   while [ -z "$GATE_PLACE" ]; do
     if [ "$class" != save ] && [ "$SECONDS" -gt "$began" ] && command -v gate_again >/dev/null 2>&1; then gate_again $((SECONDS - began)); gate_numbers "$class"; fi   # the numbers as they are now, not as they were when this run came
@@ -159,17 +164,26 @@ gate_enter() {
       while [ "$k" -le "$places" ] && ! ln -s "$GATE_SELF" "$GATE_DIR/place-$class-$k" 2>/dev/null; do k=$((k+1)); done
       [ "$k" -gt "$places" ] || { GATE_PLACE="$GATE_DIR/place-$class-$k"; break; }
     fi
-    if [ "$class" = save ]; then [ $((SECONDS - began)) -lt "${LIMIT_QUEUE:-60}" ] || GATE_PLACE="none"
+    if [ "$class" = save ]; then
+      [ $((SECONDS - began)) -lt "${GATE_ROW:-${LIMIT_ROW:-900}}" ] || { rm -f "$GATE_TICKET"; GATE_TICKET=""; return 3; }
+      [ $((SECONDS - began)) -lt "$said" ] || { said=$((SECONDS - began + 30)); echo "waiting: $(gate_row) Waited $((SECONDS - began))s" >&2; }
     elif [ $(( (SECONDS - began) % 60 )) -eq 0 ]; then
       echo "waiting: $places $what on this computer already ($key = $places), or a run that came before this one waits;$(gate_state | awk -F'|' -v c="$class" '$1 == "place" && $2 == c { printf " %s has it (%s, for %s s);", $3, $4, $5 }') waited $((SECONDS - began))s" >&2; fi
-    [ -n "$GATE_PLACE" ] || if [ "$class" = save ]; then sleep 0.2; else sleep 1; fi   # a save is short: a second between two looks would be a third of it
+    [ -n "$GATE_PLACE" ] || if [ "$class" = save ] && { [ -z "$GATE_TICKET" ] || [ "$(gate_first save)" = "$GATE_TICKET" ]; }; then sleep 0.2; else sleep 1; fi   # a save is short, so the next one of the row looks often; the looks of all the others would only slow down the one that has the place
   done
   case "$GATE_TICKET" in "$GATE_DIR"/wait-*-"$GATE_SELF") rm -f "$GATE_TICKET" ;; esac; GATE_TICKET=""
   GATE_WAITED=$((SECONDS - began))
-  [ "$class" != save ] || return 0
+  [ "$class" != save ] || { [ -z "${GATE_ROW:-}" ] || [ "$GATE_PLACE" = none ] || gate_note; return 0; }
   [ "$GATE_PLACE" = none ] || gate_note   # from here on it has the place
   export KIT_GATE_HELD="$class:$GATE_SELF"
   echo "waited ${GATE_WAITED}s for a place (at most $places $what at once on this computer${GATE_FIRST:+; this run is for the $GATE_FIRST and went to the head of the queue})"
+}
+gate_row() {   # who saves now and for how long, and how many wait: for the line that a waiting save prints
+  local run role="" what="" since="" f n=0; run="$(readlink "$GATE_DIR/place-save-1" 2>/dev/null)" || run=""
+  [ -z "$run" ] || [ ! -r "$GATE_DIR/who-$run" ] || IFS='|' read -r role what since < "$GATE_DIR/who-$run" || true
+  for f in "$GATE_DIR"/wait-save-*; do [ ! -e "$f" ] || n=$((n+1)); done
+  case "$since" in ''|*[!0-9]*) since="" ;; *) since=", for $(($(date +%s) - since))s" ;; esac
+  echo "saves go one after the other here; ${role:-another one} saves now$since, and $n wait."
 }
 gate_folder() {   # <a name in the folder's own git folder>: one save of a folder at a time, before the place on the computer. A lock whose program has ended is free
   local at="$1" was; GATE_FOLDER=""

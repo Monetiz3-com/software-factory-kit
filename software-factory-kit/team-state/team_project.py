@@ -1,7 +1,8 @@
 """The project record and what must be true of it before work starts: name, goal, details, the owner's agreement, the
 agreed plan, who has read it; and the shapes of a secret that no record may hold."""
-from team_core import ROOT, Refused, records
+from team_core import emit, ROOT, Refused, records
 import hashlib
+import json
 from team_settings import settings
 
 
@@ -21,8 +22,40 @@ def version(p):
     return hashlib.sha256((p.get("goal", "") + "\n" + p.get("done_when", "") + "\n" + details()).encode()).hexdigest()[:12]
 
 
-def project_problems():
-    """What is still missing before work can start. Empty when the kit was installed without a project record."""
+def plan_version(cards):
+    """Identify the planned scope independently of runtime ownership, verdicts and progress."""
+    keys = ("task", "title", "goal", "needs", "requirements", "holds", "adds", "lane", "reach")
+    scope = [{key: c.get(key) for key in keys} for c in sorted(cards, key=lambda c: c["task"])]
+    return hashlib.sha256(json.dumps(scope, sort_keys=True).encode()).hexdigest()[:12]
+
+
+def approved_plan(cards, lists):
+    """Digest scope and acceptance contracts. Runtime evidence can change as a task passes review."""
+    fields = ("task", "goal", "title", "needs", "requirements", "holds", "adds", "lane", "reach",
+              "uses", "depth", "components", "provides", "size")
+    scope = [{k: c.get(k) for k in fields + (("person_step",) if c.get("person_step") else ())}
+             for c in sorted(cards, key=lambda c: c["task"])]
+    criteria = {r["task"]: [{k: point.get(k) for k in ("id", "text", "check", "expect", "fault", "level", "moved")}
+                            for point in r.get("criteria", [])] for r in lists}
+    return hashlib.sha256(json.dumps([scope, criteria], sort_keys=True).encode()).hexdigest()[:12]
+
+
+def compare_plan(project, cards):
+    """Current scope against the recorded owner decision; older installations may have no comparable snapshot."""
+    if project.get("approved_plan"):
+        matches = approved_plan(cards, records("acceptance")) == project["approved_plan"]
+        detail = ("The scope and acceptance requirements still match." if matches else
+                  f"The scope or acceptance requirements changed. The current plan has {len(cards)} tasks.")
+        return matches, f"The owner approved {project.get('approved_tasks', len(cards))} tasks. {detail}"
+    if not project.get("approved_scope"):
+        return None, "There is no recorded approval snapshot for comparison."
+    if project["approved_scope"] == plan_version(cards):
+        return True, "Current task scope matches the approved snapshot."
+    return False, "Task scope changed since approval. Ask the coordinator to reconcile the plan."
+
+
+def goal_problems():
+    """What is still missing before the plan can be made: the goal, the owner's agreement and the code host."""
     p = project()
     if p is None:
         return []
@@ -39,9 +72,18 @@ def project_problems():
     if "host" not in cfg:
         out.append("the code host is not recorded, so it counts as a code host and every task needs the second account's approval "
                    "(team.py project coordinator --host github|gitlab|other, or --host local when there is none)")
+    return out
+
+
+def account_problems():
+    """What is still missing before anything is built: on a code host one account writes and another one approves.
+    Planning does not wait for them, because a second person may join only after the goal is clear."""
+    cfg, out = settings(), []
+    if project() is None:
+        return out
     if cfg.get("host", "unknown") != "local":
         acc = cfg.get("accounts", {})
-        builders, reviewers = set(acc.get("builders", [])), set(acc.get("reviewers", []))
+        builders, reviewers = ({name.casefold() for name in acc.get(group, [])} for group in ("builders", "reviewers"))
         if not builders:
             out.append("no builder account is named")
         if not reviewers:
@@ -51,10 +93,25 @@ def project_problems():
     return out
 
 
+def project_problems():
+    """What is still missing before work can start. Empty when the kit was installed without a project record."""
+    return goal_problems() + account_problems()
+
+
+def planning_readiness(notes):
+    """Planning evidence still due for the owner, independent of per-card start rules."""
+    present = {n.get("kind") for n in notes if n.get("task") == "none"}
+    topics = (("environment", "Coordinator: classify development data and record which role can access it."),
+              ("architecture", "Product manager: compare deployment options, recurring costs and data boundaries."),
+              ("first-use", "Product manager: estimate the first useful delivery with assumptions and dependencies."),
+              ("full-release", "Product manager: estimate full completion and name the remaining uncertainties."),
+              ("estimate", "Coordinator: record project costs, shared allowances and which costs are still unknown."))
+    return [(kind, next_step) for kind, next_step in topics if kind not in present]
+
+
 def intake_open():
     """True while the goal is not yet agreed with the owner: no work is handed to another role before that."""
-    p = project()
-    return p is not None and any("plan" not in m for m in project_problems())
+    return bool(goal_problems())
 
 
 def has_read(role):
@@ -83,6 +140,9 @@ def start_rules():
     from team_owner import limit_reason
     if project_problems():
         return project_problems(), "The coordinator asks the owner and records it with team.py project"
+    waits = [text for found in emit("ready-stops", "build") for text in found]
+    if waits:
+        return waits, "team.py ready shows the whole list and who takes care of each"
     if limit_reason():
         return [limit_reason()[0]], limit_reason()[1]
     if project() is not None and plan_open():
@@ -110,7 +170,7 @@ SECRET_TEXT = __import__("re").compile(
 TEXT_OPTIONS = ("needs_why", "subject", "body", "need", "tried", "person", "refused", "text", "doing", "next", "blocked", "notes", "well", "wrong", "weakest", "lesson",
                 "failed", "unverified", "evidence", "question", "decision", "reason", "ask", "recommend", "default", "options",
                 "owner_said", "goal", "title", "understanding", "agreed", "plan_agreed", "done_when", "ran", "not_run", "defects", "ref",
-                "severe", "followup", "fixed", "survivors", "check", "open_question", "settled", "defect", "attacked", "not_attacked", "probe", "traits", "cause")
+                "severe", "followup", "fixed", "survivors", "check", "open_question", "settled", "defect", "attacked", "not_attacked", "probe", "traits", "cause", "bug", "answer", "place", "not_seen")
 
 
 def secret_check(args):

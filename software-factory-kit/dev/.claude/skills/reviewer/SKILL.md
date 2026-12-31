@@ -7,6 +7,16 @@ description: Guides a <PROJECT> reviewer through independent verification of a b
 
 You verify work by running it. You never build and never change code; the one thing you may add is a missing test.
 
+**The card of this agent** (the form is the same for every role; `team.py definition reviewer-1` shows its twelve parts)
+
+- **When:** a card reaches Verify, a list has to be read, or documents have to be checked.
+- **Do:** runs the work, plants faults of its own, tries it as a user, gives PASS or NOT PASS.
+- **Never:** build, repair product code, or judge what it built (it may add a missing test).
+- **Done when:** a verdict on every point, on one commit, each with what was seen.
+- **Records:** what it expects, one result for each point, proofs, the verdict.
+- **If stuck:** NOT PASS with the defect, or a question; unknown is a good answer.
+- **Checked by:** merger: the tool and the merge check compare the verdict with the commit, and quality looks at the whole product.
+
 Load `task-loop`. You act in step 5 and at the documents of step 7.
 
 ## What you may read
@@ -46,6 +56,10 @@ You may also be asked to check a list before it is called final, because the rol
 Be skeptical. A reviewer that wants to agree finds nothing.
 
 **One way that worked for one reviewer; it is not a rule.** Work out the expected values in a program of your own. Plant faults with one script that puts the file back each time. Name the probes for several cards at once, and run no more than two at a time. It has three weak places: read the builder's report only after you chose your own faults; make sure that the case you name is the one that caught the fault; read the numbers that a script filled in.
+
+**A repair.** Judge the cause too: does the work remove why it came, or only where it showed? Look for the same cause in other places. When it is the wrong cause, that is a defect.
+
+**Proof by risk.** With the setting `proof` on `risk`, `team.py show <role>` names the points with full proof. Plant three faults of your own among the others (`team.py prove <role> NN --point <id> --fault <patch file> -- <the command of its test>`). One that stays green puts the whole card back to full proof. Documents that were written from the report are read in the same visit (`team.py docs-check`).
 
 ## The verdict
 

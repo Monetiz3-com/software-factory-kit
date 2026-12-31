@@ -5,9 +5,9 @@ This page takes you from a project folder to a team that works. A person with so
 ## You need
 
 - `git`, `bash` and `python3`, on Linux or a Mac. What ran on a Mac is on [Safety and limits](Safety-and-limits.md). To join passed work, git 2.38 or later.
-- Claude Code.
+- Claude Code, or Codex. This page shows Claude Code. For Codex, add `--runtime codex` to the install and go on with the [Codex setup](../../codex/README.md).
 - A git repository with a first commit and a file that describes the project. If you have a task list, better still.
-- With a code host: two accounts. One writes code, one approves it.
+- With a code host: two accounts. One writes code, one approves it. The second may come later: you can plan without it, but not build.
 
 Give the project a parent folder of its own. The kit puts the folders `state` and `team` beside your project folder.
 
@@ -16,7 +16,7 @@ Give the project a parent folder of its own. The kit puts the folders `state` an
 Put the installer file beside your project folder. Then, inside the project folder:
 
 ```bash
-KIT=../software-factory-kit-3.3.sh
+KIT=../software-factory-kit-3.5.sh
 bash "$KIT" . dev
 ```
 

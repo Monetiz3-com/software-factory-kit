@@ -22,6 +22,8 @@ Software Factory Kit is developed in this repository. Every change comes as a pu
    dev/.claude/hooks/check-skills.sh --kit
    ```
 
+   If you changed the Codex adapter, also run its tests from the top folder: `python3 codex/test_adapter.py`, `python3 codex/test_cost.py` and `python3 codex/test_dispatch.py`.
+
 6. In the pull request, say what you changed, why, what you ran and on which system. Say also what you did not test.
 
 ## What we look for
@@ -33,7 +35,7 @@ Software Factory Kit is developed in this repository. Every change comes as a pu
 
 ## Reports that help most
 
-Nothing was run on Windows, and no team of real chats has run version 3.2. Two teams ran 3.1. What ran on a Mac is on [Safety and limits](docs/wiki/Safety-and-limits.md). A report from any of these is welcome: your system, the versions of git, bash and Python, the exact command and its full output. Remove private names and paths first.
+Nothing was run on Windows, and no team of real Claude Code chats has run version 3.4 or 3.5. Two teams ran 3.1, and one of these projects was upgraded to 3.2.1. With Codex, one real task went through all eight steps of 3.4. What ran on a Mac is on [Safety and limits](docs/wiki/Safety-and-limits.md). A report from any of these is welcome: your system, the versions of git, bash and Python, the exact command and its full output. Remove private names and paths first.
 
 ## Licence
 

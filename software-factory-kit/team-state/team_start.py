@@ -3,13 +3,14 @@ ready, the refusal of a start, the save (on the state joined with the records of
 work. A start that the joined state does not allow is taken back in the same save (team_sched.settle)."""
 from team_arch import components, start_problems
 from team_check import blockers, card_index, findings, open_needs
-from team_core import ASSIGN, HUB, WROTE, on, records
-from team_evid import list_lacks
+from team_core import emit, ASSIGN, HUB, WROTE, on, records
+from team_evid import list_lacks, not_started
 from team_life import CREATED, at, decision_of, missing_to_start
 from team_load import is_small, open_lack, room_lack
 from team_owner import holding, limit_reason, hold
 from team_project import has_read, start_rules
 from team_rest import usage_stop
+from team_stack import stack_lack
 
 WHOLE = ("pause", "project", "pile", "open", "usage")            # said of the whole project, not of this card
 WHOLE_WORK = ("open", "usage")                         # said of the work under way: the card itself is ready
@@ -50,16 +51,19 @@ def reasons(card, cards=None, index=None, memo=None, builder=None, listed=True):
         yield "circle", "it needs itself: the product manager takes that need off the card"
     elif open_needs(card, by_id):
         yield "need", "; ".join(blockers(card, cards, (by_id, [])))
+    elif stack_lack(card, by_id):
+        yield "stack", stack_lack(card, by_id)
+    yield from filter(None, emit("start-stops", card, by_id))
     yield from (r for r in held if r[0] != "pause")
     if ("lacks", task) not in memo:
-        memo["lacks", task] = missing_to_start(card)
-    lacks = memo["lacks", task]
-    soft = list_lacks(card) if lacks else []
+        soft = list_lacks(card)
+        memo["lacks", task] = missing_to_start(card, soft), soft
+    lacks, soft = memo["lacks", task]
     lacks = [x for x in lacks if listed or x not in soft]
     if "uses" in card and card["uses"] is None:   # a card made before this rule has no such entry and starts as before
         lacks.append("what it uses from other tasks (--uses \"<thing>, <thing>\", or --uses none)")
     if lacks:   # kind list: the card is whole and waits only for its acceptance list (its check, the word final, its reading)
-        yield ("list" if all(x in soft or x.startswith("an acceptance list") for x in lacks) else "incomplete"), "the card lacks " + ", ".join(lacks)
+        yield ("list" if all(x in soft or x.startswith("an acceptance list") for x in lacks) else "incomplete"), ". ".join(filter(None, (not_started([x for x in lacks if x in soft]), "the card lacks " + ", ".join(lacks))))
     if ("files", task) not in memo:
         memo["files", task] = blockers({**card, "needs": []}, cards, index)
     taken = memo["files", task]
@@ -75,6 +79,10 @@ def reasons(card, cards=None, index=None, memo=None, builder=None, listed=True):
     tied = start_problems(card, memo["comps"], memo["reqs"])
     if tied:
         yield "plan", "it is not tied to the whole: " + "; ".join(tied)
+    if "ready" not in memo:
+        memo["ready"] = {t for e in [e for found in emit("ready-entries") for e in found] if e["lacks"] for t in e["tasks"]}
+    if task in memo["ready"]:
+        yield "design", "; ".join(text for found in emit("ready-stops", "build", task) for text in found)
     if "whole" not in memo:
         stops, do = start_rules()
         memo["whole"] = ("pile" if limit_reason() and not any(q.get("holds") == "all" for q in holding()) else "question" if limit_reason() else "project", "; ".join(stops) + f". {do}") if stops else None
@@ -105,6 +113,9 @@ def builder_lack(builder, card, cards):
     if not has_read(builder):
         return "read", (f"{builder} has not read the project goal and details (it runs: team.py read {builder}). In this order: team.py send {HUB} --to {builder} --type assign --task {card['task']} "
                         f"--subject \"Read the project, then task {card['task']} is yours\" --ref for=read; then start the task once the brief of {builder} shows READ FIRST done")
+    own = [text for found in emit("ready-stops", "build", None, builder) for text in found]
+    if own:
+        return "ready", "; ".join(own)
     return ("room", room_lack(builder, card, cards)) if room_lack(builder, card, cards) else None
 
 

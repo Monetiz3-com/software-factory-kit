@@ -19,6 +19,10 @@ cd "$TMP" || exit 2   # a command whose own folder is missing runs here, never i
 export KIT_GATE_DIR="$TMP/.gate" KIT_GATE_FREE_MB=999999   # the queue of this run: it waits for no other program and no disk of this computer
 trap 'clean "$TMP"' EXIT; PASS=0; FAIL=0
 . "$TOOL/test_busy.sh" || exit 2   # ROOMY, until_true, fails
+# This harness installs hooks as well as the tool. Scale their outer deadlines with the nested limits.
+mkdir -p "$TMP/hook-limits"
+sed 's/^\(HOOK_[A-Z_]*=[0-9]*\)/\10/' "$ROOMY" > "$TMP/hook-limits/limits.sh" || exit 2
+ROOMY="$TMP/hook-limits/limits.sh"
 ok() { if eval "$2" >/dev/null 2>&1; then PASS=$((PASS+1)); echo "ok    $1"; else fails "$1" ""; fi; }
 git init -q --bare "$TMP/remote.git"; git init -q -b dev "$TMP/code"; mkdir -p "$TMP/code/.claude/hooks"; cp "$HOOKS"/*.sh "$TMP/code/.claude/hooks/"; cp "$ROOMY" "$TMP/code/.claude/hooks/"
 ( cd "$TMP/code" && git config user.email t@t && git config user.name t && git remote add origin "$TMP/remote.git" && git add -A && git commit -qm c && git push -q origin dev
@@ -78,7 +82,8 @@ ok "24: ... one that is here says nothing, and neither does a wake line without 
 ok "with a role the guard blocks a push to main" '! printf "%s" "{\"tool_input\":{\"command\":\"git push origin dev:main\"}}" | "$H/guard.sh"'
 GM='{"tool_input":{"command":"git push origin rel:main"}}'; main12() { printf '%s' "$GM" | TEAM_ROLE=coordinator "$H/guard.sh" 2>&1; }
 ok "13: a push to main is refused with who does it: without a code host the owner, and while nothing waits for it no push is printed (attack.sh, part 39, has work that waits)" 'main12 | grep -q "^Blocked: a push to main is no command of an agent.*the owner does it by hand, and nothing waits for it now" && ! main12 | grep -q "refs/heads/main" && ! main12 | grep -q "Send the coordinator a blocker"'
-[ ! -e "$S/config.json" ] || cp "$S/config.json" "$TMP/cfg12"; ( cd "$S" && echo coordinator > .role && python3 team.py setting coordinator --key host --value github; echo builder-1 > .role ) >/dev/null
+[ ! -e "$S/config.json" ] || cp "$S/config.json" "$TMP/cfg12"; rm -f "$(git -C "$S" rev-parse --absolute-git-dir)/kit-role"   # from here on this test gives the folder its role by hand
+( cd "$S" && echo coordinator > .role && python3 team.py setting coordinator --key host --value github; echo builder-1 > .role ) >/dev/null
 ok "12: ... with a code host the merge role, by a pull request" 'main12 | grep -q "opens the pull request from dev into main on the code host" && ! main12 | grep -q "refs/heads/main"'; git -C "$S" checkout -q -- . ; git -C "$S" clean -fdq journal config.json 2>/dev/null; [ ! -e "$TMP/cfg12" ] || cp "$TMP/cfg12" "$S/config.json"
 ok "F4: a relative folder name works: behind the line that makes it a full path, this script never uses the name as it was given" '[ "$(sed "1,/^TOOL=/d" "$HOOKS/test-hooks.sh" | grep -v "F4: a relative" | grep -c "[$]GIVEN\|[$]{GIVEN")" = 0 ] && ( cd "$TOOL/.." && [ "$(TEST_HOOKS_TOOL_ONLY=1 "$HOOKS/test-hooks.sh" "$(basename "$TOOL")")" = "$TOOL" ] )'
 echo 9.9 > "$S/VERSION"; ok "skills and tool of different versions: the start brief says so" '"$H/session-start.sh" | grep -q "KIT VERSIONS DIFFER"'; rm -f "$S/VERSION"
@@ -133,8 +138,8 @@ P|r:tests|git push origin HEAD
 P|r:docs|git push -u origin HEAD
 P|r:docs|git push origin claude/docs
 P|r:opendoc|git push origin HEAD:claude/open
-P|r:dev|git push origin team-state
-P|r:dev|git -C ../state push -q origin HEAD:team-state
+B|r:dev|git push origin team-state
+B|r:dev|git -C ../state push -q origin HEAD:team-state
 P|r:dev|git push origin --delete claude/docs
 B|dev|git push origin main
 B|dev|git push origin HEAD:main
@@ -224,9 +229,9 @@ P|task|git push --force-with-lease origin HEAD
 P|dev|git push --force-with-lease origin claude/x
 P|dev|git push origin --delete claude/task-01
 P|dev|git push origin :claude/task-01
-P|dev|git push origin team-state
-P|dev|git push origin HEAD:team-state
-P|dev|git -C ../state push -q origin HEAD:team-state
+B|dev|git push origin team-state
+B|dev|git push origin HEAD:team-state
+B|dev|git -C ../state push -q origin HEAD:team-state
 P|dev|git push origin feature/main
 P|dev|git push origin claude/task-07/master
 P|dev|git push origin claude/fix-main-menu
@@ -250,7 +255,7 @@ P|dev|git checkout main && git pull
 P|dev|gh repo view o/r
 P|dev|gh repo create o/r --private
 P|dev|gh pr list --json visibility
-P|dev|gh pr merge 5 --merge
+B|dev|gh pr merge 5 --merge
 P|dev|gh pr create --base dev --title "Task 01" --body "pushes nothing to main"
 P|dev|gh api repos/o/r/pulls/5/reviews
 P|dev|../state/sync.sh builder-1 "Task 01 step 3"
@@ -449,7 +454,7 @@ ok "TEAM_STATE_DIR names a state folder of its own, also beside a neighbour" 'rm
 # check-skills.sh on a small set of instruction files of its own: one code host, one tracker, placeholders.
 C="$TMP/c"; mkdir -p "$C/.claude/hooks" "$C/.claude/skills/task-loop" "$C/.claude/skills/builder"; cp "$HOOKS/check-skills.sh" "$C/.claude/hooks/"
 printf -- '---\nname: task-loop\ndescription: the steps\n---\nPost the plan in the tracker: the issue of the task, or a note on its card. For a helper: team.py copy <role> NN, team.py helper. A helper commits and never publishes. Code that reads a language or a format has a reference.\n' > "$C/.claude/skills/task-loop/SKILL.md"
-printf -- '---\nname: builder\ndescription: builds for <PROJECT>\n---\nLoad `task-loop`.\nBranch from `<DEV>`. Approve on the code host. On GitHub: `gh pr review`.\n## Records you write\nteam.py status, team.py send, team.py search, team.py finish, team.py takeover\n## The same for every role\nnever a question to the owner in this chat. Code that reads a language or a format: as the task loop says.\n## Project additions\nNone yet.\n' > "$C/.claude/skills/builder/SKILL.md"
+printf -- '---\nname: builder\ndescription: builds for <PROJECT>\n---\nLoad `task-loop`.\nBranch from `<DEV>`. Approve on the code host. On GitHub: `gh pr review`.\n## Records you write\nteam.py status, team.py send, team.py search, team.py finish, team.py takeover\n## The same for every role\nnever a question to the owner in this chat. Code that reads a language or a format: as the task loop says.\n- **When:** a task comes.\n- **Do:** its work.\n- **Never:** more than that.\n- **Done when:** it is reported.\n- **Records:** its report.\n- **If stuck:** a question.\n- **Checked by:** reviewer: another chat.\n## Project additions\nNone yet.\n' > "$C/.claude/skills/builder/SKILL.md"
 echo "# <PROJECT>: branch from <DEV>" > "$C/CLAUDE.md"
 cs() { "$C/.claude/hooks/check-skills.sh" "$@"; }
 ok "check-skills: the kit's files with their placeholders pass before an install" 'cs --kit | grep -q "2 skill files, 0 faults"'
@@ -471,11 +476,11 @@ cp "$C/.claude/skills/builder/SKILL.md" "$TMP/cs.skill"
 printf 'GitHub here: REST only (`gh api`).\nThe acceptance list is on each task issue.\nOur second branch is `dev`.\n' > "$C/.claude/skills/builder/PROJECT.md"
 sed '$d' "$TMP/cs.skill" > "$C/.claude/skills/builder/SKILL.md"; cat "$C/.claude/skills/builder/PROJECT.md" >> "$C/.claude/skills/builder/SKILL.md"
 ok "check-skills: the project's own lines may name its code host and its issues: a PROJECT.md and the lines under Project additions pass, before and after an install" 'cs --kit > "$TMP/cs.txt" && cs --installed dev >> "$TMP/cs.txt" && [ "$(grep -c "2 skill files, 0 faults" "$TMP/cs.txt")" = 2 ]'
-ok "check-skills: a branch named dev in the project's own lines is the project's business; the kit's own lines are still checked for it" '! cs --installed team/dev > "$TMP/cs.txt" && grep -q "FAIL  CLAUDE.md:1: names the branch dev" "$TMP/cs.txt" && grep -q "builder/SKILL.md:6: names the branch dev" "$TMP/cs.txt" && ! grep -q "PROJECT.md\|SKILL.md:1[2-9]" "$TMP/cs.txt"'
+ok "check-skills: a branch named dev in the project's own lines is the project's business; the kit's own lines are still checked for it" '! cs --installed team/dev > "$TMP/cs.txt" && grep -q "FAIL  CLAUDE.md:1: names the branch dev" "$TMP/cs.txt" && grep -q "builder/SKILL.md:6: names the branch dev" "$TMP/cs.txt" && ! grep -q "PROJECT.md\|SKILL.md:[12][0-9]" "$TMP/cs.txt"'
 echo "Name the task <TASK> in the title." >> "$C/.claude/skills/builder/PROJECT.md"; echo "Name the task <TASK> in the title." >> "$C/.claude/skills/builder/SKILL.md"
-ok "check-skills: a placeholder in the project's own lines still fails after an install, in both files, and passes before one" '! cs --installed dev > "$TMP/cs.txt" && grep -q "FAIL  .claude/skills/builder/PROJECT.md:4: the placeholder <TASK> is not filled" "$TMP/cs.txt" && grep -q "FAIL  .claude/skills/builder/SKILL.md:15: the placeholder <TASK> is not filled" "$TMP/cs.txt" && [ "$(grep -c "^FAIL" "$TMP/cs.txt")" = 2 ] && cs --kit >/dev/null'
+ok "check-skills: a placeholder in the project's own lines still fails after an install, in both files, and passes before one" '! cs --installed dev > "$TMP/cs.txt" && grep -q "FAIL  .claude/skills/builder/PROJECT.md:4: the placeholder <TASK> is not filled" "$TMP/cs.txt" && grep -q "FAIL  .claude/skills/builder/SKILL.md:22: the placeholder <TASK> is not filled" "$TMP/cs.txt" && [ "$(grep -c "^FAIL" "$TMP/cs.txt")" = 2 ] && cs --kit >/dev/null'
 rm -f "$C/.claude/skills/builder/PROJECT.md"; sed '$d' "$TMP/cs.skill" > "$C/.claude/skills/builder/SKILL.md"; printf 'GitHub here: REST only.\n## Later\nOpen the pull request with `gh pr create`.\n' >> "$C/.claude/skills/builder/SKILL.md"
-ok "check-skills: the project's own lines end at the next heading: a step for one code host after it fails, with its line" '! cs --kit > "$TMP/cs.txt" && grep -q "FAIL  .claude/skills/builder/SKILL.md:14: names one code host as a required step" "$TMP/cs.txt" && [ "$(grep -c "^FAIL" "$TMP/cs.txt")" = 1 ]'
+ok "check-skills: the project's own lines end at the next heading: a step for one code host after it fails, with its line" '! cs --kit > "$TMP/cs.txt" && grep -q "FAIL  .claude/skills/builder/SKILL.md:21: names one code host as a required step" "$TMP/cs.txt" && [ "$(grep -c "^FAIL" "$TMP/cs.txt")" = 1 ]'
 cp "$TMP/cs.skill" "$C/.claude/skills/builder/SKILL.md"
 echo "Create the task with \`gh issue create\` before you start." >> "$C/.claude/skills/task-loop/SKILL.md"
 ok "check-skills: a required step that works on one code host only fails, and so does a step that asks for an issue" '! cs --kit > "$TMP/cs.txt" && grep -q "names one code host as a required step" "$TMP/cs.txt" && grep -q "asks for an issue" "$TMP/cs.txt"'
@@ -568,7 +573,7 @@ ok "F5: never list: a rented graphics processor costs money like any server" '! 
 ok "F5: ... and a word like it in another command, or a look at what is rented, passes" 'nv builder-1 "npx vitest modal run" && nv builder-1 "grep -rn sky start src" && nv builder-1 "vastai show instances" && nv builder-1 "curl -s https://rest.runpod.io/v1/pods" && nv builder-1 "python3 tests/modal.py run"'
 ok "never list: the sentence says the command is on the never list and that the owner does it" 'python3 -c "import json,sys; print(json.dumps({\"cwd\": sys.argv[1], \"tool_input\": {\"command\": \"terraform destroy\"}}))" "$TMP/code" | TEAM_ROLE=builder-1 TEAM_STATE_DIR="$NV" "$H/guard.sh" 2>&1 | grep -q "Blocked: this command is on the never list of the team .*no role runs it"'
 ok "never list: a plain command, and a word of the list inside another word, pass" 'nv builder-1 "ls -la" && nv builder-1 "grep -rn restart src" && nv builder-1 "python3 -m pytest tests/test_deploy.py"'
-( cd "$NV" && python3 team.py setting coordinator --key never --value "[\"\\\\bmake\\\\s+release\\\\b\"]" ) >/dev/null 2>&1
+( cd "$NV" && python3 team.py setting coordinator --key never --value "[\"\\\\bmake\\\\s+release\\\\b\"]" --owner-said "yes, use this list" ) >/dev/null 2>&1
 ok "never list: the team sets its own list (team.py setting --key never), and the guard reads that one" '! nv builder-1 "make release" && nv builder-1 "make test" && [ "$(cd "$NV" && python3 team.py setting --get never)" = "\\bmake\\s+release\\b" ]'
 ok "never list: a value that is not a list of patterns is refused by the setting" '! ( cd "$NV" && python3 team.py setting coordinator --key never --value "[\"(\"]" ) && ! ( cd "$NV" && python3 team.py setting coordinator --key never --value yes )'
 # D19: a heavy command runs in the queue of the computer, and no command names its own number of workers.
@@ -773,7 +778,7 @@ PY
 }
 COST="$(cost)"
 ok "M11: the guard costs a read less than 100 ms of the processor (the best of 15 here: $COST ms)" '[ "$COST" -lt 100 ]'
-ok "M11: the kit registers the guard for the shell and for the product's read and search tools" 'F="$HOOKS/../settings.json"; [ ! -f "$F" ] || python3 -c "import json,sys; m=[e[\"matcher\"] for e in json.load(open(sys.argv[1]))[\"hooks\"][\"PreToolUse\"] if \"guard.sh\" in str(e)]; assert m == [\"Bash|Read|Grep|Glob\"], m" "$F"'
+ok "M11: the kit registers the guard for the shell and for the product's tools that read, search and change files" 'F="$HOOKS/../settings.json"; [ ! -f "$F" ] || python3 -c "import json,sys; m=[e[\"matcher\"] for e in json.load(open(sys.argv[1]))[\"hooks\"][\"PreToolUse\"] if \"guard.sh\" in str(e)]; assert m == [\"Bash|Read|Grep|Glob|Edit|Write|MultiEdit|NotebookEdit\"], m" "$F"'
 # R8: a role does not fall asleep beside a record it has not read, and no wake line is lost.
 git init -q --bare "$TMP/r8.git"; git init -q -b team-state "$TMP/r8coordinator"; cp "$TOOL"/team*.py "$TOOL"/sync.sh "$TOOL"/gate.sh "$ROOMY" "$TOOL"/.gitattributes "$TOOL"/.gitignore "$TMP/r8coordinator/"
 ( cd "$TMP/r8coordinator" && git config user.email t@t && git config user.name t && git remote add origin "$TMP/r8.git" && echo coordinator > .role && T="python3 team.py"

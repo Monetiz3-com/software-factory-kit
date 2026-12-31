@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # Runs before every shell command, and before every read and search of a file. It blocks the few commands that are never allowed:
 # a push to the main branch, a forced push, the deletion of a branch on the server, a change to repository settings,
-# a push to a branch that is already merged into the development branch or that passed its review and waits for its merge, and a reviewer's push of anything but documents and tests.
+# a push to a branch that is already merged into the development branch or that passed its review and waits for its merge.
+# What one role may change, push and merge, and another may not, stands in one table (team_fence.py): it is asked here before every
+# command, every edit of a file and every push. It holds .role, the records, the tool and the hooks shut for every chat.
 # For every role it also refuses a command that matches the never list of the team (setting never: by default, commands
 # that rent, start or stop a server or spend money). A list of patterns cannot see every such command: it stops the
 # plain ones, and the rule itself stays with every agent.
@@ -19,14 +21,17 @@
 # branch it cannot look up on the server, and when the settings cannot be read every command is refused except the
 # ones that show or repair the state folder.
 set -u   # an unset variable stops the script; it never becomes an empty name
-INPUT=$(cat)
-HOOKS="$(cd "$(dirname "$0")" && pwd)"; . "$HOOKS/lib.sh"
+HAS_NUL=0
+IFS= read -r -d '' INPUT && HAS_NUL=1   # valid JSON ends at EOF
+case "$0" in */*) HOOKS="${0%/*}";; *) HOOKS=.;; esac
+HOOKS="$(cd "${HOOKS:-/}" && pwd)"; . "$HOOKS/lib.sh"
 [ -n "$ROLE" ] || exit 0
 refuse() { case "$1" in
   =*) echo "Blocked: ${1#=}." >&2 ;;
   *) echo "Blocked by the never list: $1. Send the coordinator a blocker with team.py send, save, end your turn. Do not ask in chat." >&2 ;; esac; exit 2; }
-VERDICT=$(printf '%s' "$INPUT" | STATE="$STATE" ROLE="$ROLE" HOOK_GUARD="$HOOK_GUARD" LIMIT_LOCAL="$LIMIT_LOCAL" LIMIT_GIT="$LIMIT_GIT" python3 -c '
-import glob, json, os, re, subprocess, sys, time
+[ "$HAS_NUL" = 0 ] || refuse "=invalid JSON hook event"
+VERDICT=$(STATE="$STATE" ROLE="$ROLE" HOOK_GUARD="$HOOK_GUARD" LIMIT_LOCAL="$LIMIT_LOCAL" LIMIT_GIT="$LIMIT_GIT" python3 -S -c '
+import json, os, re, sys, time
 data = json.load(sys.stdin)
 command, start = data.get("tool_input", {}).get("command", ""), data.get("cwd") or os.getcwd()
 main, shared, role, state = {"main", "master"}, {"team-state"}, os.environ.get("ROLE", ""), os.environ.get("STATE", "")
@@ -34,7 +39,10 @@ tool, asked = data.get("tool_name") or "Bash", data.get("tool_input", {})
 try:
     sys.path.insert(0, state)
     sys.dont_write_bytecode = True
-    from team_shell import bare, commands, places, program, read_places, runs, spelled, whole
+    if tool == "Bash":
+        import glob, subprocess
+        from team_shell import bare, commands, places, program, read_places, runs, spelled, whole
+    import team_fence as fence
     from team_roles import hook_facts
     from team_settings import no_tests
     facts = hook_facts(role)
@@ -43,6 +51,8 @@ except BaseException as why:   # the tool is not there, or config.json cannot be
     broken = str(why)[:120] or type(why).__name__
 if "team_shell" not in sys.modules:   # no reader of commands: only one plain command can be told apart
     commands = lambda text: [text.split()] if not set(text.strip()) & set("\n;&|()<>`$" + chr(34) + chr(39) + chr(92)) else [["?"]]
+if facts:
+    facts["code"] = os.path.realpath(os.getcwd())
 kind, dev, never = (facts["kind"], facts["dev"], facts["never"]) if facts else ("", "dev", [])
 heavy, light, serial = (facts.get("heavy", []), facts.get("light", []), facts.get("serial_vars", [])) if facts else ([], [], [])
 main.add(facts["main"] if facts else "main"); shared.add(dev)
@@ -77,6 +87,19 @@ def looks(path, search):
     if facts is None and not inside(real, own):
         return "=the guard cannot read the settings of the team (%s), so it lets nothing outside your own folder be read. Repair config.json, or tell the coordinator" % broken
     return ""
+def product_write():
+    """The tools of the product that change a file."""
+    path = os.path.join(start, asked.get("file_path") or asked.get("notebook_path") or ".")
+    found = fence.wall(facts, path, state, facts is None) or (fence.before_work(facts, state) if facts and inside(os.path.realpath(path), own) else "")
+    return found or looks(path, False)
+def base_of(number):
+    """The branch a pull request goes into, asked from the code host."""
+    try:
+        out = subprocess.run(["gh", "api", "repos/{owner}/{repo}/pulls/" + number, "--jq", ".base.ref"] if number.isdigit() else ["gh", "pr", "view", number, "--json", "baseRefName", "--jq", ".baseRefName"], cwd=start, stdout=subprocess.PIPE,
+                             stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, universal_newlines=True, timeout=max(0.1, min(EACH, BEGAN + MOST - time.monotonic())))
+    except Exception:
+        return None
+    return out.stdout.strip() if out.returncode == 0 and out.stdout.strip() else None
 def product_read():
     """The tools of the product that read a file or search a folder."""
     base = os.path.join(start, asked.get("path") or ".")
@@ -123,13 +146,13 @@ def passed_task(dst):
 def branch_push(where, remote, src, dst):
     """Rules for a push to a branch: nothing more is pushed to a merged branch or to one that passed its review and waits
     for its merge, and a reviewer pushes documents and tests only."""
-    if dst in shared and kind != "reviewer" or dst == "team-state":
-        return ""
+    if dst == "team-state":
+        return "=the records are shared by the save and by nothing else, for it checks who may write what: %s/sync.sh %s \"<task and step>\"" % (state, role)
     ours = facts.get("checks_on") or [] if facts else []
     if ours and dst.startswith(ours[0]):   # a commit on its way to the CI machine: no work is pushed there, by any role
         return "" if ours[1] else ("=the owner has not allowed the push of branches that begin with %s. The coordinator asks once: python3 ../state/team.py ci coordinator --may-push --owner-said <the words of the owner>" % ours[0])
     waiting = passed_task(dst)
-    if waiting and kind != "reviewer":
+    if waiting and kind != "reviewer" and dst != dev:
         return ("=task %s passed its review on the branch %s and is not merged yet, so nothing more is pushed to it now. If a change is needed, "
                 "send the coordinator a blocker; a later commit re-opens the review of that commit" % (waiting, dst))
     place = next((p for p in (where, start) if os.path.isdir(p)), start)
@@ -154,17 +177,18 @@ def branch_push(where, remote, src, dst):
                 return cannot
             if old not in chain.split():
                 return "=the branch %s is already merged into %s, so open a new branch from %s for this work" % (dst, dev, dev)
-    if kind == "reviewer":
+    may = fence.bound(facts, dst) if old or dst != dev else None   # the first push makes the development branch
+    if may is not None:
         new = git(place, "rev-parse", "-q", "--verify", src + "^{commit}")
         if old and not has(old):
             git(place, "fetch", "-q", remote, "refs/heads/" + dst)
         base = old or (git(place, "merge-base", new, head) if new and head and has(head) else None)
         names = git(place, "diff", "--name-only", base, new) if new and base and has(base) else None
         if names is None:
-            return "=the guard could not list the files this push changes, and a reviewer pushes only documents (*.md and files under docs/) and tests"
-        other = [n for n in no_tests(names.splitlines()) if n and not (n.lower().endswith(".md") or n.startswith("docs/"))]
+            return "=the guard could not list the files this push changes, and %s pushes only %s" % ("a reviewer" if kind == "reviewer" else role, " and ".join(may))
+        other = fence.other_files(names.splitlines(), may, no_tests)
         if other:
-            return "=a reviewer pushes only documents (*.md and files under docs/) and tests (setting checks.test_paths), and this push also changes %s" % (other[0] + (" and %d more" % (len(other) - 1) if other[1:] else ""))
+            return fence.push_text(facts, dst, may, other)
     return ""
 VALUE = ("-o", "--push-option", "--repo", "--receive-pack", "--exec")
 SHELLS = ("bash", "sh", "zsh", "dash", "ksh")
@@ -195,6 +219,14 @@ def verdict(text, where, depth=0):
             if m:
                 known[m.group(1)] = spelled(w.raw[m.end():], known)
         plain = " ".join([os.path.basename(body[0])] + body[1:]) if body else ""
+        for w in fence.changed_by(body, words.writes):
+            for path, top in places(whole(w[3:]) if w.startswith("of=") else w, where, known):
+                hit = "" if top is None else fence.wall(facts, path, state)
+                if hit and (fence.inside(fence.real(path), os.path.realpath(state)) or os.path.exists(path)):   # a new file beside the code is looked at when it is pushed
+                    return hit
+        hit = fence.not_for_a_chat(body, where, state, role)
+        if hit:
+            return hit
         seen = shell_read(body, where, known)
         if seen:
             return seen
@@ -216,14 +248,17 @@ def verdict(text, where, depth=0):
                     found = verdict(one, where, depth + 1)
                     if found:
                         return found
+        asked_to = fence.merge_asked(words)
+        if asked_to is not None:
+            hit = "a merge that skips the approval (--admin)" if "--admin" in words else fence.merge_stops(facts, asked_to, state, base_of)
+            if hit:
+                return hit
         if "gh" in names and names[0] != "git":
             rest = words[names.index("gh") + 1:]
             if rest[:1] == ["repo"] and rest[1:2] and rest[1] in ("edit", "delete", "archive", "rename") or "--visibility" in rest \
                     or any(r.startswith("--visibility=") for r in rest) \
                     or rest[:1] == ["api"] and any(r.upper() in ("DELETE", "-XDELETE", "--METHOD=DELETE") for r in rest):
                 return "a change to repository settings"
-            if rest[:2] == ["pr", "merge"] and "--admin" in rest:
-                return "a merge that skips the approval (--admin)"
         if "git" not in names or names[0] == "gh":
             continue
         rest, sub, skip = words[names.index("git") + 1:], None, False
@@ -240,6 +275,10 @@ def verdict(text, where, depth=0):
         if sub == "reset" and "--hard" in rest and state and os.path.realpath(os.path.join(start, where)) == os.path.realpath(os.path.join(start, state)):
             return ("=git reset --hard in the state folder throws away records that nobody else has. Save instead: %s/sync.sh %s \"<task and step>\". "
                     "It keeps your copy, takes the records of the others and makes yours again" % (state, role))
+        if sub == "commit" and facts:
+            hit = fence.before_work(facts, state)
+            if hit:
+                return hit
         if sub != "push":
             continue
         args, skip = [], False
@@ -282,7 +321,7 @@ def verdict(text, where, depth=0):
             if found:
                 return found
     return ""
-print(product_read() if tool != "Bash" else closed(command) if facts is None else verdict(command, start))
-' 2>/dev/null) || { printf '%s' "$INPUT" | grep -Eq 'push|(^|[^a-z])gh[^a-z]' && refuse "a command the guard could not read (write it as one plain command)"; }
+print(product_write() if tool in ("Edit", "Write", "MultiEdit", "NotebookEdit") and "fence" in globals() else product_read() if tool != "Bash" else closed(command) if facts is None else verdict(command, start))
+' <<< "$INPUT" 2>/dev/null) || { printf '%s' "$INPUT" | grep -Eq 'push|(^|[^a-z])gh[^a-z]' && refuse "a command the guard could not read (write it as one plain command)"; }
 [ -n "$VERDICT" ] && refuse "$VERDICT"
 exit 0

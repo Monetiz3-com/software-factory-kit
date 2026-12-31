@@ -7,7 +7,7 @@ No, to lead the team: you use one chat and one page. Yes, or with help, to insta
 No. A folder on your computer can be the server. Then there is no approval by a second account, and the verdict of the reviewer is the proof.
 
 **Do I need two accounts?**
-With a code host, yes. One writes, one approves. The tool refuses the approval of the author's own account.
+With a code host, yes. One writes, one approves. You can plan before the second one exists; building waits for it. The tool refuses the approval of the author's own account.
 
 **How many chats do I start?**
 Five: coordinator, product manager, one builder, one reviewer, release and docs. See [Roles](Roles.md).
@@ -16,7 +16,7 @@ Five: coordinator, product manager, one builder, one reviewer, release and docs.
 Only if you turn that on. Chats do not wake by themselves. See [Getting started](Getting-started.md), step 6. How it behaves with real chats was not measured.
 
 **What does it cost?**
-The kit is free. The chats use your Claude plan or account. Several chats use more tokens than one. The kit counts turns, not money.
+The kit is free. The chats use your Claude or Codex plan or account. Several chats use more tokens than one. `team.py usage` shows the tokens of each agent. Tell the coordinator the prices of your models, and it shows the cost too: a sum of tokens and your prices, not a bill. The team can also write down forecasts and other costs. The dashboard shows them; the kit does not check them.
 
 **A chat stopped or got very long. What now?**
 Open a new chat in the same folder and type:
@@ -44,7 +44,10 @@ Each step leaves proof. For a small task the coordinator can choose the depth `l
 It was installed and tested on one Mac, and no fault of the tool was found. In a very large project it is slower there. See "Tested" and "Known limits" on [Safety and limits](Safety-and-limits.md).
 
 **Does it work with other agent programs?**
-It is made for Claude Code: its hooks, skills and settings.
+With Claude Code and, since version 3.4, with Codex. Both use the same tasks, checks and approvals. See the [Codex setup](../../codex/README.md). Other programs are not supported.
+
+**Can Claude Code and Codex work in one team?**
+The installer can set up both (`--runtime both`). Each role folder then belongs to one of them. A team with both at work was not tested.
 
 **How do I remove it?**
 See "Remove the kit" on the usage page of the repository, `docs/USAGE.md`.

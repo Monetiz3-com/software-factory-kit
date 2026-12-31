@@ -13,6 +13,7 @@
 | Release | "Yes, this may go to the main branch." |
 | Stop and go on | "Stop for today." "Go on." |
 | Run heavy tests in the cloud | "Run the heavy tests on our CI machine, at most 20 a month." |
+| Know what is forecast | "When can we use the first part, and what will it cost to run?" |
 | Know whether it is fast | "How fast is the team, and where does work wait?" |
 
 You set up a project once, with two commands: see [the start](#a-new-project). The rest of this page is for looking things up.
@@ -24,7 +25,7 @@ You set up a project once, with two commands: see [the start](#a-new-project). T
 Two things hold for the whole page:
 
 ```bash
-KIT=../software-factory-kit-3.3.sh
+KIT=../software-factory-kit-3.5.sh
 ```
 
 - `KIT` names the installer file. It lies beside your project folder. Set it once in each new terminal, inside your project folder.
@@ -71,6 +72,23 @@ bash "$KIT" --role release-docs
 
 You see `Made the folder of ...` and `First message for its chat: You are ... Read CLAUDE.md and begin.` Start the coordinator first and alone. Stay with each new chat until it has printed `PREFLIGHT DONE`: that is when Claude Code asks for its permissions.
 
+### With Codex
+
+**You.** The same installer sets up Codex, or both:
+
+```bash
+bash "$KIT" --runtime codex . dev
+bash "$KIT" --runtime both . dev
+```
+
+Then make each role folder with the model it uses. The command prints how to start the role:
+
+```bash
+bash "$KIT" --runtime codex --role coordinator --model <model>
+```
+
+Codex asks you to trust the project and to review its five hooks. A role also needs a permission profile. The [setup guide](../codex/README.md) has each step. One role folder belongs to one program: Claude Code or Codex.
+
 ### A project that already has code
 
 **You.** The same command. Finish or put aside open changes first.
@@ -79,7 +97,7 @@ You see `Made the folder of ...` and `First message for its chat: You are ... Re
 bash "$KIT" . dev
 ```
 
-You see `KEPT your CLAUDE.md` when you have one. The kit's rules are then in `CLAUDE.kit-3.3.md`: copy them into your file, keep your own lines, delete the copy. Your `.claude/settings.json` keeps its lines, and the kit's are joined in.
+You see `KEPT your CLAUDE.md` when you have one. The kit's rules are then in `CLAUDE.kit-3.5.md`: copy them into your file, keep your own lines, delete the copy. Your `.claude/settings.json` keeps its lines, and the kit's are joined in.
 
 To keep the team rules out of your `CLAUDE.md`:
 
@@ -88,6 +106,40 @@ KIT_RULES=.claude/rules/team.md bash "$KIT" . dev
 ```
 
 If your development branch has another name, write it in place of `dev`.
+
+### What is missing before we can start
+
+**Coordinator.**
+
+```bash
+python3 ../state/team.py ready coordinator
+```
+
+You see what the plan, the building and a merge still wait for, who takes care of each, and in the last line the next step. In a new project the work waits for this list. What needs your word also stands on the dashboard. Say it in the coordinator's chat:
+
+```bash
+python3 ../state/team.py ready coordinator --topic architecture --field "choice=One server" --owner-said "One server is enough"
+```
+
+### What did it use
+
+**Coordinator.**
+
+```bash
+python3 ../state/team.py usage
+```
+
+You see the tokens of each agent and the model that answered. Tell the coordinator the prices of your models to see the cost. It is a sum of tokens and your prices, not a bill.
+
+### No reviewer yet
+
+**Coordinator.** On a code host the plan can be made before the second person has an account.
+
+```bash
+python3 ../state/team.py project coordinator --readiness
+```
+
+You see `holds the building, not the planning` behind each missing account. Builders get no work until two different accounts are recorded: `team.py project coordinator --reviewers <login>`.
 
 ### An existing task list
 
@@ -183,6 +235,100 @@ python3 ../state/team.py card coordinator 06 --title "Gift wrapping" --goal "A v
 
 You see `Card of task 06 written`. The product manager adds the acceptance list. The task starts when it is complete and a builder is free.
 
+### Plan ahead
+
+**Coordinator** or **product manager** writes down what is known before the first task exists. You see it on the dashboard:
+
+```bash
+python3 ../state/team.py note product-manager --kind first-use --text "Two weeks, if the review starts this week"
+python3 ../state/team.py note product-manager --kind risk --text "the supplier may be late"
+```
+
+Which acceptance lists are needed next, and who owes them:
+
+```bash
+python3 ../state/team.py runway
+```
+
+### Finish by a given time
+
+Say what must work, and by when. **Coordinator:**
+
+```bash
+python3 ../state/team.py release coordinator first --targets 03,R2 --owner-said "orders must be listed"
+python3 ../state/team.py deadline coordinator --release first --by "2027-02-01 18:00"
+```
+
+The first command names every task behind the goal and what is missing. The second one shows the five limits, the largest first, and the smallest change that meets the time. The time is in UTC. With fewer than 20 finished tasks you get a range only.
+
+### Bring in notes, a document or a comment
+
+Give the coordinator the text as a file. **Product manager:**
+
+```bash
+python3 ../state/team.py input product-manager --file notes.md --source "the meeting of Monday"
+python3 ../state/team.py input product-manager I1 --point 1 --as applied --where R3
+```
+
+Each point gets a receipt: `applied`, `asked` or `declined`, with the place or the reason. Addresses and long numbers are replaced before the text is stored. A newer text of the same source: add `--next-version`, and only what is new comes in.
+
+### Change a requirement in the middle of the work
+
+See first what rests on it, then change it. **Product manager:**
+
+```bash
+python3 ../state/team.py impact product-manager R3
+python3 ../state/team.py requirement product-manager --id R3 --text "the list shows the price"
+python3 ../state/team.py impact product-manager R3 --task 05 --holds "the price was there already"
+```
+
+Only the tasks that rest on the old text wait. For each one say `--holds` or `--changed`.
+
+### Repair a fault
+
+**Coordinator**, on the card, then the **builder**:
+
+```bash
+python3 ../state/team.py card coordinator 09 --bug "the sum of two orders is wrong"
+python3 ../state/team.py prove builder-1 09 --point A1 --red-on <commit where it is wrong> --commit <repair> -- <test command>
+```
+
+The report also names the cause: `--cause "..."`.
+
+With an investigator in the team, it finds the cause first, and the builder repairs on its test. **Coordinator** once, then the **investigator**:
+
+```bash
+python3 ../state/team.py role coordinator --name investigator --model opus
+python3 ../state/team.py cause investigator 09 --seen-on <commit where it is wrong> --commit <with the failing test> --text "<why it comes>" --sources src/sum.py --sure certain -- <test command>
+```
+
+### Ask how the product works
+
+Any role asks, the investigator answers from the code, and the answer comes back to who asked:
+
+```bash
+python3 ../state/team.py known builder-1 --question "Who rounds the total?"
+python3 ../state/team.py known investigator --to A1-builder-1 --answer "The page does" --sources src/page.py --sure certain
+```
+
+### See what works
+
+```bash
+python3 ../state/team.py proven
+```
+
+One line for each requirement, with the points that passed. The dashboard shows the same.
+
+### Start the next task earlier
+
+Normally a task starts when the one before it is Done. Tell the coordinator if you want it earlier. **Coordinator:**
+
+```bash
+python3 ../state/team.py setting coordinator --key work.needs_from --value pass
+```
+
+`pass` starts it after the PASS, `review` already after the report. `done` is the normal order. The merge still waits for the task before it.
+
 ### Take a task back
 
 Tell the coordinator. It records your decision, then cancels the card. The first command prints a number, here `D2`, and the second names it:
@@ -202,6 +348,14 @@ python3 ../state/team.py owner coordinator --answer <question id> --text "Right,
 ```
 
 The first command prints the question id. You see the question on the dashboard under "Waiting for you" until it is answered.
+
+To be asked less often, tell the coordinator. It can close a question with a decision you made before (`--answer <id> --covered-by D3`), name a day on which the default is taken unless you object (`--object-by "2027-02-01 18:00"`), and put questions that belong together into one proposal (`--group looks`). You settle a proposal with one word:
+
+```bash
+python3 ../state/team.py owner coordinator --answer-group looks --verdict approve --text "Yes, all of it"
+```
+
+Money, permissions and the main branch are never settled this way.
 
 ### Approve
 
@@ -339,7 +493,9 @@ TEAM_STATE_DIR="$(cd .. && pwd)/blog-state" bash "$KIT" --team ../blog-team . de
 ../state/run.sh ../team 40 20
 ```
 
-The numbers are the most turns and the most US dollars. You see `turn 1: ...` for each turn it starts. It ends at the limit of turns or money. When nothing moves, it waits for a rest or a usage limit that ends at a known time. Otherwise it stops and says what a person has to do. Turns cost money. The money limit relies on the cost that Claude Code reports, and it was tested only with a stand-in.
+The numbers are the most turns and the most US dollars. You see `turn 1: ...` for each turn it starts. It ends at the limit of turns or money. When nothing moves, it waits for a rest or a usage limit that ends at a known time. Otherwise it stops and says what a person has to do. With Codex, use the launcher from the [setup guide](../codex/README.md) instead; it takes a number of turns and no sum of money.
+
+Turns cost money. The money limit relies on the cost that Claude Code reports, and it was tested only with a stand-in.
 
 ## Remove the kit
 

@@ -38,8 +38,14 @@ class GitHub:
         self.at = f"repos/{repository}"
 
     def ask(self, path, *more, given=None, plain=False):
+        return self.query(f"{self.at}{path}", *more, given=given, plain=plain)
+
+    def login(self):
+        return self.query("user").get("login")
+
+    def query(self, endpoint, *more, given=None, plain=False):
         try:
-            got = subprocess.run(["gh", "api", f"{self.at}{path}", *more], input=given, stdin=None if given is not None else subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
+            got = subprocess.run(["gh", "api", endpoint, *more], input=given, stdin=None if given is not None else subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
         except FileNotFoundError:
             raise NoAnswer("the program gh is not on this computer")
         except subprocess.TimeoutExpired:

@@ -26,7 +26,7 @@ This page explains the design. [Build flow](BUILD-FLOW.md) follows a task throug
 | Plan and settings | What may start and why not; every setting in one table | The coordinator; the product manager for requirements, components and lists |
 | Checks | Your project's own test commands, run through one queue on each computer, or on a CI machine for exactly one commit; a run is recorded for a version of the code, so it need not be repeated | The coordinator names them; reviewer, merger and quality run the full set, unless you set `checks.full_by` |
 | Views | The brief, the cycle, the plan report, the doctor, the dashboard | Nobody: they are built, never edited |
-| Hooks | Small scripts that Claude Code runs around a turn | The installer places them; no agent edits them |
+| Hooks | Small scripts that Claude Code or Codex runs around a turn | The installer places them; no agent edits them |
 | Install and upgrade | One script for both | You start it |
 | Runner and local marks | Optional loop that starts turns without a person; notes that stay on one computer | You start it |
 
@@ -37,7 +37,7 @@ flowchart TB
     STATE[state: branch team-state]
     HK{{hooks in code/.claude}}
   end
-  CHAT[Claude Code chat] --> HK
+  CHAT[Claude Code or Codex chat] --> HK
   HK --> TOOL[state/team.py]
   TOOL -- writes a checked record --> STATE
   STATE -- sync.sh --> SERVER[(Server of the repository)]
@@ -46,6 +46,19 @@ flowchart TB
   CODE -- git push --> SERVER
   STATE --> VIEW[Dashboard and board]
 ```
+
+## Claude Code and Codex
+
+The records, the tool, the skills and the rules are the same for both. Only the thin layer around a chat differs.
+
+| | Claude Code | Codex |
+|---|---|---|
+| Project rules | `CLAUDE.md` | `AGENTS.md` leads to the same rules |
+| Hooks and skills | `.claude/` | `.codex/` and `.agents/`, which use the same scripts and skills |
+| Start of a role | Open its folder, type the first message | `.codex/start-role`, with a permission profile that you review |
+| Turns without a person | `run.sh`, up to a number of turns or a sum of money | `start-role --max-turns`, up to a number of turns. A sum of money is refused |
+
+`--runtime claude`, `codex` or `both` chooses at the install. A role folder belongs to one of the two. The steps for Codex are in the [setup guide](../codex/README.md).
 
 ## The folders
 
@@ -78,6 +91,7 @@ Every chat is the same kind of agent. A role adds a skill file, a model and righ
 | Merger | optional | Merges verified work and records it. Without it, the coordinator merges | writes code, approves |
 | Quality (`qa`) | optional | Tests the whole product across tasks | fixes code, approves a merge |
 | Infrastructure (`infra`) | optional | Owns what the software runs on | creates or deletes a paid resource without your recorded yes |
+| Investigator (`investigator`) | optional | Finds causes, answers questions about the code with sources | repairs code, builds, reviews |
 
 An agent is always in one of seven states: not started, ready, working, waiting, paused, stalled, replaced. The tool works the state out from the records.
 
@@ -117,6 +131,20 @@ Agents do not write to each other freely. A message is a record with a type. A r
 
 The records grow for as long as the project lives. A command that reads all of them again gets slower every week, so each folder keeps, on its own computer, what it has read (`.kept/`). A file is read again only when it changed. The check of a save never uses this copy: it reads the records themselves.
 
+## Work that stands on other work
+
+As a rule a task starts when the tasks it needs are Done. The setting `work.needs_from` can let it start earlier: at the PASS (`pass`) or at the report (`review`) of the task before it. Then three rules hold:
+
+- The card records the exact commit to build on (`stands_on`), and the builder reads it at the start.
+- The upper task is merged only when the lower one has a PASS that counts. The tool looks in git for refused work that would come along.
+- At most three unfinished tasks stand on each other (`work.stack_max`).
+
+Two tasks may change the same file only when the coordinator has recorded the file, the change and the order. The second is checked again on the merged work of the first.
+
+## Saving at the same time
+
+The roles on one computer save one after the other, in the order in which they came. A save waits up to 15 minutes for its turn. After that it stops and says so, and the next save takes the work along. This queue knows only its own computer. Between computers, a save that comes second joins the records of the first and checks again.
+
 ## The hooks
 
 | When | What the hook does |
@@ -131,7 +159,9 @@ The hooks work in a folder that holds a role. A folder you did not mark as trust
 
 ## The scheduler
 
-With the setting `schedule` on `auto`, which a new install has, the tool makes the routine moves inside the command of the role that did the work, and a save starts what is ready. The scheduler never merges and never decides. It starts no card that needs a person, no card that is not complete, and nothing during a pause. After an upgrade it is off until the coordinator turns it on.
+With the setting `schedule` on `auto`, which a new install has, the tool makes the routine moves inside the command of the role that did the work, and a save starts what is ready. The scheduler never merges and never decides. It starts no card that needs a person, no card that is not complete, and nothing during a pause. After an upgrade from a version before 3.1 it is off until the coordinator turns it on.
+
+An acceptance list is asked for early: as soon as at most two tasks that nobody has begun stand before its card (`lists.ahead`). When an open turn has given no sign for 15 minutes and new work came in, its chat is due to be woken.
 
 ## The dashboard
 

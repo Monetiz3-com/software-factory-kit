@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+"""Start one registered role or drain due work across this computer's Codex roles."""
+import argparse
+import fcntl
+import hashlib
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+
+def output(cwd, *cmd):
+    return subprocess.check_output(cmd, cwd=cwd, text=True).strip()
+
+
+def common_dir(folder):
+    return (folder / output(folder, "git", "rev-parse", "--git-common-dir")).resolve()
+
+
+def require_hooks(code):
+    """Query the same Codex configuration and trust store the next CLI run will use."""
+    requests = [
+        {"id": 1, "method": "initialize", "params": {
+            "clientInfo": {"name": "factory", "version": "1"}, "capabilities": {"experimentalApi": True}}},
+        {"id": 2, "method": "hooks/list", "params": {"cwds": [str(code)]}}]
+    with subprocess.Popen(["codex", "app-server"], cwd=code, stdin=subprocess.PIPE,
+                          stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True) as server:
+        try:
+            for request in requests:
+                server.stdin.write(json.dumps(request) + "\n")
+                server.stdin.flush()
+                for line in server.stdout:
+                    reply = json.loads(line)
+                    if reply.get("id") == request["id"]:
+                        break
+                else:
+                    raise ValueError("Codex app-server closed during hook inspection.")
+                if "error" in reply:
+                    raise ValueError(f"Codex hook inspection failed: {reply['error']}")
+            entry, = reply["result"]["data"]
+        finally:
+            server.terminate()
+    if entry["errors"]:
+        raise ValueError("Codex could not load the project configuration: " +
+                         "; ".join(e["message"] for e in entry["errors"]))
+    expected = {"sessionStart", "userPromptSubmit", "preToolUse", "stop", "preCompact"}
+    trusted = {h["eventName"] for h in entry["hooks"]
+               if Path(h["sourcePath"]) == code / ".codex/hooks.json" and
+               h.get("command", "") == ('python3 "$(git rev-parse --show-toplevel)/.codex/factory-hook.py" ' +
+                                               h["eventName"][0].upper() + h["eventName"][1:]) and
+               h["enabled"] and h["trustStatus"] in ("managed", "trusted")}
+    if expected != trusted or entry["errors"]:
+        raise ValueError(f"Open codex --cd {str(code)!r}, trust the project, review and enable "
+                         "its five factory hooks in /hooks, exit and restart the role.")
+
+
+def inspect(code):
+    manifest = json.loads((code / ".codex/factory-managed.json").read_text())
+    for name, digest in manifest.items():
+        if hashlib.sha256((code / name).read_bytes()).hexdigest() != digest:
+            raise ValueError(f"Managed Codex file differs: {name}")
+    for source in (code / ".claude/skills").glob("*/SKILL.md"):
+        link = code / ".agents/skills" / source.parent.name / "SKILL.md"
+        if link.resolve() != source.resolve():
+            raise ValueError(f"Shared skill link differs: {link}")
+    require_hooks(code)
+
+
+def launch(folder, expected_model=None, due=False, turn=None):
+    folder = folder.resolve()
+    code, state = folder / "code", folder / "state"
+    if not (code / ".codex/hooks.json").is_file() or common_dir(code) != common_dir(state):
+        raise ValueError(f"Role needs its own installed code and linked state worktrees: {folder}")
+    if output(state, "git", "symbolic-ref", "--short", "HEAD") != "team-state":
+        raise ValueError("State must be on team-state.")
+    role = (state / ".role").read_text().strip()
+    if role != folder.name:
+        raise ValueError(f"Folder {folder} holds a different role: {role}")
+    with (folder / ".codex-turn.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            print(f"{role} already has an active turn.")
+            return False
+        subprocess.run(["git", "pull", "--ff-only", "origin", "team-state"], cwd=state, check=True)
+        cfg = json.loads((state / "config.json").read_text())
+        model = cfg.get("roles", {}).get(role, {}).get("model")
+        if not model or expected_model and expected_model != model:
+            raise ValueError(f"{role}: registered model is {model!r}. Check team.py role.")
+        env = os.environ.copy()
+        for key in ("TEAM_ROLE", "TEAM_STATE_DIR", "CLAUDE_PROJECT_DIR"):
+            env.pop(key, None)
+        team = [sys.executable, str(state / "team.py")]
+        kind = subprocess.check_output([*team, "role-kind", "--name", role], cwd=code, env=env, text=True).strip()
+        skill = "release-docs" if kind == "documents" else kind
+        if kind == "other":
+            skill = role
+        for name in (skill, "task-loop"):
+            if not (code / ".agents/skills" / name / "SKILL.md").is_file():
+                raise ValueError(f"Missing installed skill {name} in {code}")
+        prompt = (f"You are {role}. Read AGENTS.md, .agents/skills/{skill}/SKILL.md and "
+                  ".agents/skills/task-loop/SKILL.md. Use ../state/team.py and ../state/sync.sh.")
+        cmd = ["codex"]
+        stamp = folder / ".codex-last-due"
+        fingerprint = None
+        if due:
+            brief = subprocess.run([*team, "due", role], cwd=code, env=env, text=True, stdout=subprocess.PIPE)
+            if brief.returncode == 0 or brief.stdout.startswith(("PAUSED by the owner", "RESTS ")):
+                if stamp.exists():
+                    stamp.unlink()
+                print(brief.stdout.strip() or f"{role}: no work due.")
+                return False
+            if brief.returncode != 3:
+                raise ValueError(f"team.py due failed for {role} ({brief.returncode})")
+            items = sorted(line for line in brief.stdout.splitlines() if line.startswith("DUE "))
+            fingerprint = hashlib.sha256("\n".join(items).encode()).hexdigest()
+            if stamp.exists() and stamp.read_text() == fingerprint:
+                print(f"{role}: already handled this wake. Inspect the role if work is still due.")
+                return False
+            again = subprocess.run([*team, "again", role], cwd=code, env=env, text=True, input=brief.stdout, stdout=subprocess.PIPE)
+            if again.returncode:   # the same duties again and nothing moved: it waits, and after the third time the coordinator is told
+                print(again.stdout.strip() or f"{role}: team.py again failed ({again.returncode})")
+                if again.stdout.startswith("HELD ") and subprocess.run([str(state / "sync.sh"), role], cwd=code, env=env, stdout=subprocess.DEVNULL).returncode:
+                    print(f"{role}: that it is held could not be shared; it is tried again at the next wake.")
+                return False
+            prompt += "\nAct on the due items, save, and end this turn.\n" + brief.stdout
+        if due or turn:
+            cmd.append("exec")
+        if turn:
+            prompt += "\n" + turn
+        inspect(code)
+        profile = env.get("FACTORY_PERMISSION_PROFILE")
+        if profile:
+            profile = profile.replace("{role}", role)
+            if profile.startswith(":"):
+                raise ValueError("Use an operator-configured named permission profile")
+            cmd.extend(["-c", "default_permissions=" + json.dumps(profile)])
+        else:
+            cmd.extend(["--sandbox", "workspace-write", "--add-dir", str(state)])
+        scratch = folder / "tmp"
+        scratch.mkdir(mode=0o700, exist_ok=True)
+        env["TMPDIR"] = str(scratch)
+        cmd.extend(["-c", "shell_environment_policy.set.TMPDIR=" + json.dumps(str(scratch))])
+        cmd.extend(["--cd", str(code),
+                    "--model", model, prompt])
+        subprocess.run(cmd, cwd=code, env=env, check=True, pass_fds=(lock.fileno(),),
+                       stdin=subprocess.DEVNULL if due or turn else None)
+        if fingerprint:
+            stamp.write_text(fingerprint)
+        return True
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("folder", type=Path)
+    parser.add_argument("model", nargs="?", help="optional check against the registered model")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--doctor", action="store_true", help="inspect installed files and effective hook trust")
+    mode.add_argument("--due", action="store_true")
+    mode.add_argument("--turn", metavar="BRIEF")
+    mode.add_argument("--max-turns", type=int, help="scan a team and start at most this many model turns")
+    parser.add_argument("--max-usd", "--max-budget-usd", help=argparse.SUPPRESS)
+    args = parser.parse_args()
+    if args.max_usd is not None:
+        parser.error("Codex cannot enforce a USD ceiling. Cost is unknown.")
+    if args.doctor:
+        inspect((args.folder / "code").resolve())
+        print("Shared skill links, managed adapters and five effective project hooks checked. "
+              "Confirm sandbox writes with the role preflight and a state save.")
+        return
+    if args.max_turns is None:
+        launch(args.folder, args.model, args.due, args.turn)
+        return
+    if args.max_turns < 1 or args.model:
+        parser.error("use TEAM --max-turns POSITIVE_INTEGER")
+    roles = sorted(p for p in args.folder.iterdir() if (p / ".codex-role").is_file())
+    if not roles:
+        parser.error("No Codex roles registered here. Run codex/setup --role first.")
+    used = 0
+    while used < args.max_turns:
+        before = used
+        for role in roles:
+            used += launch(role, due=True)
+            if used == args.max_turns:
+                break
+        if used == before:
+            break
+    print(f"Finished {used} Codex turns. USD cost unknown.")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+        sys.exit(f"Codex role stopped: {exc}")

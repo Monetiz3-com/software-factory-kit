@@ -56,13 +56,14 @@ def depth_lines():
 GROUPS["depth"] = (depth_setting, depth_lines)
 
 
-RISKS = {"money": "money", "data": "data that cannot be made again", "machine": "the machines the product runs on", "access": "who may do or see what"}
+RISKS = {"money": "money", "data": "data that cannot be made again", "machine": "the machines the product runs on", "access": "who may do or see what", "tenant": "what keeps one company from the data of another",
+         "erase": "what is deleted for good", "migration": "the change of stored data to a new form", "truth": "whether a statement holds to its source"}
 
 
 def risk_setting(parts, value):
     """The check of a key risk.<word>."""
     if len(parts) != 2 or parts[1] not in RISKS or not isinstance(value, list) or not all(isinstance(x, str) and x.strip() for x in value):
-        raise Refused(f"A risk is set as risk.<{'|'.join(RISKS)}> with a list of paths, component:<name> and trait:<name>: --value '[\"src/pay\", \"component:billing\", \"trait:secret\"]'")
+        raise Refused(f"A risk is set as risk.<{'|'.join(RISKS)}> with a list of paths, component:<name>, trait:<name> and word:<a word of an acceptance point>: --value '[\"src/pay\", \"component:billing\", \"trait:secret\"]'")
 
 
 def risk_lines():
@@ -87,6 +88,8 @@ def touches(card, places):
             hit = name in (card.get("components") or []) or any(inside(p, x.rstrip("/*")) for p in paths for x in parts)
         elif kind == "trait":
             hit = os.path.exists(kept) and name in (load(kept).get("traits") or [])
+        elif kind == "word":   # it speaks of one point and not of the card (team_weight)
+            hit = False
         else:
             hit = any(inside(p, place.strip("/")) for p in paths)
         if hit:
@@ -133,6 +136,16 @@ def duties(card):
     """The duties of this card, one line each, for show and the brief."""
     depth = depth_of(card)
     return [f"{DUTIES[d][0]}: {DUTIES[d][1 + DEPTHS.index(depth)] if applies(card, d) else 'not at this depth'}" for d in DUTIES]
+
+
+def needs_face(card):
+    """The tasks whose interface is enough for this card to begin (--needs-interface)."""
+    return list(card.get("needs_interface") or [])
+
+
+def ends_after(card):
+    """The tasks that must be Done before this card is closed, though it may begin before them: --passes-after and --needs-interface."""
+    return [*(card.get("passes_after") or []), *needs_face(card)]
 
 
 def strict(card):
