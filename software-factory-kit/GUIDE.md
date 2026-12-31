@@ -97,7 +97,7 @@ Version 3.1.1 repairs what the first two real projects met. No rule was dropped:
 - **The reader of a design is the reviewer with the least before it,** an agreed interface (`--passes-after`) is enough for `--uses`, and one command starts a card.
 - **The never list knows the commands that rent graphics processors.**
 - **A part that nobody can reach is not called finished.** `team.py card coordinator NN --reach` names the command, page or call that leads to it, or the task that will connect it (`"not yet: <task>"`). That task gets no PASS without an entry, and the cycle and the goal name the part until then. With `work.reach = must` every code card says it.
-- **Work may start on reported code** where the project wants it: `work.needs_from = review`.
+- **Work may start on reported code** where the project wants it: `work.needs_from = review`. A task that was built so is merged only when the task below it has its PASS; its builder hears at once when that task is sent back.
 - **Old messages are closed in one command:** `team.py ack <role> --before <day>`. Questions stay open.
 - **A full disk is measured,** and no longer read from the words that a test prints.
 - **Refusals name the way on:** a second reader that found a defect or read the list, an answer without an effect, a card given to a reviewer to build, a pull request that is assigned twice.
@@ -8818,6 +8818,64 @@ tq coordinator setting coordinator --key checks.list_probe --value "echo x >> '$
 lacks "no hook of the kit names a folder of this computer: a project that forbids such names can keep it" "/tmp/" cat "$RULES"/hooks/session-start.sh "$RULES"/hooks/lib.sh "$RULES"/hooks/turn-start.sh "$RULES"/hooks/stop-check.sh "$RULES"/hooks/pre-compact.sh
 whole; fi
 
+if part 54; then
+echo; echo "--- 3.3.1: a task that was built on the reported code of another one brings nothing along that no reviewer accepted"
+TMP="$TMP/p54"; mkdir "$TMP"; code30; BASE54="$(dev30)"
+up54() { g30 checkout -q -B "t$1" "$3"; printf '%s' "$4" > "$K30/$2"; g30 add -A; g30 commit -qm "Task $1"; g30 push -q -f origin "t$1" 2>/dev/null; }   # up54 <task> <file> <built on> <text>
+no54() { # no54 <task> : build, report, NOT PASS
+  local V; V="$(g30 rev-parse "t$1")"; tq builder-1 start builder-1 "$1"; tq builder-1 status builder-1 --task "$1" --step "2 Confirm pickup" --doing plan --next build; tq builder-1 card builder-1 "$1" --step "3 Report"
+  tq builder-1 checked builder-1 "$1" --commit "$V" --result pass --command quick --minutes 1 --root "$K30" --run "commit=$V"
+  tq builder-1 finish builder-1 --task "$1" --result done --subject "the report is posted" --well built --ref commit="$V" --body R --attacked "many callers" --not-attacked "a broken stream" --faults "planted=3 caught=3 chosen-by=reviewer-1"; sq builder-1
+  if [ -n "${2:-}" ]; then return 0; fi
+  tq reviewer-1 verify reviewer-1 "$1" --id A1 --passes no --evidence e --commit "$V"; t reviewer-1 finish reviewer-1 --task "$1" --result "NOT PASS" --subject "one defect found" --well ran --ref commit="$V" --defect "acceptance: the output is wrong" --body N; s reviewer-1; }
+fix54() { # fix54 <task> : the repaired commit is reported and passes
+  local V; V="$(g30 rev-parse "t$1")"; tq builder-1 checked builder-1 "$1" --commit "$V" --result pass --command quick --minutes 1 --root "$K30" --run "commit=$V"
+  tq builder-1 finish builder-1 --task "$1" --result done --subject "the defect is repaired" --well built --ref commit="$V" --body R --fixed "1=repaired"; sq builder-1
+  tq reviewer-1 verify reviewer-1 "$1" --id A1 --passes yes --evidence e --commit "$V"; t reviewer-1 finish reviewer-1 --task "$1" --result PASS --subject "every point passes" --well ran --ref commit="$V" --attacked "a caller that hangs" --body V; sq reviewer-1; }
+bad54() { git -C "$TMP/g30code.git" show dev:f04 2>/dev/null | grep -c "wrong"; }
+told54() { python3 - "$C/coordinator" "$1" <<'PY'
+import glob, json, sys
+for p in sorted(glob.glob(sys.argv[1] + "/messages/*.json")):
+    m = json.load(open(p))
+    if m["to"] == sys.argv[2] and m["refs"].get("for") == "below":
+        print("TOLD", m["task"], m["subject"])
+PY
+}
+for HOW54 in needs passes-after; do
+  team "s54$HOW54" g30t; g30 push -q -f origin "$BASE54:refs/heads/dev" 2>/dev/null; tq coordinator setting coordinator --key work.needs_from --value review; tq coordinator card coordinator 05 "--$HOW54" 04; sq coordinator
+  work30 04 f04 "wrong"; no54 04 only-report; up54 05 f05 t04 "text of 05"; W54="$(g30 rev-parse t04)"
+  tq builder-2 start builder-2 05; V54="$(g30 rev-parse t05)"; tq coordinator card coordinator 05 --status "In progress" --step "2 Confirm pickup" --held-by builder-2 --next build; tq coordinator send coordinator --to builder-2 --type assign --task 05 --subject "Task 05 is yours"; sq coordinator
+  tq reviewer-1 verify reviewer-1 04 --id A1 --passes no --evidence e --commit "$W54"; t reviewer-1 finish reviewer-1 --task 04 --result "NOT PASS" --subject "one defect found" --well ran --ref commit="$W54" --defect "acceptance: the output is wrong" --body N > "$TMP/o"; s reviewer-1 > "$TMP/save54"
+  has "$HOW54: the task below got a NOT PASS: the command says who was told" "^builder-2 was told: task 05 was built on task 04, which got a NOT PASS" cat "$TMP/o"; pull coordinator
+  has "... its builder has the message" "^TOLD 05 Task 04, on which task 05 was built, got a NOT PASS" told54 builder-2; lacks "... and the save takes it" "REFUSED\|NOT SHARED" cat "$TMP/save54"
+  tq builder-2 status builder-2 --task 05 --step "2 Confirm pickup" --doing plan --next build; tq builder-2 card builder-2 05 --step "3 Report"; tq builder-2 checked builder-2 05 --commit "$V54" --result pass --command quick --minutes 1 --root "$K30" --run "commit=$V54"
+  tq builder-2 finish builder-2 --task 05 --result done --subject "the report is posted" --well built --ref commit="$V54" --body R --attacked "many callers" --not-attacked "a broken stream" --faults "planted=3 caught=3 chosen-by=reviewer-1"; sq builder-2
+  tq reviewer-1 verify reviewer-1 05 --id A1 --passes yes --evidence e --commit "$V54"; tq reviewer-1 finish reviewer-1 --task 05 --result PASS --subject "every point passes" --well ran --ref commit="$V54" --attacked "a caller that hangs" --body V; sq reviewer-1; pull coordinator
+  if [ "$HOW54" = needs ]; then   # known from the records alone; with an agreed interface git has to say it, and the folder of the records has no code beside it here
+    has "... the task above has its PASS, and it waits with the coordinator" "^CARD 05: In review | 6 Close | coordinator" card 05
+    has "... the coordinator hears why" "WAITS 05: it has its PASS and is not merged yet: .*task 04, which has no PASS that counts" t coordinator route coordinator --all
+  fi
+  cand30 > "$TMP/g30cand" 2>&1; has "... no candidate takes it" "^LEFT OUT task 05: .*task 04, which has no PASS that counts" cat "$TMP/g30cand"
+  M54="$(g30 commit-tree "t05^{tree}" -p "$BASE54" -p t05 -m by-hand)"
+  has "... and no merge by hand is recorded" "^REFUSED Task 05 cannot be recorded as merged: .*task 04, which has no PASS that counts" t merger landed merger 05 --branch dev --commit "$M54" --root "$K30"
+  team "k54$HOW54" "s54$HOW54"
+  # the repair stands on the commit that was sent back: both go together, the one below first
+  up54 04 f04 t04 "right"; fix54 04; pull merger; cand30 > "$TMP/g30cand" 2>&1; has "... the repair passed: both are joined, the one below first, though the other one passed before it" "with task 04,05, one merge commit" cat "$TMP/g30cand"
+  cand30 05 > "$TMP/o" 2>&1; has "... the one above alone is not joined" "^LEFT OUT task 05: it was built on task 04, which passed on .* and is merged before it or with it" cat "$TMP/o"; cand30 > "$TMP/g30cand" 2>&1; green30 04,05 pass >/dev/null
+  has "... they land" "^COMPLETE: dev holds every accepted task" cand30 --move; has "... without the text that was sent back" "^0$" bad54; sq merger
+  team "l54$HOW54" "s54$HOW54"; g30 push -q -f origin "$BASE54:refs/heads/dev" 2>/dev/null
+  if [ "$HOW54" = needs ]; then   # the repair is a commit that does not hold the one sent back: the task above would bring that one all the same
+    work30 04 f04 "right"; fix54 04; pull merger; cand30 > "$TMP/g30cand" 2>&1
+    has "... a repair made anew: the task above still holds the commit that was sent back, so it goes back to its builder" "^LEFT OUT task 05: .*holds commit .* of task 04, and task 04 was accepted on .*, which is not built on that one" cat "$TMP/g30cand"
+    has "... and the one below lands alone" "with task 04, one merge commit" cat "$TMP/g30cand"; sq merger; pull coordinator; has "... its card is with its builder" "^CARD 05: In progress | 3 Report | builder-2" card 05
+  else
+    g30 checkout -q "$W54"; g30 branch -q -f t04 "$W54"; up54 04 f04 t04 "right"; fix54 04; tq coordinator retract coordinator 04 --reason "a second look found a defect" > /dev/null; sq coordinator; pull merger
+    has "... a PASS that is taken back: the builder of the task above hears it too" "^TOLD 05 .* lost its PASS" told54 builder-2
+    cand30 > "$TMP/g30cand" 2>&1; has "... and it is not joined" "^LEFT OUT task 05: .*task 04, which has no PASS that counts" cat "$TMP/g30cand"
+  fi
+done
+whole; fi
+
 [ -z "${ATTACK_PART:-}" ] || { [ -z "$WHOLE" ] || echo "$N $FAIL $BUSY counted"; exit 0; }
 echo; busy_said
 echo "$N cases, $FAIL failed."
@@ -15202,13 +15260,15 @@ def cmd_verify(a):
 """Does a joined commit hold the reported work of a task unchanged? Finished tasks are often joined on one commit before they are verified or merged.
 Nobody has to confirm that a second time where git can show it: the commit descends from the reported one, everything else in it is
 the reported work of other tasks, and every join is the one git makes by itself. A line that a hand added on the way, or a commit
-that no report names, ends that: then the builder names the new commit, as before. The one answer, for the verdict and for the merge record."""
+that no report names, ends that: then the builder names the new commit, as before. The one answer, for the verdict and for the merge record.
+Also here: what a task brings along that no reviewer accepted. A task may start on the reported code of another one, so its own PASS can stand on work that was sent back."""
 from team_content import at_hand
-from team_core import KEPT, ROOT, cancelled, load, on, records
-from team_evid import builder_of, reported, same, verdicts, verified
+from team_core import KEPT, ROOT, cancelled, finished, load, on, over, records
+from team_evid import builder_of, reported, returned, same, thread, verdicts, verified
+from team_inbox import assign
 from team_joined import branch_tip
 from team_land import git, repository, tree_on
-from team_life import CLOSE, stage_of
+from team_life import CLOSE, PICKUP, REPORT, SETTLE, VERIFY, stage_of
 
 
 def full(root, name):
@@ -15277,8 +15337,79 @@ def alone(task, joined, root=None):
     return ""
 
 
+FIRST, WAIT, BACK = "goes first", "waits", "goes back"   # what a task does whose commit brings the work of another one along
+
+
+def named_in(card):
+    """The commits on which this task was reported or judged. Of a merged task only those up to its PASS: what came later belongs to another request."""
+    said, task = thread(card["task"]), card["task"]
+    end = verdicts(task)[-1:] if KEPT.of("landed", task) else []
+    judged = lambda m: m["type"] == "handover" and (m.get("result") in ("PASS", "NOT PASS") or m["from"] == builder_of(card))
+    return {m["refs"]["commit"] for m in said if (m.get("refs") or {}).get("commit") and (judged(m) or m["refs"].get("replaces")) and (not end or m.get("seq", 0) <= end[0].get("seq", 0))}
+
+
+def accepted_on(card):
+    """The commits on which the work of this task was accepted: those of a PASS that still counts, or of its merge. Empty when no PASS counts."""
+    task, seen = card["task"], verdicts(card["task"])
+    merges = KEPT.of("landed", task)
+    if not seen or seen[-1]["result"] != "PASS" or not merges and (stage_of(card) != CLOSE or returned(card)):
+        return set()
+    return {x for x in (verified(task), seen[-1]["refs"].get("commit"), (seen[-1].get("joined") or {}).get("reported")) if x}
+
+
+def early(card):
+    """The needs that this task was built on before they were Done (work.needs_from = review)."""
+    from team_settings import setting
+    return [n for n in card.get("needs") or [] if n != "none"] if setting("work").get("needs_from") == "review" else []
+
+
+def unjudged(card, root=None, head=None, base=None, merged=False):
+    """(what this task does, why) when merging `head` into `base` would bring work of another task that no reviewer accepted; ("", "") when it brings none.
+    FIRST: the other task passed and is merged before it. WAIT: the other task has no PASS that counts. BACK: the commit holds a version of the other
+    task that is not part of what was accepted, and only its builder takes that out. `merged`: it is on the branch already, so a merged other task is enough."""
+    cards = {c["task"]: c for c in records("card") if c["task"] != card["task"] and not cancelled(c)}
+    for n in early(card):
+        if n in cards and not finished(cards[n]) and not KEPT.of("landed", n) and not accepted_on(cards[n]):
+            return WAIT, f"it was built on the reported code of task {n}, which has no PASS that counts. Task {n} gets its PASS first"
+    root = root or repository(None)
+    one, two = full(root, head or verified(card["task"])), full(root, base or (root and branch_tip(root)))
+    if not one or not two:
+        return "", ""
+    brought = {c[:7]: c for c in (git(root, "rev-list", one, f"^{two}") or "").split()}
+    found, first = [], ("", "")
+    for task, other in cards.items():
+        ids = {brought[x[:7].lower()] for x in named_in(other) if x[:7].lower() in brought and same(x, brought[x[:7].lower()])}
+        if ids and not (merged and KEPT.of("landed", task)):
+            found.append((task, other, ids))
+    for task, other, ids in found:
+        good = [g for g in (full(root, x) for x in sorted(accepted_on(other))) if g]
+        left = sorted(c for c in ids if not any(c == g or inside(root, c, g) for g in good))
+        if not good:
+            return WAIT, f"its commit {one[:12]} holds commit {min(ids)[:12]} of task {task}, which has no PASS that counts. Task {task} gets its PASS first"
+        if left:
+            return BACK, (f"its commit {one[:12]} holds commit {left[0][:12]} of task {task}, and task {task} was accepted on {good[0][:12]}, which is not built on that one. "
+                          f"Its builder puts its own commits on the accepted work, without {left[0][:12]}, and reports the new commit")
+        if not KEPT.of("landed", task) and not any(inside(root, g, one) for g in good):
+            first = FIRST, f"it was built on task {task}, which passed on {good[0][:12]} and is merged before it or with it"
+    return first
+
+
+def tell_above(role, task, why):
+    """The work of this task was sent back, or its PASS was taken back: every builder whose open task was built on it hears so at once."""
+    last = verdicts(task)[-1]
+    for card in records("card"):
+        who = builder_of(card)
+        if task not in [*early(card), *(card.get("passes_after") or [])] or over(card) or stage_of(card) not in (PICKUP, REPORT, SETTLE, VERIFY, CLOSE) or KEPT.of("landed", card["task"]) or who in (None, role):
+            continue
+        assign(role, who, card["task"], f"Task {task}, on which task {card['task']} was built, {why}: read what follows, then acknowledge this message", {"for": "below", "cites": last["id"]},
+               body=f"Task {card['task']} is not merged before task {task} has a PASS. Go on with your own part. Join the next commit that the builder of task {task} reports, and look whether your part still fits it.")
+        print(f"{who} was told: task {card['task']} was built on task {task}, which {why}.")
+
+
 on("carried", carried)
 on("joined-waits", alone)
+on("unjudged", unjudged)
+on("fell", tell_above)
 ```
 
 ## `team_chart.py`
@@ -20473,8 +20604,7 @@ def landed_ready(a):
     if not crit or not all(c["passes"] for c in crit) or len({c.get("commit") for c in crit}) != 1:
         raise Refused(f"Task {a.task} has no PASS on one commit. Only verified work is merged")
     cfg = settings()
-    from team_evid import stale_pass
-    from team_evid import verdicts
+    from team_evid import stale_pass, verdicts
     why = close_problem(cfg, a.task) or stale_pass(a.task, a.root)
     if why:
         raise Refused(why.replace("cannot close", "cannot be merged"))
@@ -20495,6 +20625,9 @@ def landed_ready(a):
     root = repository(a.root)
     there = root and git(root, "rev-parse", "--verify", "-q", a.commit + "^{commit}")
     sides = (git(root, "rev-list", "--parents", "-n", "1", there) or "").split()[1:] if there else []
+    below = "" if before or not first else next((why for kind, why in emit("unjudged", card, root, proof["head"], a.base or next(iter(sides), None), merged=not getattr(a, "held", None)) if kind), "")
+    if below:
+        raise Refused(f"Task {a.task} cannot be recorded as merged: {below}")
     sides += [proof["head"]] if len(sides) == 1 and not before and git(root, "rev-parse", "--verify", "-q", (proof.get("head") or "-") + "^{commit}") else []   # a squash names one side only
     lack = join_lack(root, there, None if before else [*tasks, *(proof.get("joined") or {}).get("with", {})], sides, a.task) if sides else ""
     if lack:
@@ -21367,6 +21500,9 @@ def not_ready(root, card, commit):
     from team_settings import settings
     dev, _ = branch_names()
     why = hold_text(card) or close_problem(settings(), card["task"]) or stale_pass(card["task"], root)
+    kind, below = ("", "") if why else next(iter(emit("unjudged", card, root, commit)), ("", ""))
+    if kind in ("waits", "goes back"):   # one that only has to go after another one is put in order by the candidate
+        return below, kind == "goes back"
     late = "" if why else base_problem(Namespace(task=card["task"], branch=dev, commit=commit, head=commit, root=root), commit) or ""
     return why or late, bool(late) and git(root, "rev-parse", "--verify", "-q", commit + "^{commit}") is not None
 
@@ -27492,7 +27628,7 @@ def usage_stop():
 """What is taken back: a PASS that is not merged yet, and a proof that was made on the wrong commit. Each is one record of the role that takes it back (checked/, written by
 team_checks), with the reason; what it takes back stays readable and counts for nothing. A merged PASS is not taken back: a new task repairs what is merged."""
 from team_checks import RETRACT, proofs_of, write_run
-from team_core import KEPT, HUB, ROOT, Refused, card_of
+from team_core import KEPT, HUB, ROOT, Refused, card_of, emit
 from team_evid import retraction, same, verdicts
 from team_life import CLOSE, VERIFY, stage_of
 from team_even import assign_back
@@ -27517,6 +27653,7 @@ def cmd_retract(a):
                       f"team.py checked {a.role} {a.task} --commit {seen[-1]['refs'].get('commit', '<commit>')} --command review --result fail --minutes 0 --body \"<each defect>\"")
     write_run(a.role, [a.task], seen[-1]["refs"].get("commit") or "none", "", "void", RETRACT, 0, {}, a.reason)
     print(f"The PASS {seen[-1]['id']} of task {a.task} is taken back: it cannot be merged. Its builder may push and report again, and its reviewer gives a new verdict.")
+    emit("fell", a.role, a.task, "lost its PASS")
     if stage_of(card) == CLOSE:
         assign_back(a.role, card, seen[-1], a.reason)
         print(f"Task {a.task} is back at '{VERIFY}' with {card['reviewer']}.")
@@ -27915,7 +28052,8 @@ def write(role, old, card, given=None, record=False):
 def next_hop(card, given=None):
     """The standard next move of this card: a Hop, or a Hand with the reason why none is made. `given`: the hand-over that
     the running command is about to write."""
-    return stopped(card) or standard(card, given)
+    below = emit("unjudged", card) if stage_of(card) == CLOSE and not KEPT.of("landed", card["task"]) and not merge_fail(card) else []   # a PASS on work that has none
+    return stopped(card) or next((Hand(f"it has its PASS and is not merged yet: {why}", "") for kind, why in below if kind == "waits"), None) or standard(card, given)
 
 
 def no_reviewer(card):
@@ -28830,6 +28968,8 @@ def cmd_send(a):
                body="\n".join(f"- {name}: fails without {rule}" for name, rule in more["own_tests"].items()))
     if "open_questions" in more:
         print(f"Open questions: {len(more['open_questions']) or 'none'}.")
+    if a.type == "handover" and a.result == "NOT PASS":
+        emit("fell", a.role, a.task, "got a NOT PASS")
     if hop:
         advance(a.role, card)
     if a.type == "handover" and a.role != HUB:
@@ -30809,7 +30949,7 @@ import os
 import re
 import subprocess
 
-from team_core import HUB, ROOT, Refused, card_of, journal, lines_of, load, post
+from team_core import HUB, ROOT, Refused, card_of, emit, journal, lines_of, load, post
 from team_batch import CLOSED, GREEN, HELD, MOVED, full_run, lack_of_run, next_of, red_on, refusal, state_of, steps_on
 from team_depth import of_train
 from team_joined import OFF, branch_names, branch_tip, last_line, lines, missing, not_ready, waiting
@@ -30835,12 +30975,21 @@ def join(root, base, picked):
     """Put these commits on the base, one merge commit for each, without touching a folder. Returns (the last commit, [(card, why it is
     left out, True when it goes back to its builder)]). The dates are those of the commits joined, so the same work gives the same commit."""
     from team_arch import card_components
-    at, inside, out = base, [], []
-    for card, commit in picked:
+    at, inside, out, picked, turned = base, [], [], list(picked), 0
+    while picked:
+        card, commit = picked.pop(0)
         task = card["task"]
         head = git(root, "rev-parse", "--verify", "-q", commit + "^{commit}")
         if not head:
             out.append((card, f"commit {commit} is not in {root}: git fetch there, or the builder pushes it", False))
+            continue
+        after = next((why for kind, why in emit("unjudged", card, root, head, at) if kind), "")
+        if after and turned < len(picked):   # what it was built on may still come: it goes behind the others
+            picked.append((card, commit))
+            turned += 1
+            continue
+        if after:
+            out.append((card, after, False))
             continue
         both = next((t for t, parts, theirs in inside if parts & set(card_components(card) or []) and git(root, "merge-base", "--is-ancestor", theirs, head) is None), None)   # verified on a commit that holds the other one: nothing is overtaken
         if both:
@@ -30863,6 +31012,7 @@ def join(root, base, picked):
             continue
         at = done.stdout.strip()
         inside.append((task, set(card_components(card) or []), head))
+        turned = 0
     return at, out
 
 
@@ -33554,7 +33704,7 @@ if __name__ == "__main__":
 | Merger, or the coordinator when the project has no merger | `team.py candidate <role> NN --prove --on <merge commit> [--root <code folder>]` | The same for a merge that is recorded already (`LEFT OUT at this merge`); what no test sees any more is a blocker for the coordinator |
 | Merger, or the coordinator when the project has no merger | `team.py candidate <role> --move --without-proofs "<why>"` | Moves without the repeated proofs of the deep tasks; the reason stays in the merge record |
 | Coordinator | `team.py setting coordinator --key checks.full_at --value train` | Where the full check is made: `review` (at each review) or `train` (once for all passed work, before it is merged) |
-| Coordinator | `team.py setting coordinator --key work.needs_from --value review` | When a need lets a card start: `done` (default), or `review`: as soon as the needed task is reported and in review. The card then closes after the tasks it needs |
+| Coordinator | `team.py setting coordinator --key work.needs_from --value review` | When a need lets a card start: `done` (default), or `review`: as soon as the needed task is reported and in review. The card then closes after the tasks it needs, and it is not merged before each of them has its PASS |
 | Coordinator | `team.py setting coordinator --key work.reach --value must` | `note` (default) or `must`: no PASS on a code card that does not say how a user reaches what it built. Light and documents cards are not asked |
 | Coordinator | `team.py setting coordinator --key checks.join.<name> --value "<command>"` | A quick command that runs first on joined work: it regenerates files, checks types, tests the rules that hold for the whole repository |
 | Coordinator | `team.py setting coordinator --key checks.changed_tests --value "<command>"` | A command that runs the test files named after it. Before the full check of joined work it gets every file that holds a test and that the join adds or changes; helpers and data are left out and named when nothing else changed; one that is red stops the full check |

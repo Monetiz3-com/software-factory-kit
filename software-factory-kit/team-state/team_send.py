@@ -213,6 +213,8 @@ def cmd_send(a):
                body="\n".join(f"- {name}: fails without {rule}" for name, rule in more["own_tests"].items()))
     if "open_questions" in more:
         print(f"Open questions: {len(more['open_questions']) or 'none'}.")
+    if a.type == "handover" and a.result == "NOT PASS":
+        emit("fell", a.role, a.task, "got a NOT PASS")
     if hop:
         advance(a.role, card)
     if a.type == "handover" and a.role != HUB:

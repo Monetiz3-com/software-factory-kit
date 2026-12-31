@@ -1,5 +1,13 @@
 # Changelog
 
+## Not released yet
+
+**Repaired:** a task could bring work to the development branch that a reviewer had sent back. It happened where a task starts before the one it needs is finished: with `work.needs_from = review`, or with `--passes-after`. The second task was built on the reported code of the first. When the first was sent back and the second passed, the merge of the second brought the refused code of the first along.
+
+- Such a task now waits until the task below it has its approval. Both can then go together, the one below first.
+- When the repair is a new version that does not contain the refused one, the task above goes back to its builder, who takes the refused part out.
+- The builder of the task above gets a message at once when the task below is sent back or loses its approval.
+
 ## 3.3
 
 **Large projects are quick again**
