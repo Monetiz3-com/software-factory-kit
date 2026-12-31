@@ -26,7 +26,7 @@ STYLE = """:root{color-scheme:light dark}:root[data-theme=light]{color-scheme:li
 .top h2{font-size:1.375rem;line-height:1.2;margin:40px 0 12px}.top p{margin:0;overflow-wrap:anywhere}
 .top .soft,.top small{color:var(--muted);font-size:.875rem}.top .say{font-size:1.125rem;max-width:68ch;margin-top:12px}
 .top ul{list-style:none;margin:0;padding:0}.top .box1,.top .rows,.top .team li{background:var(--panel);border:1px solid var(--line);border-radius:6px}
-.top .box1{padding:16px 20px;margin:0}.top .box1 li+li{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}.top .box1 li{overflow-wrap:anywhere}
+.top .box1{padding:16px 20px;margin:0}.top section.box1{margin:20px 0}.top .box1 h2{margin:0 0 8px}.top section.box1 a{display:inline-block;margin-top:8px}.top .box1 li+li{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}.top .box1 li{overflow-wrap:anywhere}
 .top .chart{margin-top:var(--s4)}.top .plot{position:relative;height:180px;margin:34px 6px 6px 0;border-top:1px dashed var(--muted);border-bottom:1px solid var(--line);touch-action:pan-y}
 .top .plot svg{width:100%%;height:100%%;overflow:visible}.top .plot path{fill:none;stroke:var(--accent);stroke-width:2.5;stroke-linejoin:round;vector-effect:non-scaling-stroke}
 .top .plot .area{fill:var(--accent);fill-opacity:.12;stroke:none}.top .all,.top .count,.top .end,.top .line,.top .tip{position:absolute}
@@ -60,7 +60,9 @@ const at=n=>Date.parse(n.getAttribute('datetime'));
 const day=t=>new Date(t).toLocaleString(undefined,Object.assign({month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'},new Date(t).getFullYear()===new Date().getFullYear()?{}:{year:'numeric'}));
 const ago=t=>{const m=Math.floor((Date.now()-t)/MIN),h=Math.floor(m/60);return m<-5?'dated in the future':m<1?'just now':m<60?m+' min ago':h<24?h+' h '+m%60+' min ago':Math.floor(h/24)+' d '+h%24+' h ago'};
 all('time.at',n=>{n.textContent=day(at(n))});all('time.age',n=>{n.title=day(at(n))+' your time'});all('.js',n=>{n.hidden=false});
-const tick=()=>{all('time.age',n=>{const s=ago(at(n));if(n.textContent!==s)n.textContent=s});
+const tick=()=>{const stamp=one('.soft time.at'),warning=one('.stale');
+if(stamp&&warning)warning.hidden=Date.now()-at(stamp)<60*MIN;
+all('time.age',n=>{const s=ago(at(n));if(n.textContent!==s)n.textContent=s});
 all('.team li',li=>{const d=li.querySelector('.dot'),a=li.querySelector('time.age'),u=li.querySelector('time.until'),m=a?(Date.now()-at(a))/MIN:1/0;
 const over=u&&at(u)<=Date.now(),k=li.dataset.state;if(over){const w=li.querySelector('.rest-word');w.textContent='Rested until ';w.parentElement.classList.add('over')}
 d.className='dot '+(k==='blocked'?'stop':k==='resting'&&!over?'rest':m>=-5&&m<20?'live':'')})};
@@ -204,11 +206,16 @@ def top(facts):
     asked = [words(q, 2000, strange) for q in asked if q]
     light, dark = re.findall(r":root\{(.*?)\}", CSS, re.S)[:2]   # the page's own colours, for a page that names its theme
     sentence = words(facts.get("sentence"), 500)
+    entries = facts.get("overview") or []
+    overview = "".join(f"<p><strong>{words(k)}</strong> {words(v, 400)}</p>" for k, v in entries)
+    if overview:
+        overview = f'<section class="box1"><h2>Owner summary</h2>{overview}<a href="#goal">Project records</a></section>'
     tiles = "".join(f'<div><dt>{label}</dt><dd{" class=no" if n is None else ""}>{shown(n, unit)}</dd></div>' for label, n, unit in (
         ("Done", percent, " %"), ("In work now", doing, ""), ("Not started", waiting, ""), ("On the main branch", main, "")))
     team = "".join(map(member, items(facts, "team")))
     news = "".join(f'<li><small>{moment(x.get("updated"))}</small><b>{words(x.get("role"), 60, "not named")}</b><p>{words(x.get("text"), none=MISSING)}</p></li>\n' for x in items(facts, "latest")[:LATEST])
-    return (f'<div class="top"><style>{STYLE % (light, dark)}</style>\n<h1>{head}</h1>\n<p class="soft">{vol(line)}</p>\n' + vol(f'<p class="say">{sentence}</p>' if sentence else "")
+    return (f'<div class="top"><style>{STYLE % (light, dark)}</style>\n<h1>{head}</h1>\n<p class="soft">{vol(line)}</p>\n'
+            + '<p class="stale" hidden>The latest shared record on this page is over an hour old. Open the current state dashboard to check for newer work.</p>' + overview + vol(f'<p class="say">{sentence}</p>' if sentence else "")
             + ('\n<p class="say">The plan has no tasks yet.</p>' if total == 0 else "") + f'\n{vol(chart(facts, done, total))}\n<dl>{tiles}</dl>\n'
             '<h2>Waiting for you</h2>\n' + ('<div class="box1"><ul role="list">' + "".join(f"<li>{q}</li>" for q in asked) + "</ul></div>" if asked else bare(facts, "questions", "Nothing. No question is open, and no step waits for you."))
             + "\n<h2>Team</h2>\n" + vol(f'<ul class="team" role="list">{team}</ul>' if team else bare(facts, "team", "No role has recorded anything yet."))

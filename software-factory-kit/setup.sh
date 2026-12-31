@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Software Factory Kit 3.3: installs the kit into a git repository, or upgrades an earlier version. One command for both.
+# Software Factory Kit 3.5: installs the kit into a git repository, or upgrades an earlier version. One command for both.
 # Usage:  ./setup.sh [/path/to/your/repo] [dev-branch]        (defaults: the current folder, and "dev")
 #         ./setup.sh --verify [/path/to/your/repo] [dev-branch]   changes nothing: prints each setting this version
 #                                                                 needs and where its value comes from.
@@ -44,6 +44,10 @@ typed() { case "$1" in *[!A-Za-z0-9_./:@%+=,-]*|"") printf "'%s'" "$(printf '%s'
 GIVEN=""; for A in "$@"; do GIVEN="$GIVEN $(typed "$A")"; done   # what was typed after the name of this script, to print it again
 VERIFY=""; UNDO=""; FULL_TESTS=""; ROLE_NEW=""; TEAM_DIR=""; ROLE_MODEL=""; REPO=""; DEV=""   # an option counts wherever it stands: one that was passed over in silence would install where --undo was typed
 while [ $# -gt 0 ]; do case "$1" in
+  --runtime)
+    case "${2:-}" in codex|both) KIT_RUNTIME_TARGET="$2"; KIT_CODEX_DIR="$(cd "$(dirname "$0")/../codex" && pwd)"; export KIT_CODEX_DIR; KIT_RUNTIME_ARG=codex ;;
+      claude) unset KIT_CODEX_DIR KIT_RUNTIME_TARGET; KIT_RUNTIME_ARG=claude ;; *) echo "Use --runtime claude, codex or both." >&2; exit 2 ;; esac
+    shift 2 ;;
   --verify) VERIFY=1; shift ;;
   --undo) UNDO=1; shift ;;
   --full-tests) FULL_TESTS=1; shift ;;
@@ -51,7 +55,8 @@ while [ $# -gt 0 ]; do case "$1" in
     case "$1" in --role) ROLE_NEW="$2" ;; --team) TEAM_DIR="$2" ;; --model) ROLE_MODEL="$2" ;; esac; shift 2 ;;
   --?*) echo "STOPPED, nothing was changed. There is no option $1. The options: --verify, --undo, --full-tests, --role <name>, --team <folder>, --model <name>"; exit 1 ;;
   *) if [ -z "$REPO" ]; then REPO="$1"; elif [ -z "$DEV" ]; then DEV="$1"; else echo "STOPPED, nothing was changed. '$1' is one word too many: a folder and a development branch are all it takes"; exit 1; fi; shift ;; esac; done
-V=3.3; KIT="$(cd "$(dirname "$0")" && pwd)"; REPO="${REPO:-.}"; DEV="${DEV:-dev}"; CALLED_FROM="$PWD"; INSTALLER="bash $(typed "${KIT_CALLED_AS:-$KIT/setup.sh}")"
+V=3.5; KIT="$(cd "$(dirname "$0")" && pwd)"; REPO="${REPO:-.}"; DEV="${DEV:-dev}"; CALLED_FROM="$PWD"; INSTALLER="bash $(typed "${KIT_CALLED_AS:-$KIT/setup.sh}")"
+[ -z "${KIT_RUNTIME_ARG:-}" ] || INSTALLER="$INSTALLER --runtime $KIT_RUNTIME_ARG"
 stopped() { echo "STOPPED, nothing was changed. $1"; shift; for LINE in "$@"; do echo "$LINE"; done; exit 1; }
 command -v git >/dev/null || stopped "git is needed and was not found."
 command -v python3 >/dev/null || stopped "python3 is needed and was not found."
@@ -102,6 +107,7 @@ take_back() { local BASE LAST AFTER AWAY F SAID OURS=refs/remotes/origin/team-st
   else git -C "$STATE" read-tree --reset -u "$BASE" && git -C "$STATE" commit -q --allow-empty -m "The upgrade to version $V is taken back"; fi
   # what this version kept for this computer alone and the earlier one does not know: its next save would share it
   git -C "$STATE" ls-files -o --exclude-standard | while IFS= read -r F; do mkdir -p "$AFTER/state/$(dirname "$F")"; mv "$STATE/$F" "$AFTER/state/$F"; done
+  [ ! -d "$KEPT/codex" ] || python3 "$KIT/../codex/install.py" "$REPO" --restore "$KEPT/codex"
   [ ! -d .claude ] || mv .claude "$AFTER/.claude"
   [ ! -d "$KEPT/code/.claude" ] || cp -Rp "$KEPT/code/.claude" .claude
   [ ! -d "$AFTER/.claude/worktrees" ] || { mkdir -p .claude; mv "$AFTER/.claude/worktrees" .claude/worktrees; }
@@ -163,6 +169,11 @@ try: print(functools.reduce(lambda v, k: v[k], sys.argv[2].split("."), json.load
 except Exception: print(sys.argv[3])' "$CFG" "$1" "${2:-}"; }
   DEVB="$(cfg merge.dev "$(git symbolic-ref -q --short HEAD || echo dev)")"; RULESF="$(cfg rules CLAUDE.md)"; HELD="$(cfg "roles.$ROLE.model" "")"; rm -f "$CFG"
   MODEL="${ROLE_MODEL:-$HELD}"
+  if [ -n "${KIT_CODEX_DIR:-}" ]; then
+    MODEL="${ROLE_MODEL:-${CODEX_MODEL:-}}"
+    if [ -z "$MODEL" ] && [ -f "${TEAM_DIR:-$(cd .. && pwd)/team}/$ROLE/.codex-role" ]; then MODEL="$HELD"; fi
+    [ -n "$MODEL" ] || stopped "Set CODEX_MODEL to an available Codex model or supply --model."
+  fi
   [ -n "$MODEL" ] || MODEL="$(cd "$KIT/team-state" && python3 -B -c 'import sys, team_roles; print(team_roles.usual_model(sys.argv[1]))' "$ROLE")"
   URL="$(git config --get remote.origin.url || true)"
   [ -n "$URL" ] || stopped "This repository has no server (no remote named origin), and the role folders share their work through one." \
@@ -180,7 +191,13 @@ except Exception: print(sys.argv[3])' "$CFG" "$1" "${2:-}"; }
     [ "$(cat "$ST/.role" 2>/dev/null)" = "$ROLE" ] || stopped "$TEAM/$ROLE exists and does not hold the role $ROLE$( [ ! -s "$ST/.role" ] || echo " (it holds the role $(cat "$ST/.role"))" )." "One folder holds one role. Name another team folder with --team, or move that folder away."
     [ "$(whose "$ST")" != other ] || stopped "$TEAM/$ROLE belongs to another project: its records are shared through $(place_of "$ST")." "Name a team folder of this project with --team <folder>, or give each project a parent folder of its own."
     git -C "$ST" pull -q --ff-only origin team-state 2>/dev/null || true   # the settings of today
+    if [ -n "${KIT_CODEX_DIR:-}" ] && [ "$HELD" != "$MODEL" ]; then
+      stopped "The existing role $ROLE has registered model '$HELD', but '$MODEL' was requested." "The coordinator changes the registered model with team.py role before this role is restarted."
+    fi
     known_here "$ST" " --team $(typed "$TEAM")"
+    if [ -n "${KIT_CODEX_DIR:-}" ]; then
+      touch "$TEAM/$ROLE/.codex-role"; echo "Start the registered role: python3 $(typed "$CODE/.codex/start-role") $(typed "$TEAM/$ROLE")"; return 0
+    fi
     echo "The folder of $ROLE exists already: $TEAM/$ROLE. $(deny_private "$CODE" "$ST")"; echo "First message for its chat: You are $ROLE. Read $RULESF and begin."; return 0; fi
   mkdir -p "$TEAM/$ROLE"; TEAM="$(cd "$TEAM" && pwd)"; CODE="$TEAM/$ROLE/code"; ST="$TEAM/$ROLE/state"
   git clone -q -b "$DEVB" "$URL" "$CODE" 2>/dev/null || { echo "The repository could not be copied from $URL (branch $DEVB) into $CODE. Take the folder $TEAM/$ROLE away, then run this again."; exit 1; }
@@ -190,8 +207,11 @@ except Exception: print(sys.argv[3])' "$CFG" "$1" "${2:-}"; }
   # The role and its model are recorded as the coordinator first: once the role is stored in the folder, the tool
   # and sync.sh refuse a record written as another role.
   if [ "$HELD" != "$MODEL" ]; then
-    ( cd "$ST" && python3 team.py role coordinator --name "$ROLE" --model "$MODEL" >/dev/null && ./sync.sh coordinator "role $ROLE on $MODEL" ) | sed 's/^/  /' ||
-      echo "  The model of $ROLE could not be shared just now. The coordinator records it: team.py role coordinator --name $ROLE --model $MODEL"; fi
+    if ! ( cd "$ST" && python3 team.py role coordinator --name "$ROLE" --model "$MODEL" >/dev/null && ./sync.sh coordinator "role $ROLE on $MODEL" ) | sed 's/^/  /'; then
+      echo "The model of $ROLE could not be shared. The coordinator records it: team.py role coordinator --name $ROLE --model $MODEL"
+      [ -z "${KIT_CODEX_DIR:-}" ] || exit 1
+    fi
+  fi
   python3 - "$CODE/.claude" "$MODEL" <<'PY'
 import json, os, sys
 folder, model = sys.argv[1:3]
@@ -202,6 +222,11 @@ PY
   deny_private "$CODE" "$ST" | grep -v "^Nothing" | sed "s/^/  /" || true
   ( cd "$CODE" && CLAUDE_PROJECT_DIR="$CODE" .claude/hooks/session-start.sh "$ROLE" </dev/null | grep -v '^FAULT' | sed 's/^/  /' ) || true
   [ "$(cat "$ST/.role" 2>/dev/null)" = "$ROLE" ] || { echo "The role could not be stored in $ST; see the lines above."; exit 1; }
+  if [ -n "${KIT_CODEX_DIR:-}" ]; then
+    touch "$TEAM/$ROLE/.codex-role"; echo "Start the registered role: python3 $(typed "$CODE/.codex/start-role") $(typed "$TEAM/$ROLE")"
+    echo "Trust the checkout and review its factory hooks in /hooks, then restart the role."
+    return 0
+  fi
   echo "Made the folder of $ROLE: $TEAM/$ROLE (code: the repository on $DEVB; state: its records). Model: $MODEL, written to .claude/settings.local.json with the allow list."
   echo "Open $CODE once in the product and accept the trust question. Until then the product ignores the allow list (it prints \"Ignoring N permissions.allow entries\") and asks at every state command."
   echo "First message for its chat: You are $ROLE. Read $RULESF and begin."
@@ -624,6 +649,8 @@ DOC_NAMES="$(settled docs.requirements) $(settled docs.architecture) $(settled d
 clean "$KITF" "$SETTLED"; mkdir -p .claude; echo "$V" > .claude/kit-version
 # The scheduler: on in a new install (the tool makes the routine moves), as before after an upgrade until the owner turns it on.
 ( cd "$STATE" && if [ "$MODE" = install ]; then python3 team.py setting coordinator --key schedule --value auto >/dev/null
+    python3 team.py setting coordinator --key readiness.hold --value yes >/dev/null   # a new project: the plan, the first task and a merge wait for what team.py ready lists. An upgrade shows the list and holds nothing
+    for PAIR in work.ahead=yes proof=risk owner.typed=must agents.definition=must; do python3 team.py setting coordinator --key "${PAIR%%=*}" --value "${PAIR#*=}" >/dev/null; done   # joined and documented while it is reviewed; a planted fault for each point at risk; a yes to money, to a permission or to the main branch typed by the owner; an agent with all twelve parts of the definition. An upgrade leaves them off
   elif ! grep -q '"schedule"' config.json; then python3 team.py setting coordinator --key schedule --value coordinator >/dev/null
     echo "The scheduler is off, as before the upgrade: the coordinator makes every routine move. To let the tool make them:"
     echo "  python3 ../state/team.py setting coordinator --key schedule --value auto   (said in the coordinator's chat; team.py plan --next shows what it would start)"; fi
@@ -681,6 +708,12 @@ fi
 # What a person does now stands on the screen. Everything else (blanks that the coordinator fills in, how the parts work) goes into a file.
 HOST="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1])).get("host") or "")' "$STATE/config.json")"; SERVER="$(git config --get remote.origin.url || true)"
 mkdir -p "$STATE/kit-guide"; for F in GUIDE.md UPGRADE.md README.md; do [ ! -f "$KIT/$F" ] || cp "$KIT/$F" "$STATE/kit-guide/$F"; done   # to read later: the kit itself may lie in a folder that goes
+if [ -n "${KIT_CODEX_DIR:-}" ]; then
+  if [ "$MODE" = upgrade ] && [ -f "$KEPT/state" ]; then
+    python3 "$KIT_CODEX_DIR/install.py" "$REPO" --rules "$RULES" --snapshot "$KEPT/codex"
+  else python3 "$KIT_CODEX_DIR/install.py" "$REPO" --rules "$RULES"; fi
+  cp "$KIT_CODEX_DIR/README.md" "$STATE/.install.txt"
+else
 usual() { ( cd "$STATE" && python3 -B -c 'import sys, team_roles; print(team_roles.usual_model(sys.argv[1]))' "$1" ); }
 {
 echo; echo "Still to fill in. The agents cannot follow a blank; the coordinator chat can fill these in with you:"
@@ -726,8 +759,8 @@ RULES
    It makes <folder>/<name>/code and <folder>/<name>/state, records the role and its model, and prints the first message.
    Folders of this computer that no role may read: name them in the coordinator's chat before you make the role folders
    (team.py setting coordinator --key private --value '["/path/to/folder"]'); better still, keep them away from the team folder.
-   Optional roles, when the project needs them: infra, qa, merger. Without a merger chat the coordinator merges.
-   The usual model of each chat: $(for R in coordinator product-manager builder-1 reviewer-1 release-docs infra qa merger; do printf '%s %s; ' "$R" "$(usual "$R")"; done)
+   Optional roles, when the project needs them: infra, qa, merger, investigator. Without a merger chat the coordinator merges.
+   The usual model of each chat: $(for R in coordinator product-manager builder-1 reviewer-1 release-docs infra qa merger investigator; do printf '%s %s; ' "$R" "$(usual "$R")"; done)
    First message: "You are <role>. Read $RULES and begin."  A replacement chat: "You are <role>. Read $RULES, run team.py takeover <role> and continue."
    Stay at the computer until every chat has printed PREFLIGHT DONE. In its first session each chat runs the commands it will need
    (team.py preflight <role>), so that the product asks for its permissions now, while you are there, and not at night.
@@ -751,6 +784,7 @@ Optional, for whoever maintains the kit: all its long tests before the install (
 The full guide is $STATE/kit-guide/GUIDE.md; UPGRADE.md and README.md of the kit are beside it. The folder is of this computer only.
 MSG
 } > "$STATE/.install.txt"
+fi
 echo; echo "Next steps ($MODE):"
 [ ! -e "CLAUDE.kit-$V.md" ] || echo "  CLAUDE.md is your own file: copy the content of CLAUDE.kit-$V.md into it (keep your lines), then delete CLAUDE.kit-$V.md"
 [ -z "${NAME_GUESSED:-}" ] || echo "  No project name was given, so the installed files call the project $NAME, after its folder. If that is wrong, run this again with KIT_NAME=\"<name>\"."
@@ -765,7 +799,15 @@ echo "     cd $(typed "$REPO") && git push -u --atomic origin $DEV team-state"
 [ "$MODE" = install ] || { echo "   Both go up together or neither. When the server refuses because somebody saved meanwhile, take that save in first, then type the line above again:"
   echo "     cd $(typed "$STATE") && ./sync.sh coordinator \"the upgrade\""; }
 [ "$HOST" = local ] || next "On your code host, protect your main branch, $DEV and team-state: nobody overwrites or deletes them, and a change of the first two needs one approval from the second account."
-if [ "$MODE" = install ]; then next "Make the folder of the coordinator, open a chat in it with the first message it prints, and say yes when the product asks whether you trust the folder:"
+if [ -n "${KIT_CODEX_DIR:-}" ]; then
+  if [ "${KIT_RUNTIME_TARGET:-codex}" = both ]; then
+    echo "Both runtimes are installed. Choose one host for each role folder."
+    echo "For a Claude coordinator: cd $(typed "$REPO") && bash $(typed "${KIT_CALLED_AS:-$KIT/setup.sh}") --runtime claude --role coordinator"
+  fi
+  next "Export CODEX_MODEL with an available model ID, or add --model MODEL to the role setup command:"
+  echo "     cd $(typed "$REPO") && $INSTALLER --role coordinator"
+  echo "     python3 $(typed "${TEAM_DIR:-$(cd .. && pwd)/team}/coordinator/code/.codex/start-role") $(typed "${TEAM_DIR:-$(cd .. && pwd)/team}/coordinator")"
+elif [ "$MODE" = install ]; then next "Make the folder of the coordinator, open a chat in it with the first message it prints, and say yes when the product asks whether you trust the folder:"
   echo "     cd $(typed "$REPO") && $INSTALLER --role coordinator"
   next "Talk to that chat alone. It asks for what is missing, and says when it needs the next role (the same command with another name)."
 else next "Go on in the chats as before: each takes the new version with its next start."; fi

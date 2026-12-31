@@ -39,6 +39,7 @@ flowchart LR
 |---|---|
 | Know what is new about it | [Why it is different](Why-it-is-different.md) |
 | Install and start | [Getting started](Getting-started.md) |
+| Start with Codex | [Codex setup](../../codex/README.md) |
 | Know what each agent can do | [The agents](Roles.md) |
 | Follow a task | [Life of a task](Life-of-a-task.md) |
 | Know what you have to decide | [Owner's decisions](Owner's-decisions.md) |
@@ -49,4 +50,4 @@ flowchart LR
 | Solve a problem | [Troubleshooting](Troubleshooting.md), [FAQ](FAQ.md) |
 | Look up a word | [Glossary](Glossary.md) |
 
-**Not tested:** Windows, and version 3.2 with a team of real chats. Two teams ran 3.1. See [Safety and limits](Safety-and-limits.md), also for what ran on a Mac.
+**Not tested:** Windows, and versions 3.4 and 3.5 with a team of real Claude Code chats. Two teams ran 3.1. One real task ran with Codex. See [Safety and limits](Safety-and-limits.md), also for what ran on a Mac.

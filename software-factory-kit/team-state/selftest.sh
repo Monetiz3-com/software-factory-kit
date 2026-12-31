@@ -729,6 +729,7 @@ cat > "$TMP/dashfix.py" <<'PY'
 import sys
 from datetime import datetime, timedelta, timezone
 from team_core import STEPS, append, dump
+from team_evid import list_hash
 N = int(sys.argv[1]); small = N == 60
 ago = lambda hours: (datetime.now(timezone.utc) - timedelta(hours=hours)).strftime("%Y-%m-%d %H:%M UTC")
 docs = ["README.md", "docs/GUIDE.md", "CHANGELOG.md", "docs/TASKS.md", "docs/PRD.md", "docs/ARCHITECTURE.md"]
@@ -765,8 +766,10 @@ for i in range(1, N + 1):
     if i == k + 1:
         card["budget_turns"] = 2
     dump(f"tasks/{task}.json", card)
-    dump(f"acceptance/{task}.json", {"task": task, "criteria": [{"id": "A1", "text": "The command prints the expected result for a known input", "check": "run it",
+    dump(f"acceptance/{task}.json", {"task": task, "criteria": [{"id": "A1", "text": "The command prints the expected result for a known input", "check": "run it", "expect": "the result",
                                                                  "passes": i <= c, "evidence": "ran", "checked_by": "reviewer-1", "commit": "abc1234"}]})
+    for kind, by in (("check", "coordinator"), ("final", "product-manager"), ("read", card["reviewer"])):   # a card starts on a list that went the whole way
+        dump(f"listchecks/{task}--{by}--{kind}-x.json", {"task": task, "kind": kind, "by": by, "result": "pass", "hash": list_hash(task), "evidence": "read every point", "time": ago(890)})
     if status == "Done":
         dump(f"docs/{task}.json", {"task": task, "files": {f: {"state": "no-change", "by": "release-docs", "commit": "", "reason": "none", "time": ago(900)} for f in docs}})
         if i <= k // 2:
@@ -811,7 +814,7 @@ words = lambda part: html.unescape(re.sub(r"<[^>]+>", " ", part))
 upper = re.search(r'<div class="top">.*?\n</div>\n', body, re.S).group(0)   # its own cases are in test_top.py
 body, page = body.replace(upper, ""), re.sub(r'<div class="top">.*?\n</div>\n<script>.*?</script>', "", page, flags=re.S)
 text = words(body)
-HEADS = ["Waits for a person", "Goal", "Key numbers", "Challenges and open questions", "Rows", "In work or blocked, with every column", "Every task", "How a task moves", "How tasks are connected",
+HEADS = ["Waits for a person", "Goal", "What is built and proven", "Key numbers", "Challenges and open questions", "Rows", "In work or blocked, with every column", "Every task", "How a task moves", "How tasks are connected",
          "Architecture", "Agents: health and model", "Recent decisions", "Lessons", "Documents still owed"]
 tiles = {html.unescape(lab): html.unescape(num) for num, lab in re.findall(r'<div class="tile"><div class="num">(.*?)</div><div class="lab">(.*?)</div>', page)}
 sect = lambda ident: re.search(r'<(section|details) class="sec" id="%s">(.*?)</\1>\n(?=<(?:section|details) class="sec"|<footer)' % ident, page, re.S).group(2)
@@ -1406,7 +1409,7 @@ ok "M11: the paragraph names the copy, the folder it may search, the private fol
 has "M11: the doctor names a private folder without a deny rule here, and who adds it" "FAULT no deny rule for the private folders /srv/private notes, /srv/keys in .*the installer with --role" m11 doctor --code "$M11/code"
 echo '{"permissions": {"deny": ["Read(//srv/private notes/**)", "Read(//srv/keys/**)"]}}' > "$M11/code/.claude/settings.local.json"
 has "M11: ... and is content when each has one" "^ok    each of 2 private folders has a deny rule" m11 doctor --code "$M11/code"
-mkdir -p "$TMP/besides"; m11 setting coordinator --key private --value "[\"$(cd "$TMP/besides" && pwd -P)\"]" >/dev/null
+mkdir -p "$TMP/besides"; m11 setting coordinator --key private --value "[\"$(cd "$TMP/besides" && pwd -P)\"]" --owner-said "another folder" >/dev/null
 has "M11: ... a private folder beside the folders of the team is a note, with the advice to move it" "NOTE  .*/besides lies beside the folders of the team" m11 doctor --code "$M11/code"
 echo; busy_said; echo "$N cases, $FAIL failed."
 exit $((FAIL > 0))

@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
 """Shared parts of the team state tool: the fixed words, and reading and writing records."""
 import json
+import functools
 import marshal
 import os
 import re
-import secrets
 import shlex
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-
 from team_kept import Kept
 from team_undo import Undo, add, mark_of, replace
 
@@ -34,7 +33,6 @@ def over(card):
 def cancelled(card):
     return over(card) and not finished(card)
 
-
 # The protocol: every type of message in one table. The command (team.py send), the check at every save and the views
 # read this table; no other place names a type's rules.
 # type: (who may send it, the fields it must carry, whether it waits for a reply, what it asks of the receiver)
@@ -50,7 +48,7 @@ PROTOCOL = {
 }
 TYPES, RESULTS = list(PROTOCOL), ["done", "PASS", "NOT PASS"]
 HUB = "coordinator"
-HUB_FILES = {"check_arch.py", "check_safe.py", "team_checks.py", "team_local.py", "team_copies.py", "team_only.py", "team_shell.py", "project.md", "VERSION", "team_intake.py", "lessons.jsonl", "lessons-refused.jsonl", "decisions.jsonl", "config.json", "team.py", "team_core.py", "team_rules.py", "team_cards.py", "team_life.py", "team_sched.py", "team_land.py", "team_proof.py", "team_inbox.py", "team_depth.py", "team_speed.py", "team_chart.py", "team_plan.py", "team_flow.py", "team_loop.py", "team_view.py", "team_hist.py", "team_load.py", "team_queue.py", "team_rest.py", "team_start.py", "team_undo.py", "team_programs.py", "team_prove.py", "team_probes.py", "team_stand.py", "team_design.py", "team_place.py", "team_journey.py", "team_batch.py", "team_owed.py", "team_content.py", "test_outside.py", "test_busy.sh", "team_joined.py", "team_carry.py", "team_main.py", "team_ran.py", "team_retract.py", "team_ci.py", "team_pace.py", "team_lists.py", "team_slots.py", "team_host.py", "team_fresh.py", "team_papers.py", "team_short.py", "team_tests.py", "team_still.py", "team_effect.py", "team_permit.py", "team_top.py", "test_top.py", "test_size.py", "test_prove.py", "team_train.py", "team_route.py", "team_even.py", "team_due.py", "team_awake.py", "team_brief.py", "team_send.py", "team_arch.py", "team_owner.py", "team_gate.py", "team_dash.py", "team_facts.py", "team_page.py", "team_check.py", "team_merge.py", "team_bulk.py", "team_doctor.py", "speed.sh", "CHECKSUMS", "import_plan.py", "import_read.py", "checks.sh", "gate.sh", "limits.sh", "test_tools.sh", "e2e.sh", "selftest.sh", "attack.sh", "states.py", "sync.sh", "run.sh", ".gitattributes", ".gitignore", "README.md", "team_agent.py", "team_board.py", "team_docs.py", "team_evid.py", "team_gap.py", "team_kept.py", "team_earlier.py", "team_ahead.py", "team_reach.py", "team_room.py", "team_project.py", "team_roles.py", "team_settings.py"}
+HUB_FILES = {"team_access.py", "team_ready.py", "team_needs.py", "team_meter.py", "team_links.py", "team_release.py", "team_face.py", "team_interface.py", "team_help.py", "team_early.py", "team_weight.py", "team_author.py", "team_define.py", "team_sure.py", "team_exam.py", "team_cases.py", "team_limits.py", "team_fence.py", "team_qa.py", "team_repeat.py", "team_except.py", "team_impact.py", "team_input.py", "team_bug.py", "team_known.py", "team_proven.py", "team_trouble.py", "test_borrowed.py", "test_agents.py", "team_deadline.py", "test_finish.py", "test_ready.py", "test_waits.py", "test_dependencies.py", "test_role_access.py", "check_arch.py", "check_safe.py", "team_checks.py", "team_local.py", "team_copies.py", "team_only.py", "team_shell.py", "project.md", "VERSION", "team_intake.py", "lessons.jsonl", "lessons-refused.jsonl", "decisions.jsonl", "config.json", "team.py", "team_core.py", "team_rules.py", "team_cards.py", "team_life.py", "team_sched.py", "team_land.py", "team_proof.py", "team_inbox.py", "team_depth.py", "team_speed.py", "team_chart.py", "team_plan.py", "team_flow.py", "team_loop.py", "team_view.py", "team_hist.py", "team_load.py", "team_queue.py", "team_rest.py", "team_start.py", "team_undo.py", "team_programs.py", "team_prove.py", "team_probes.py", "team_stand.py", "team_design.py", "team_place.py", "team_journey.py", "team_batch.py", "team_owed.py", "team_content.py", "test_outside.py", "test_busy.sh", "team_joined.py", "team_carry.py", "team_main.py", "team_ran.py", "team_retract.py", "team_ci.py", "team_pace.py", "team_lists.py", "team_slots.py", "team_host.py", "team_fresh.py", "team_papers.py", "team_short.py", "team_tests.py", "team_still.py", "team_effect.py", "team_permit.py", "team_top.py", "test_top.py", "test_size.py", "test_prove.py", "team_train.py", "team_route.py", "team_even.py", "team_due.py", "team_awake.py", "team_stack.py", "team_shared.py", "team_runway.py", "test_saves.py", "team_brief.py", "team_send.py", "team_arch.py", "team_owner.py", "team_gate.py", "team_dash.py", "team_facts.py", "team_page.py", "team_check.py", "team_merge.py", "team_bulk.py", "team_doctor.py", "speed.sh", "CHECKSUMS", "import_plan.py", "import_read.py", "checks.sh", "gate.sh", "limits.sh", "test_tools.sh", "e2e.sh", "selftest.sh", "attack.sh", "states.py", "sync.sh", "run.sh", ".gitattributes", ".gitignore", "README.md", "team_agent.py", "team_board.py", "team_docs.py", "team_evid.py", "team_gap.py", "team_kept.py", "team_earlier.py", "team_ahead.py", "team_reach.py", "team_room.py", "team_project.py", "team_roles.py", "team_settings.py"}
 STATUS_KEYS = ["role", "task", "step", "doing", "next", "blocked", "needs_coordinator", "updated"]
 CARD_KEYS = ["task", "title", "status", "step", "held_by", "next", "blocked", "updated"]
 STALE_AFTER = timedelta(hours=24)
@@ -81,14 +79,14 @@ def ago(text):
 
 
 def new_id(role):
+    import secrets
     return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + f"-{role}-{secrets.token_hex(2)}"
-
 
 # What a record of each folder has at least, whatever version wrote it: what `load` asks before any part of the tool reads it. More fields are never a fault: a later version may add them.
 FORM = {"tasks": ("task", "title", "status", "step", "held_by"), "status": ("role", "doing"), "acceptance": ("task", "criteria"), "messages": ("id", "from", "to", "type"), "landed": ("task", "branch", "commit"),
         "checked": ("task", "result"), "proofs": ("id", "task", "role", "at", "result", "commit", "digest"), "designs": ("task", "by"), "docs": ("task", "files"), "qa": ("id", "time"),
         "approvals": ("task", "author", "approver", "commit"), "connections": ("name",), "models": ("role",), "acks": ("message", "role"), "reflections": ("id",), "notes": ("id",), "listchecks": ("task", "kind"),
-        "owner": ("id",), "arch": ("task",), "docchecks": ("task",), "ciruns": ("run", "commit", "time", "result")}
+        "owner": ("id",), "arch": ("task",), "docchecks": ("task",), "ciruns": ("run", "commit", "time", "result"), "ready": ("key", "topic", "by"), "usage": ("role", "places"), "releases": ("name", "targets", "time"), "deadlines": ("name", "until"), "expected": ("task", "role", "text"), "exams": ("id",), "questions": ("id", "key"), "repeats": ("role", "mark", "count"), "freed": ("role", "mark", "count"), "impacts": ("id", "ref", "tasks", "settled"), "inputs": ("id", "points", "receipts"), "known": ("id", "commit", "sources"), "asked": ("id", "question", "by"), "causes": ("task", "number", "found"), "trouble": ("role", "seen"), "settled": ("id", "at"), "interfaces": ("task", "by"), "parts": ("task", "by")}
 
 
 def misshaped(where, record):
@@ -125,7 +123,7 @@ def load(path):
 
 def typed(path):
     """A path as it is typed in a shell: every command the tool prints holds its paths this way, so that it can be copied as it stands."""
-    return shlex.quote(str(path))
+    return re.sub(r"^=.*", r"'\g<0>'", shlex.quote(str(path)))   # zsh takes a word that begins with = for the name of a program
 
 
 def quoted(text):
@@ -184,6 +182,7 @@ def put(rel, text, record=None):
 
 def dump(rel, record):
     put(rel, json.dumps(record, indent=2, ensure_ascii=False) + "\n", record)
+    KEPT.after_dump(rel, load, Refused)
 
 
 def append(rel, record):
@@ -254,22 +253,21 @@ def replied(messages):
     return {m["reply_to"] for m in messages if m.get("reply_to")} | {i for e in lines_of(ROOT / f"journal/{HUB}.jsonl") if e.get("event") == "settled" for i in e["messages"]}
 
 
-def second():
-    """The time to the second: the order of journal lines within one minute."""
-    return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
-
+second = lambda: datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+_parse_time = functools.lru_cache(maxsize=2048)(datetime.strptime)
 
 def read_time(text):
     """A recorded time as a time, or None when the text is not one. The one place that reads a time: a caller shows
     None as "not recorded" and never takes it for now."""
     try:
-        return datetime.strptime(str(text).replace(" UTC", "").strip()[:16], "%Y-%m-%d %H:%M").replace(tzinfo=timezone.utc)
+        return _parse_time(str(text).replace(" UTC", "").strip()[:16], "%Y-%m-%d %H:%M").replace(tzinfo=timezone.utc)
     except ValueError:
         return None
 
 
 def journal(role, event, **data):
-    append(f"journal/{role}.jsonl", {"time": now(), "at": second(), "role": role, "event": event, **data})
+    who = next(iter(emit("origin", role, data["owner_said"])), None) if data.get("owner_said") else None   # who wrote the owner's words down, and whether they were typed (team_author)
+    append(f"journal/{role}.jsonl", {"time": now(), "at": second(), "role": role, "event": event, **data, **({"origin": who} if who else {})})
 
 
 def send_fault(sender, to, kind, fields=None, direct=False):

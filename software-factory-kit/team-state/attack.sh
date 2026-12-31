@@ -103,7 +103,7 @@ mk g30; K30="$TMP/g30code"; git init -q --bare "$TMP/g30code.git"; git init -q -
 git -C "$K30" config user.email t@t; git -C "$K30" config user.name t; printf 'a\nb\nc\n' > "$K30/shared"; g30 add -A; g30 commit -qm base; g30 remote add origin "$TMP/g30code.git"; g30 push -q origin dev 2>/dev/null
 for T in 04 05; do tq coordinator card coordinator $T --title "Task $T" --goal "command $T works" --reviewer reviewer-1 --lane 1 --holds "src/t$T" --uses none
   tq coordinator criterion coordinator $T --id A1 --text "command $T prints the expected output of the day" --check "run the command" --expect "the output says so"; done
-for T in 02 03; do tq coordinator card coordinator $T --needs none --lane 1; done; sq coordinator; lok 04; lok 05; COUNT30="$TMP/g30count"; : > "$COUNT30"
+for T in 02 03; do tq coordinator card coordinator $T --needs none --replace-needs --lane 1; done; sq coordinator; lok 04; lok 05; COUNT30="$TMP/g30count"; : > "$COUNT30"
 for X in work.open_max:9 schedule_build:9 schedule_review:9 depth.standard.faults:no depth.deep.faults:no checks.quick.unit:true "checks.full.all:echo run >> $COUNT30; ! grep -q BROKEN *"; do tq coordinator setting coordinator --key "${X%%:*}" --value "${X#*:}"; done; sq coordinator; sq coordinator
 team g30r g30; team g30t g30; tq coordinator setting coordinator --key checks.full_at --value train; sq coordinator
 facts30() { printf '%s\n' "$1" | sed -n 's/^RUN .*--run "\(.*\)"$/\1/p' | sed 's/^load=[^|]*/load=0.10/'; }   # a failure at a high load is no result, and this computer runs other parts beside this one
@@ -627,10 +627,10 @@ whole; fi
 if part 2; then
 echo "--- speed 68 (A1). a task that passes after another: it may start before it and is not closed before it, by any role"
 team pa base
-refused "68: a builder cannot loosen a need of a card" t builder-1 card builder-1 02 --needs "" --passes-after 01
+refused "68: a builder cannot loosen a need of a card" t builder-1 card builder-1 02 --needs "" --replace-needs --passes-after 01
 refused "68: a task cannot pass after itself" t product-manager card product-manager 02 --passes-after 02
 refused "68: a task cannot both need and pass after the same task" t product-manager card product-manager 02 --passes-after 01
-ok "68: the product manager loosens the need of a Created card to a passes-after" t product-manager card product-manager 02 --needs "" --passes-after 01
+ok "68: the product manager loosens the need of a Created card to a passes-after" t product-manager card product-manager 02 --needs "" --replace-needs --passes-after 01
 has "68: the scheduler starts the task before the other is Done" "SCHEDULED task 02 for builder-2" s product-manager
 sq coordinator; do_report 02 builder-2; do_pass 02
 has "68: the merge is recorded and the task stays at Close: the tool says what it waits for" "closes when task 01 is Done" t merger landed merger 02 --branch dev --commit a000002 --head c0ffee1
@@ -653,7 +653,7 @@ C="$TMP/pa"; do_report 01 builder-1; do_pass 01; do_land 01; do_docs 01; do_done
 has "68: when the other task is Done the tool closes the waiting task itself" "CARD 02: Closed | 7 Refresh dashboard" card 02
 C="$TMP/base"
 has "68: the shape of the plan names the longest chain and what blocks most" "The longest chain of needs is 3 tasks" t coordinator plan --chain
-has "68: ... and the doctor says that the plan is a chain, with the command that loosens a need" "NOTE  the plan is a chain.*--passes-after" t coordinator doctor coordinator
+has "68: ... and the doctor says that the plan is a chain, with the command that loosens a need" "NOTE  the plan is a chain.*--need-drop" t coordinator doctor coordinator
 
 echo "--- speed 69 (A2). a report says what its builder attacked: refused without it, and only the owner's word passes the step"
 team a2 base
@@ -690,7 +690,7 @@ has "84: the dashboard shows the computer of the recorded runs: load, processors
 echo "--- speed 72 (D1). a card that waited with the coordinator longer than the limit is moved by any role's run; what needs a decision stays"
 team d1 base
 tq coordinator setting coordinator --key schedule --value coordinator; sq coordinator
-tq product-manager card product-manager 02 --needs ""; sq product-manager
+tq product-manager card product-manager 02 --needs "" --replace-needs; sq product-manager
 tq coordinator card coordinator 02 --status "In progress" --held-by builder-2; sq coordinator   # a second task in work: its builder's hand-over is "any role's run"
 do_report 01 builder-1
 has "72: with the coordinator scheduling, the report waits with the coordinator" "CARD 01: In progress | 4 Settle | coordinator" card 01
@@ -707,7 +707,7 @@ lacks "72: past the limit no other role moves it: with the scheduler off the too
 has "72: ... it stays where it waits, and its coordinator owes it" "CARD 01: In progress | 4 Settle | coordinator" card 01
 team d1b base
 tq coordinator setting coordinator --key schedule --value coordinator; sq coordinator
-tq product-manager card product-manager 02 --needs ""; sq product-manager
+tq product-manager card product-manager 02 --needs "" --replace-needs; sq product-manager
 tq coordinator card coordinator 02 --status "In progress" --held-by builder-2; sq coordinator
 tq builder-1 status builder-1 --task 01 --step "2 Confirm pickup" --doing plan --next build; tq builder-1 card builder-1 01 --step "3 Report"; sq builder-1
 tq coordinator card coordinator 01 --held-by coordinator --reason "the interface is not decided" --next "a question on the interface is open"; sq coordinator
@@ -884,7 +884,7 @@ tq coordinator card coordinator 07 --title "Task 07" --goal "command 07 works" -
 ( cd "$C/coordinator" && mkdir -p acceptance && python3 -c "
 import json
 json.dump({'task': '07', 'criteria': [{'id': 'A1', 'text': 'command 07 prints the line: ok seven', 'passes': False, 'evidence': '', 'checked_by': '', 'commit': ''}], 'revision': 1}, open('acceptance/07.json', 'w'), indent=2)" )
-lacks "E3: a list written by an earlier version is taken as it reads" "acceptance list" t coordinator card coordinator 07 --status "In progress" --held-by builder-2 --dry-run
+has "E3: a list written by an earlier version does not start a card before somebody checked it" "REFUSED Task 07 cannot start: NOT STARTED: the list lacks check, final, reading" t coordinator card coordinator 07 --status "In progress" --held-by builder-2 --dry-run
 
 echo "--- speed 77 (D6, E5). a builder with nothing to build prepares the next task of its lane: a note, no start and no hold"
 team e5 base
@@ -947,7 +947,7 @@ mkdir -p "$TMP/r1" && cp "$SRC"/team*.py "$ROOMY" "$TMP/r1/" && ( cd "$TMP/r1" &
 import json
 for task, comps in (('21', ['nope']), ('22', ['core'])):
     json.dump({'task': task, 'title': 'T', 'status': 'Specified', 'step': '1 Assign', 'held_by': 'coordinator', 'next': '', 'blocked': 'none', 'goal': 'the command of task %s prints its own line' % task, 'needs': [], 'holds': [], 'requirements': [], 'uses': [],
-               'components': comps, 'reviewer': 'reviewer-1', 'lane': '1', 'updated': '2026-01-01 00:00 UTC'}, open('tasks/%s.json' % task, 'w'), indent=2)
+               'components': comps, 'reviewer': 'reviewer-1', 'lane': '1', 'depth': 'light', 'updated': '2026-01-01 00:00 UTC'}, open('tasks/%s.json' % task, 'w'), indent=2)
     json.dump({'task': task, 'criteria': [{'id': 'A1', 'text': 'the command prints the expected output of the day, every day', 'check': 'run it', 'expect': 'ok'}]}, open('acceptance/%s.json' % task, 'w'), indent=2)" ) >/dev/null 2>&1
 r1() { ( cd "$TMP/r1" && python3 team.py "$@" 2>&1 ); }
 has "R1: the start of a card whose component is not recorded is refused" "REFUSED Task 21 cannot start: it is not tied to the whole: component nope is not recorded" r1 card coordinator 21 --status "In progress" --held-by builder-1
@@ -971,7 +971,7 @@ c22() { ( cd "$TMP/c22" && python3 team.py "$@" 2>&1 ); }
 has "C22: a list of titles only cannot be called final: the refusal names the first point without a check, and the command" "REFUSED The acceptance list of task 07 is not final: point A1 does not say what to run or look at (--check) nor what that shows when the point holds (--expect): team.py criterion product-manager 07 --id A1" c22 list-final product-manager 07 --traits 'none: the tool is tested'
 lacks "C20: a card whose list is titles only is not called ready" "Ready: \[[^]]*'07'" c22 cycle
 lacks "C20: ... and no assign is owed for it" "OWED assign: ready tasks \[[^]]*'07'" c22 cycle
-has "C20: ... the plan says that it waits for its list, and for what" "WAITS task 07 (list): the card lacks a list whose every point can be checked: point A1" c22 plan --next
+has "C20: ... the plan says that it waits for its list, and for what" "WAITS task 07 (list): .*the card lacks .*a list whose every point can be checked: point A1" c22 plan --next
 c22 criterion product-manager 07 --id A2 --text "a person reads the printed line aloud" --level person >/dev/null
 c22 criterion product-manager 07 --id A1 --text "command seven prints the line: ok seven" --check "run seven" --expect "ok seven" >/dev/null
 refused "C22: the role that wrote the list does not check it" c22 list-check product-manager 07 --result pass --evidence "read every point of it"
@@ -989,7 +989,7 @@ echo "--- C19: a plan problem that was sent to the product manager for its task 
 has "C19: a card next in line without a list is owed to the plan, and the hint names the task" "OWED plan: task 08 is next in line but has no acceptance list. Send it to the product manager: team.py send coordinator --to product-manager --type assign --task 08 " c22 cycle
 c22 send coordinator --to product-manager --type assign --task 08 --subject "Write the acceptance list of task 08" --ref for=plan >/dev/null
 lacks "C19: after the assign that names the task, the line for that task is gone" "OWED plan: task 08" c22 cycle
-c22 card coordinator 08 --needs none >/dev/null
+c22 card coordinator 08 --needs none --replace-needs >/dev/null
 has "C14: --needs none leaves no need on the card" "^\[\]$" bash -c "cd '$TMP/c22' && python3 -c \"import json; print(json.load(open('tasks/08.json'))['needs'])\""
 ( cd "$TMP/c22" && python3 -c "
 import json; c = json.load(open('tasks/09.json')); c['needs'] = ['none']; json.dump(c, open('tasks/09.json', 'w'), indent=2)" )
@@ -1034,6 +1034,14 @@ sq merger
 has "C15a: ... the record names what it covers, and the code's merge record is still there" "^code documents \['d0c5001'\]$" bash -c "cd '$C/merger' && python3 -c \"
 import json; a, b = json.load(open('landed/01--dev.json')), json.load(open('landed/01--dev--documents.json')); print(a.get('for', 'code'), b['for'], b['covers'])\""
 has "C15a: ... and the card is Done" "CARD 01: Done" card 01
+team c15d passed; do_land 01
+for F in docs/GUIDE.md CHANGELOG.md docs/TASKS.md; do tq release-docs doc release-docs 01 --file "$F" --state no-change --reason none; done
+tq release-docs doc release-docs 01 --file README.md --state updated --commit d0c5001; sq release-docs
+for F in docs/PRD.md docs/ARCHITECTURE.md; do tq product-manager doc product-manager 01 --file "$F" --state no-change --reason none; done; sq product-manager
+tq merger landed merger 01 --branch dev --commit d0c5002 --for documents; tq release-docs doc release-docs 01 --file README.md --state updated --commit d0c5007
+sq merger; sq release-docs; tq merger landed merger 01 --branch dev --commit d0c5008 --for documents
+has "C15a: documents recorded at two commits: the second merge keeps what the first one covered" "d0c5001.*d0c5007" bash -c "cd '$C/merger' && python3 -c \"import json; print(json.load(open('landed/01--dev--documents.json'))['covers'])\""
+C="$TMP/c15a"
 refused "C15a: with nothing left to merge, a second merge of the documents is refused" t merger landed merger 01 --branch dev --commit d0c5003 --for documents
 team c15s passed; tq merger landed merger 01 --branch dev --commit a000001 --head c0ffee1; sq merger
 for F in docs/GUIDE.md CHANGELOG.md docs/TASKS.md; do tq release-docs doc release-docs 01 --file "$F" --state no-change --reason none; done
@@ -1113,7 +1121,7 @@ git init -q -b dev "$K"; echo base > "$K/base.txt"; "${G[@]}" add -A; "${G[@]}" 
 for T in 01 02; do "${G[@]}" checkout -q -b "task-$T" dev; echo "$T" > "$K/t$T.txt"; "${G[@]}" add -A; "${G[@]}" commit -qm "task $T"; done
 C1="$(git -C "$K" rev-parse task-01)"; C2="$(git -C "$K" rev-parse task-02)"
 tq coordinator setting coordinator --key checks.full.all --value "echo run >> $COUNT"; tq coordinator setting coordinator --key checks.quick.unit --value "true"; tq coordinator setting coordinator --key depth.standard.faults --value no
-tq coordinator card coordinator 02 --needs none; sq coordinator; sq builder-2
+tq coordinator card coordinator 02 --needs none --replace-needs; sq coordinator; sq builder-2
 full() { ( cd "$K" && git checkout -q "$2" && TMPDIR="$TMP" bash "$SRC/checks.sh" full "$C/$1/config.json" ${3:-} 2>&1 ); }   # full <role> <commit> [--for merge]: the real script, in the code folder
 facts() { printf '%s\n' "$1" | sed -n 's/^RUN .*--run "\(.*\)"$/\1/p'; }
 REPORT=(--result done --subject "the report is posted" --well built --body R --attacked "many callers at once" --not-attacked "a stream that breaks" --faults "planted=1 caught=1 chosen-by=reviewer-1")
@@ -1307,7 +1315,7 @@ has "M8: ... the save accepts it from the coordinator" "^State saved" s coordina
 has "M8: ... the card says which decision and where the task was" "'decision': 'D1', 'was': 'Created'" python3 -c "import json; print(json.load(open('$C/coordinator/tasks/11.json'))['cancelled'])"
 refused "M8: it is a last place: nothing leads out of it" t coordinator card coordinator 11 --status "In progress" --step "2 Confirm pickup" --held-by builder-1
 # The same chain without its needs, one task at each step of the way: every place before the merge can be left, none after it.
-for T in 02 03; do tq coordinator card coordinator $T --needs none; done; sq coordinator
+for T in 02 03; do tq coordinator card coordinator $T --needs none --replace-needs; done; sq coordinator
 start8() { tq coordinator card coordinator "$1" --status "In progress" --step "2 Confirm pickup" --held-by "$2"; sq coordinator; }
 start8 01 builder-1; D="$(say_no 01)"; sq coordinator; pull builder-1
 edit builder-1 01 '{"status": "Cancelled", "held_by": "coordinator", "cancelled": {"decision": "'"$D"'", "was": "2 Confirm pickup"}}'
@@ -1405,7 +1413,7 @@ team m1b m1z; tq coordinator setting coordinator --key schedule --value coordina
 do_report 01 builder-1; has "M1: with schedule = coordinator the report waits with the coordinator" "CARD 01: In progress | 4 Settle | coordinator" card 01
 ok "M1: ... the command route moves it" t coordinator route coordinator 01; sq coordinator; has "M1: ... to its reviewer" "CARD 01: In review | 5 Independently verify | reviewer-1" card 01
 pull reviewer-1; do_pass 01; has "M1: ... a PASS waits with the coordinator" "CARD 01: In review | 6 Close | coordinator" card 01
-for R in builder-2 release-docs; do pull $R; done; tq coordinator card coordinator 02 --needs none; sq coordinator; tq coordinator card coordinator 02 --status "In progress" --held-by builder-2; sq coordinator; old 01; pull builder-2
+for R in builder-2 release-docs; do pull $R; done; tq coordinator card coordinator 02 --needs none --replace-needs; sq coordinator; tq coordinator card coordinator 02 --status "In progress" --held-by builder-2; sq coordinator; old 01; pull builder-2
 tq builder-2 status builder-2 --task 02 --step "2 Confirm pickup" --doing plan --next build; tq builder-2 card builder-2 02 --step "3 Report"
 lacks "M1: a card that waited too long is not moved by the hand-over of another role" "^LATE HOP" t builder-2 finish builder-2 --task 02 --result done --subject "the report is posted" --well built --ref commit=c0ffee1 --body R --attacked "many callers at once" --not-attacked "a stream that breaks" --faults "planted=1 caught=1 chosen-by=reviewer-1"; sq builder-2
 tq coordinator route coordinator 01; sq coordinator; has "M1: ... route gives it to the merger" "CARD 01: In review | 6 Close | merger" card 01
@@ -1493,7 +1501,7 @@ has "M1: the same hand-over twice is refused" "^REFUSED .*20[0-9TZ]*-merger-" o 
 
 # --- M10: a merge check that fails for one task takes its card back to its builder ---
 echo "--- M10. a failed merge check: a batch is split, a single fail goes back to the builder, a void run is nothing"
-mk m10; tq coordinator card coordinator 02 --needs none; sq coordinator; do_report 01 builder-1; pull reviewer-1; do_pass 01; pull merger
+mk m10; tq coordinator card coordinator 02 --needs none --replace-needs; sq coordinator; do_report 01 builder-1; pull reviewer-1; do_pass 01; pull merger
 CF=(--commit c0ffee1 --command full --minutes 7 --run "load=2.5|processors=8|waited=0|host=box-1")
 has "M10: the card is with the merger after the PASS" "CARD 01: In review | 6 Close | merger" card 01
 tq merger checked merger 01 --result void "${CF[@]}"; has "M10: a run that was no result returns nothing" "^6 Close$" bash -c "cd '$C/merger' && python3 -c \"import json; print(json.load(open('tasks/01.json'))['step'])\""
@@ -1532,7 +1540,7 @@ has "M2: ... and the refusal names the holder" "^REFUSED Task 01 is held by buil
 tq coordinator card coordinator 01 --held-by builder-2; has "M2: a card nobody began moves freely" "| builder-2 " bash -c "cd '$C/coordinator' && python3 -c \"import json; print('|', json.load(open('tasks/01.json'))['held_by'], '')\""; undo coordinator
 has "M2: start is the pickup of a builder" "^Task 01 is begun by builder-1, at '3 Report'" t builder-1 start builder-1 01
 has "M2: ... its save is taken" "^State saved" s builder-1; has "M2: ... the card says by whom" "'by': 'builder-1'" begun_by 01
-tq coordinator card coordinator 02 --needs none --status "In progress" --step "1 Assign" --held-by builder-2; sq coordinator; pull builder-2; has "M2: a card that is still at Assign is not started" "^REFUSED Task 02 is still at" t builder-2 start builder-2 02
+tq coordinator card coordinator 02 --needs none --replace-needs --status "In progress" --step "1 Assign" --held-by builder-2; sq coordinator; pull builder-2; has "M2: a card that is still at Assign is not started" "^REFUSED Task 02 is still at" t builder-2 start builder-2 02
 has "M2: a second start changes nothing and is no fault" "^Task 01 was begun by builder-1 already" t builder-1 start builder-1 01
 has "M2: a begun card given to another builder is refused, and the refusal says what is missing" "^REFUSED Task 01 is begun by builder-1.*--reason" t coordinator card coordinator 01 --held-by builder-2
 refused "M2: ... a reason of one word is none" t coordinator card coordinator 01 --held-by builder-2 --reason busy
@@ -1545,11 +1553,11 @@ import json
 c = json.load(open('tasks/01.json')); c['held_by'] = 'builder-2'; json.dump(c, open('tasks/01.json', 'w'), indent=2)" )
 refused "M2: a holder that was changed by hand is not saved" s builder-2; undo builder-2
 # two clones: one starts, one moves
-mk m2r; tq coordinator card coordinator 02 --needs none; sq coordinator; pull builder-1
+mk m2r; tq coordinator card coordinator 02 --needs none --replace-needs; sq coordinator; pull builder-1
 tq builder-1 start builder-1 01; tq coordinator card coordinator 01 --held-by builder-2; sq builder-1
 OUT="$(s coordinator)"; has "M2: one started, one moved: the later save names the command that lost" "REFUSED 1: team.py card coordinator 01 --held-by builder-2" echo "$OUT"
 has "M2: ... exactly one holder, and it is the one that began" "CARD 01: In progress | 3 Report | builder-1" bash -c "cd '$TMP/look' 2>/dev/null || git clone -q -b team-state '$C/remote.git' '$TMP/look'; cd '$TMP/look' && git pull -q; python3 -c \"import json; c=json.load(open('tasks/01.json')); print('CARD', c['task']+':', c['status'], '|', c['step'], '|', c['held_by'])\""
-mk m2s; tq coordinator card coordinator 02 --needs none; sq coordinator; pull builder-1
+mk m2s; tq coordinator card coordinator 02 --needs none --replace-needs; sq coordinator; pull builder-1
 tq builder-1 start builder-1 01; tq coordinator card coordinator 01 --held-by builder-2; sq coordinator
 OUT="$(s builder-1)"; has "M2: the other way round the start loses, by name" "REFUSED 1: team.py start builder-1 01: Task 01 is held by builder-2" echo "$OUT"
 has "M2: ... exactly one holder again" "CARD 01: In progress | 2 Confirm pickup | builder-2" card 01; has "M2: ... that has not begun" "^{}$" begun_by 01
@@ -1587,7 +1595,7 @@ EV="$EV.auto"; vq setting coordinator --key schedule --value auto
 has "M2: with schedule = auto the tool does it by itself, and the begun review stays" "^1 1 1 2$" who
 vq start reviewer-1 2; vq start reviewer-1 3; vq start reviewer-2 4; vq schedule coordinator; has "M2: a begun review never moves by itself" "^1 1 1 2$" who
 # the same on real clones: the save of the role whose command moved the card takes it
-mk m2c; tq coordinator role coordinator --name reviewer-2 --kind reviewer --model sonnet; tq coordinator card coordinator 02 --needs none; tq coordinator card coordinator 02 --status "In progress" --step "2 Confirm pickup" --held-by builder-2; sq coordinator
+mk m2c; tq coordinator role coordinator --name reviewer-2 --kind reviewer --model sonnet; tq coordinator card coordinator 02 --needs none --replace-needs; tq coordinator card coordinator 02 --status "In progress" --step "2 Confirm pickup" --held-by builder-2; sq coordinator
 pull reviewer-2; tq reviewer-2 status reviewer-2 --doing ready --next wait; sq reviewer-2
 pull builder-1; do_report 01 builder-1; pull builder-2; do_report 02 builder-2
 has "M2: the report of the second builder leaves one review with each reviewer" "CARD 02: In review | 5 Independently verify | reviewer-2\|CARD 01: In review | 5 Independently verify | reviewer-2" bash -c "for T in 01 02; do cd '$C/coordinator' && git pull -q --rebase origin team-state; python3 -c \"import json, sys; c=json.load(open('tasks/'+sys.argv[1]+'.json')); print('CARD', c['task']+':', c['status'], '|', c['step'], '|', c['held_by'])\" \$T; done"
@@ -1741,7 +1749,7 @@ whole; fi
 
 if part 7; then
 echo "--- M13. what the main branch holds is read from git: a merge that somebody made by hand gets its record, and nothing else moves"
-mk m13; tq coordinator card coordinator 02 --needs none --lane 1; tq coordinator card coordinator 03 --needs none; sq coordinator
+mk m13; tq coordinator card coordinator 02 --needs none --replace-needs --lane 1; tq coordinator card coordinator 03 --needs none --replace-needs; sq coordinator
 G13="$TMP/m13g"; git init -q -b dev "$G13"; g13() { git -C "$G13" -c user.email=t@t -c user.name=t "$@"; }
 g13 commit -q --allow-empty -m base; g13 branch main; g13 remote add origin "$C/remote.git"
 for T in 01 02 03; do g13 commit -q --allow-empty -m "task $T"; eval "H$T=\"\$(g13 rev-parse HEAD)\""; done; g13 push -q origin dev main 2>/dev/null
@@ -1840,7 +1848,7 @@ has "R13: a reading step that breaks is shown as a fault with its reason" "^FAUL
 
 
 echo "--- M12. one line of descent for each shared document: a second batch stands on the first until that one is merged"
-mk m12; tq coordinator card coordinator 02 --needs none --lane 1; sq coordinator; W12="$TMP/m12w"; mkdir -p "$W12"
+mk m12; tq coordinator card coordinator 02 --needs none --replace-needs --lane 1; sq coordinator; W12="$TMP/m12w"; mkdir -p "$W12"
 do_report 01 builder-1; do_pass 01; do_land 01; do_report 02 builder-1; do_pass 02; do_land 02; pull release-docs
 cp -R "$C/release-docs" "$W12/state"; git init -q -b dev "$W12/code"; g12() { git -C "$W12/code" -c user.email=t@t -c user.name=t "$@"; }
 ( mkdir "$W12/code/.claude" "$W12/code/docs"; echo x > "$W12/code/.claude/x"; echo "A guide." > "$W12/code/README.md"; echo "A guide." > "$W12/code/docs/GUIDE.md"; echo "- a" > "$W12/code/CHANGELOG.md"
@@ -1906,7 +1914,7 @@ whole; fi
 
 if part 8; then
 echo "--- M16. a question to the owner stops what it holds and nothing else; the limit counts the questions that hold work"
-mk m16; tq coordinator setting coordinator --key schedule --value coordinator; tq coordinator card coordinator 02 --needs none; sq coordinator
+mk m16; tq coordinator setting coordinator --key schedule --value coordinator; tq coordinator card coordinator 02 --needs none --replace-needs; sq coordinator
 q16() { t coordinator owner coordinator --ask "$1" --recommend yes --default "the first text is used" "${@:2}"; }; id16() { grep -l "$1" "$C"/coordinator/owner/Q*.json | grep -v answer | head -1 | sed 's|.*/||; s|\.json$||'; }
 try16() { t coordinator card coordinator 02 --status "In progress" --held-by builder-2 --dry-run; }
 for I in one two three four five; do q16 "which colour for page $I" >/dev/null; done
@@ -1955,7 +1963,7 @@ mk m15; W15="$TMP/m15w"; mkdir -p "$W15"; cp -R "$C/coordinator" "$W15/state"; r
 w15() { ( cd "$W15/code" && python3 ../state/team.py "$@" 2>&1 ); }; wq15() { w15 "$@" >/dev/null 2>&1; }; q15() { w15 card coordinator "$@"; }
 wq15 setting coordinator --key merge.dev --value dev; wq15 setting coordinator --key schedule --value coordinator; wq15 status builder-1 --task 01 --step "2 Confirm pickup" --doing plan --next build; wq15 card builder-1 01 --step "3 Report"
 start15() { w15 card coordinator 02 --status "In progress" --held-by builder-2 --dry-run; }
-wq15 card coordinator 01 --adds src/index.py; wq15 card coordinator 02 --needs none --holds src/t02 --adds src/index.py
+wq15 card coordinator 01 --adds src/index.py; wq15 card coordinator 02 --needs none --replace-needs --holds src/t02 --adds src/index.py
 lacks "M15: a card starts while another one only adds to the same file, as it does itself" "REFUSED" start15
 refused "M15: a path stands in one of the two lists, never in both" q15 02 --holds src/index.py
 wq15 card coordinator 02 --holds src/index.py --adds none; has "M15: a card that holds the file waits for one that adds to it" "REFUSED.*task 01 is in work and holds the same files" start15
@@ -2011,7 +2019,7 @@ ok "M18: a need carries its reason" w18 card product-manager P2 --needs-why "P1=
 lacks "M18: ... then it is no longer on the list" "task P2 needs task P1" w18 plan --all
 refused "M18: a reason for a need the card does not have" w18 card product-manager P2 --needs-why "P7=the table format"
 refused "M18: a reason without a text" w18 card product-manager P3 --needs-why "P2"
-wq18 card product-manager P2 --needs Q1; wq18 card product-manager P2 --needs P1; has "M18: a need that was taken off takes its reason with it" "task P2 needs task P1" w18 plan --all
+wq18 card product-manager P2 --needs Q1 --replace-needs; wq18 card product-manager P2 --needs P1 --replace-needs; has "M18: a need that was taken off takes its reason with it" "task P2 needs task P1" w18 plan --all
 wq18 role coordinator --name builder-2 --model sonnet --lane 1; wq18 status builder-2 --doing ready --next wait
 ( cd "$W18" && python3 -c "import json
 for t in ('P1', 'Q1'): p = f'tasks/{t}.json'; d = json.load(open(p)); d.update(status='In progress', step='3 Report', held_by='builder-1', builder='builder-1'); json.dump(d, open(p, 'w'))" )
@@ -2067,7 +2075,7 @@ team r19 base
 refused "R19: after the start the builder of a task does not become its reviewer" t coordinator card coordinator 01 --reviewer builder-1
 refused "R19: ... nor does its reviewer become its builder" t coordinator card coordinator 01 --held-by reviewer-1 --reason "the builder is not there today"
 edit coordinator 01 '{"reviewer": "builder-1"}'; has "R19: ... nor by hand: the save refuses it" "^REFUSED tasks/01.json: the reviewer of a task is never its builder" s coordinator; undo coordinator
-tq coordinator card coordinator 02 --needs none --reviewer builder-2; refused "R19: ... nor at the start" t coordinator card coordinator 02 --status "In progress" --held-by builder-2; undo coordinator
+tq coordinator card coordinator 02 --needs none --replace-needs --reviewer builder-2; refused "R19: ... nor at the start" t coordinator card coordinator 02 --status "In progress" --held-by builder-2; undo coordinator
 do_report 01 builder-1; pull reviewer-1; pull coordinator; refused "R19: ... nor while it is in review" t coordinator card coordinator 01 --reviewer builder-1
 edit coordinator 01 '{"reviewer": "builder-1"}'; raw coordinator   # as an earlier version let it through
 has "R19: a card in review whose reviewer built it is named by the cycle, with the way on" "OWED route: task 01 .*its reviewer builder-1 is its builder too.*team.py card coordinator 01 --reviewer" t coordinator cycle
@@ -2295,7 +2303,7 @@ whole; fi
 
 if part 12; then
 # R27: every command that is printed is accepted as it is printed, in the state in which it is printed: a full run of two tasks and one release.
-mk g27; tq coordinator card coordinator 02 --needs none --lane 2; tq coordinator card coordinator 03 --needs none; sq coordinator
+mk g27; tq coordinator card coordinator 02 --needs none --replace-needs --lane 2; tq coordinator card coordinator 03 --needs none --replace-needs; sq coordinator
 G27="$TMP/g27g"; git init -q -b dev "$G27"; g27() { git -C "$G27" -c user.email=t@t -c user.name=t "$@"; }; echo a > "$G27/base"; g27 add -A; g27 commit -qm base; g27 branch main; g27 remote add origin "$C/remote.git"
 for T in 01 02; do g27 checkout -q -b "t$T" main; echo "$T" > "$G27/f$T"; g27 add -A; g27 commit -qm "Task $T, first half"; echo more >> "$G27/f$T"; g27 commit -qam "Task $T, second half"; eval "V$T=\"\$(g27 rev-parse HEAD)\""
   g27 checkout -q dev; g27 merge -q --no-ff -m "Merge task $T" "t$T"; eval "M$T=\"\$(g27 rev-parse HEAD)\""; done; g27 push -q origin dev main 2>/dev/null
@@ -2379,8 +2387,8 @@ PY
 B28=""; N28=0; S28="$RULES/skills"; EXTRA28="$TMP/extra28"
 cat > "$EXTRA28" <<'CMD'
 team.py card product-manager 02 --needs-why "01=it uses the reader of task 01"
-team.py card product-manager 02 --needs none --after 01
-team.py card product-manager 02 --needs none
+team.py card product-manager 02 --needs none --replace-needs --after 01
+team.py card product-manager 02 --needs none --replace-needs
 team.py card product-manager 02 --provides "a reader" --passes-after 01
 team.py card product-manager 02 --uses none --depth light
 team.py card product-manager 02 --lane 2
@@ -2391,7 +2399,7 @@ $1, $R: $X" ;; esac; done; }
 team g28 base; at28 created-and-pickup; do_report 01 builder-1; at28 in-review; do_pass 01; at28 to-land; do_land 01; at28 documents
 has "R28: what the tool accepts from the skills, the rules and the plan, the save accepts too, for every role at four stages" "^none$" echo "${B28:-none}"; ok "R28: ... and there were some ($N28)" [ "$N28" -ge 60 ]
 for F in needs-why:"01=it uses the reader of task 01" after:01; do team "g28${F%%:*}" base; pull product-manager
-  t product-manager card product-manager 02 $( [ "${F%%:*}" != after ] || echo "--needs none" ) "--${F%%:*}" "${F#*:}" > "$C/said" 2>&1; ok "R28: ... --${F%%:*} by the product manager is written and saved" bash -c "cd '$C/product-manager' && ./sync.sh product-manager x"; done
+  t product-manager card product-manager 02 $( [ "${F%%:*}" != after ] || echo "--needs none --replace-needs" ) "--${F%%:*}" "${F#*:}" > "$C/said" 2>&1; ok "R28: ... --${F%%:*} by the product manager is written and saved" bash -c "cd '$C/product-manager' && ./sync.sh product-manager x"; done
 
 # R29: "no change" is said of a document that exists; the page says what the doctor says.
 team g29 base; git init -q -b dev "$TMP/g29code"; ( cd "$TMP/g29code"; git config user.email t@t; git config user.name t; echo r > README.md; git add .; git commit -qm a; git push -q "$C/remote.git" dev )
@@ -2477,7 +2485,7 @@ if part 14; then
 mk g31; tq coordinator setting coordinator --key schedule --value coordinator; sq coordinator   # the scheduler gave task 01 to builder-1 already
 for T in 04 05 06; do tq coordinator card coordinator $T --title "Task $T" --goal "command $T works" --reviewer reviewer-1 --lane 1 --holds "src/t$T" --uses none
   tq coordinator criterion coordinator $T --id A1 --text "command $T prints the expected output of the day" --check "run the command" --expect "the output says so"; done
-for T in 02 03; do tq coordinator card coordinator $T --needs none --lane 1; done; sq coordinator; for T in 04 05 06; do lok $T; done
+for T in 02 03; do tq coordinator card coordinator $T --needs none --replace-needs --lane 1; done; sq coordinator; for T in 04 05 06; do lok $T; done
 for X in schedule_build:9 schedule_review:9; do tq coordinator setting coordinator --key "${X%%:*}" --value "${X#*:}"; done; sq coordinator
 start31() { t coordinator card coordinator "$1" --status "In progress" --step "2 Confirm pickup" --held-by builder-1 "${@:2}"; }
 team g31a g31; start31 02 >/dev/null; sq coordinator
@@ -2561,8 +2569,8 @@ has "R32: tasks named with a comma between them, as the usage prints it, make th
 has "R32: ... the run on the candidate is on record" "^2$" echo "$GREEN32"
 
 # Every command of the tool stands in one of the two lists: MOVERS are those whose record or run can move a task or its code. A new command that is in neither fails here, and a mover is tried below.
-MOVERS32="retract ack candidate card cards checked decide doc docs-check finish landed list-check list-final list-read only owner resume route schedule setting start"
-OTHERS32="ci fetch pace design design-read prove after-join agent-state approval arch baseline board brief check clear code component connect copies copy criterion cycle doctor due earlier flow helper history inbox lacks lesson metrics model moves next note pause plain plan preflight programs project publish qa read reflect replay requirement role role-kind run-bg search send settings show status still takeover turn turn-text unsaved verify vision"
+MOVERS32="impact expect exam part interface release deadline heard retract ack candidate card cards checked decide doc docs-check finish landed list-check list-final list-read only owner ready resume route schedule setting start"
+OTHERS32="again cause input known proven trouble definition interface-read ci fetch pace design design-read prove after-join agent-state approval arch baseline board brief check clear code component connect copies copy criterion cycle doctor due earlier flow helper history inbox lacks lesson metrics model moves next note pause plain plan preflight programs project publish qa read reflect replay requirement role role-kind run-bg runway search send settings show status still takeover turn turn-text unsaved usage verify vision"
 has "R32: every command is known as one that can move a task or as one that cannot" "^same$" bash -c "cd '$SRC' && python3 -c \"
 import team
 known = set('$MOVERS32 $OTHERS32'.split()); have = set(next(a for a in team.parser()._actions if a.choices and 'card' in a.choices).choices)
@@ -2579,6 +2587,7 @@ held32() { # held32 <word> : the team with this word of the owner, or this mark 
     t reviewer-1 docs-check reviewer-1 05 --evidence "read against the verdict of the task"; sq reviewer-1; t coordinator route coordinator --all; t coordinator route coordinator --even
     t coordinator card coordinator 04 --status "In review" --step "6 Close" --held-by merger; sq coordinator; cand30 --move; cand30; cand30 01; cand30 --move
     t merger landed merger 01 --branch dev --commit "$(g30 rev-parse t01)" --head "$(g30 rev-parse t01)" --root "$K30"; t merger landed merger 05 --branch dev --commit "$DEV32" --for documents
+    t coordinator ready coordinator --topic data --field "place=development=invented"; t coordinator ready coordinator --topic data --owner-said "invented is right"
     tq builder-1 note builder-1 --task 03 --text "a word"; sq merger; sq builder-1; sq builder-2; sq reviewer-1; sq coordinator; } > "$TMP/g32said" 2>&1
   has "R32: $W: no command moved a task: a report is taken and goes no further, the ready one does not start" "^01:6:me 02:6:me 03:2:bu 04:[56]:.. 05:7:.. 06:1:co $" at32 01 02 03 04 05 06
   has "R32: $W: ... nor its code, and no merge is recorded" "^$DEV32 1$" echo "$(dev30) $(ls "$C"/coordinator/landed | wc -l | tr -d ' ')"
@@ -2588,7 +2597,7 @@ for W32 in limit question blocked person pause; do held32 $W32; done
 tq coordinator resume coordinator --owner-said "go on with the work"; sq coordinator; sq merger; tq coordinator route coordinator --all; cand30 --move >/dev/null 2>&1; sq merger; cand30 > "$TMP/g30cand" 2>&1; green30 04 pass >/dev/null; cand30 --move >/dev/null 2>&1; sq merger; sq builder-1; sq coordinator
 has "R32: the word is taken back: all of it goes on" "^01:7:.. 02:7:.. 03:2:bu 04:7:.. 05:8:.. 06:2:bu $" at32 01 02 03 04 05 06
 # A task that the owner's word holds takes no place of the limit on started tasks.
-team g32o ../base; tq coordinator card coordinator 02 --needs none; tq coordinator card coordinator 03 --needs none; tq coordinator setting coordinator --key work.open_max --value 1; tq coordinator setting coordinator --key schedule_build --value 5; sq coordinator
+team g32o ../base; tq coordinator card coordinator 02 --needs none --replace-needs; tq coordinator card coordinator 03 --needs none --replace-needs; tq coordinator setting coordinator --key work.open_max --value 1; tq coordinator setting coordinator --key schedule_build --value 5; sq coordinator
 has "R32: over the limit of started tasks the second one waits" "CARD 03: Specified" card 03
 tq coordinator only coordinator --tasks 03 --owner-said "only task 03 now, leave the rest"; sq coordinator; has "R32: ... the owner names that one alone: what the owner has just stopped counts no more, and it starts" "CARD 03: In progress" card 03
 # A merge stands on the runs that are on record, not on where the setting puts the full check at the moment.
@@ -2614,7 +2623,7 @@ tq builder-1 finish builder-1 --task 02 --result done --subject "the branch is u
 ( cd "$K30" && tq reviewer-1 arch reviewer-1 --root "$K30" --task 02 --commit "$V33" ); tq reviewer-1 verify reviewer-1 02 --id A1 --passes yes --evidence e --commit "$V33"; tq reviewer-1 finish reviewer-1 --task 02 --result PASS --subject "every point passes" --well ran --ref commit="$V33" --attacked "a caller that hangs" --body V; sq reviewer-1
 cand30 > "$TMP/g30cand" 2>&1; green30 02 pass >/dev/null; has "R33: ... brought up to date and verified again it lands" "Task 02 recorded as merged" cand30 --move
 # A lane that no builder has: the import, doctor and the coordinator's duties say it, with a command that works as printed.
-team g33l ../base; tq coordinator card coordinator 02 --needs none --lane other; tq coordinator card coordinator 03 --needs none --lane "a b"; sq coordinator
+team g33l ../base; tq coordinator card coordinator 02 --needs none --replace-needs --lane other; tq coordinator card coordinator 03 --needs none --replace-needs --lane "a b"; sq coordinator
 has "R33: a ready task in a lane without a builder is a duty of the coordinator" "DUE lane: task .*02.*: no builder has the lane other, so no task of it ever starts" t coordinator due coordinator
 has "R33: ... a save of another role wakes the coordinator for it" "WAKE coordinator" bash -c "cd '$C/builder-2' && ./sync.sh builder-2 again >/dev/null 2>&1; grep -rl coordinator wakes >/dev/null && echo 'WAKE coordinator'"
 has "R33: ... and doctor names each lane" "NOTE.*no builder has the lane a b (task 03): none of its tasks ever starts" t coordinator doctor
@@ -2624,18 +2633,18 @@ has "R33: ... then the task starts" "CARD 02: In progress" card 02
 printf 'id,title,goal,lane\n71,Page,A page is shown,far\n' > "$TMP/p33.csv"
 has "R33: the import names a lane that no builder has" "WARNING no builder has the lane far (task 71)" bash -c "cd '$C/coordinator' && python3 import_plan.py coordinator '$TMP/p33.csv'"
 # What the owner limited the work to is done, and other tasks are left: the coordinator asks.
-team g33o ../passed; for T in 02 03; do tq coordinator card coordinator $T --needs none; done; tq coordinator only coordinator --tasks 01 --owner-said "only task 01"; sq coordinator; do_land 01; do_docs 01; do_done 01; sq coordinator
+team g33o ../passed; for T in 02 03; do tq coordinator card coordinator $T --needs none --replace-needs; done; tq coordinator only coordinator --tasks 01 --owner-said "only task 01"; sq coordinator; do_land 01; do_docs 01; do_done 01; sq coordinator
 for M in $(cd "$C/coordinator" && python3 team.py inbox coordinator | sed -n 's/.*"id": "\([^"]*\).*/\1/p'); do tq coordinator ack coordinator "$M"; done; sq coordinator
 has "R33: the limit's work is done and other tasks are left: the coordinator owes the question to the owner" "DUE limit: what the owner limited the work to (task 01) is done, and [0-9]* other tasks wait for the owner.s word.*team.py owner coordinator --task" t coordinator due coordinator
 t coordinator due coordinator | sed -n 's/.*Ask: team\.py \(.*\)$/\1/p' > "$TMP/cmd33"; has "R33: ... with a command that works as it stands" "^Question Q.* recorded" bash -c "cd '$C/coordinator' && eval \"python3 team.py \$(cat '$TMP/cmd33')\""
 lacks "R33: ... asked once, it is on the list of the person and owed no more" "DUE" t coordinator due coordinator
 # A line that asks for a start is made by the function that judges the start: it can be done as it stands, and the state moves.
-team g33r ../reported; tq coordinator setting coordinator --key schedule_review --value 1; tq coordinator card coordinator 03 --needs none --person-step "a person signs"; Q33="$(t coordinator owner coordinator --ask "Is it signed" --task 03 --recommend "sign it" --default "it waits" | sed -n 's/^Question \(Q[^ ]*\) .*/\1/p')"
+team g33r ../reported; tq coordinator setting coordinator --key schedule_review --value 1; tq coordinator card coordinator 03 --needs none --replace-needs --person-step "a person signs"; Q33="$(t coordinator owner coordinator --ask "Is it signed" --task 03 --recommend "sign it" --default "it waits" | sed -n 's/^Question \(Q[^ ]*\) .*/\1/p')"
 tq coordinator owner coordinator --answer "$Q33" --text "yes"; tq coordinator only coordinator --tasks 03 --owner-said "only task 03 now"; sq coordinator
 for R in coordinator builder-1 reviewer-1; do pull $R; for M in $(cd "$C/$R" && python3 team.py inbox $R | sed -n 's/.*"id": "\([^"]*\).*/\1/p'); do tq $R ack $R "$M"; done; sq $R; done
 has "R33: a task in review that the owner's limit holds takes no place of its builder: the one task that is left can be given" "DUE .*task 03 .*: team.py card coordinator 03 .*--held-by builder-1" t coordinator due coordinator
 t coordinator due coordinator | sed -n 's/^DUE .*: team\.py \(card coordinator 03 .*\)$/\1/p' > "$TMP/cmd33"; ok "R33: ... with the command as it is printed" bash -c "cd '$C/coordinator' && eval \"python3 team.py \$(cat '$TMP/cmd33')\""; has "R33: ... and it is begun" "CARD 03: In progress" card 03
-team g33p ../base; tq coordinator card coordinator 02 --needs none; tq coordinator setting coordinator --key schedule --value coordinator; echo "A tool that prints." > "$TMP/about33"
+team g33p ../base; tq coordinator card coordinator 02 --needs none --replace-needs; tq coordinator setting coordinator --key schedule --value coordinator; echo "A tool that prints." > "$TMP/about33"
 tq coordinator project coordinator --name "A tool" --goal "every command prints" --done-when "a user sees it" --details "$TMP/about33" --host local; tq coordinator project coordinator --understanding "goal: print; scope: all; out: none; open risks: none" --agreed "yes"; tq coordinator project coordinator --plan-agreed "yes"; sq coordinator; tq product-manager vision product-manager --text "A user sees what every command prints without asking"; tq product-manager requirement product-manager --id R1 --text "Every command prints its line"; sq product-manager
 for T in 01 02 03; do tq coordinator card coordinator $T --requirements R1; done; tq coordinator project coordinator --plan-agreed "yes"; sq coordinator
 t coordinator due coordinator > "$TMP/due33"; sed -n 's/^DUE assign: task 02 .*In this order: team\.py \(send .*\); then start.*/\1/p' "$TMP/due33" > "$TMP/cmd33"
@@ -2669,7 +2678,7 @@ for rest in [c["paused"]] + list((c["paused"].get("roles") or {}).values()):
 json.dump(c, open("config.json", "w"), indent=2)
 PYEOF
   ); raw coordinator; }
-tq coordinator card coordinator 02 --needs none; tq coordinator card coordinator 03 --needs none --lane 2; sq coordinator
+tq coordinator card coordinator 02 --needs none --replace-needs; tq coordinator card coordinator 03 --needs none --replace-needs --lane 2; sq coordinator
 has "N4: before the rest the builder owes its task" "DUE task 01" t builder-1 due builder-1
 refused "N4: a rest of a role that the team does not have" t coordinator pause coordinator --roles builder-9 --owner-said "stop it"
 refused "N4: ... with markup for a name" t coordinator pause coordinator --roles '<img src=x>' --owner-said "stop it"
@@ -2702,7 +2711,7 @@ tq coordinator pause coordinator --until "$(soon 60)" --owner-said "all rest for
 tq coordinator resume coordinator --owner-said "go on"; sq coordinator; has "N4: ... the end of the pause of the team leaves the rest of the role as it was" "^RESTS builder-1" t builder-1 due builder-1
 tq coordinator pause coordinator --until "$(soon 60)" --owner-said "all rest for an hour"; sq coordinator; past_n4; has "N4: ... and the pause of the whole team ends by itself too" "REST OVER: the whole team rested until" t coordinator cycle; has "N4: ... (due)" "^DUE" t builder-2 due builder-2
 # The usage limit: what the project's command prints is a number and a time, and nothing else is believed or shown.
-team n4u ../base; for T in 02 03; do tq coordinator card coordinator $T --needs none; done; tq coordinator card coordinator 03 --lane 2; tq coordinator setting coordinator --key schedule_build --value 1; sq coordinator
+team n4u ../base; for T in 02 03; do tq coordinator card coordinator $T --needs none --replace-needs; done; tq coordinator card coordinator 03 --lane 2; tq coordinator setting coordinator --key schedule_build --value 1; sq coordinator
 has "N4: without a command that prints it: the usage limit is not watched" "NOTE  usage limit: not watched" t coordinator doctor; has "N4: ... (page)" "Usage limit: not watched" bash -c "cd '$C/coordinator' && python3 team.py board >/dev/null 2>&1; cat DASHBOARD.html"
 forget_use() { local F; for F in "${C:?}"/*/.usage; do [ ! -f "$F" ] || : > "$F"; done; }   # the next question asks the command again
 say_use() { forget_use; printf '%s' "$1" > "$TMP/use"; }
@@ -2808,7 +2817,7 @@ begin() { tq coordinator list-final coordinator "$1" --traits 'none: the tool is
 built() { work30 "$1" "src-$1" "good $1 $2"; V="$(g30 rev-parse "t$1")"; tq builder-1 checked builder-1 "$1" --commit "$V" --result pass --command quick --minutes 1 --root "$K30" --run "commit=$V"; }
 rep() { local T="$1"; shift; t builder-1 finish builder-1 --task "$T" --result done --subject "the report is posted" --well built --ref commit="$V" --body R --attacked "many callers" --not-attacked "a broken stream" "$@"; }
 back() { sq builder-1; tq reviewer-1 verify reviewer-1 "$1" --id A1 --passes no --evidence "it prints nothing" --commit "$V"; tq reviewer-1 finish reviewer-1 --task "$1" --result "NOT PASS" --subject "one defect is left" --well ran --ref commit="$V" --defect "data: the second line is lost" --body V; sq reviewer-1; tq coordinator route coordinator --all; sq coordinator; pull builder-1; }
-has "M22: what the project calls a risk is one list for each word" "A risk is set as risk.<money|data|machine|access> with a list" t coordinator setting coordinator --key risk.gold --value '["src-06"]'
+has "M22: what the project calls a risk is one list for each word" "A risk is set as risk.<money|data|machine|access|tenant|erase|migration|truth> with a list" t coordinator setting coordinator --key risk.gold --value '["src-06"]'
 ok "M22: ... and is set with a command" t coordinator setting coordinator --key risk.data --value '["src-06"]'; tq coordinator card coordinator 06 --title "Task 06" --goal "command 06 works" --reviewer reviewer-1 --lane 1 --holds src-06 --uses none --depth light
 tq coordinator criterion coordinator 06 --id A1 --text "command 06 prints the expected output of the day" --check "run the command" --expect "the output says so"; sq coordinator; lok 06
 begin 06; has "M22: a card that touches it is deep, though typed light" '"risk": "data: src-06"' cat "$C/builder-1/tasks/06.json"
@@ -3065,7 +3074,7 @@ t coordinator board >/dev/null; has "D: ... and on the page" "Proofs not repeate
 C="$TMP/p35b"; K30="$TMP/p35code"; for R in $ROLES; do git -C "$C/$R" remote set-url origin "$C/remote.git"; done; g30 remote set-url origin "$TMP/p35code.git"
 has "D: with the receipt it moves" "^Every fault is caught" cand30 --prove; has "D: ... " "^dev is now at" cand30 --move; has "D: ... and the record holds what each proof gave" '"proofs_again": {' cat "$C/merger/landed/04--dev.json"
 # why nothing moves
-team p36 ../passed; for T in 02 03; do tq coordinator card coordinator $T --needs none; done; tq coordinator only coordinator --tasks 01 --owner-said "only task 01"; sq coordinator; do_land 01; do_docs 01; do_done 01; sq coordinator
+team p36 ../passed; for T in 02 03; do tq coordinator card coordinator $T --needs none --replace-needs; done; tq coordinator only coordinator --tasks 01 --owner-said "only task 01"; sq coordinator; do_land 01; do_docs 01; do_done 01; sq coordinator
 has "D: the owner's limit is used up: the coordinator owes the question at once, whatever else is owed" "^OWED limit: what the owner limited the work to (task 01) is done, and [0-9]* other tasks wait" t coordinator cycle
 t coordinator board >/dev/null; has "D: ... and the page says it under Waiting for you" "Waiting for you</h2>.*what you limited the work to (task 01) is done" bash -c "tr '\n' ' ' < '$C/coordinator/DASHBOARD.html'"
 has "D: ... and the doctor" "^NOTE  nothing moves now (limit reached): " t coordinator doctor
@@ -3215,10 +3224,10 @@ tq product-manager list-check product-manager 04 --result pass --evidence "read 
 has "lesson 9: a list is not called final without a word on a point that another task has proven" "^NOTE point A1 is proven already: task 01, point A1, on commit .*--moved-to 01" t coordinator list-final coordinator 04 --traits "none: it prints one line"; sq coordinator
 has "lesson 9: ... it is moved there although that task was reviewed, and is open nowhere" "task 01 has proven it already" t product-manager criterion product-manager 04 --id A1 --moved-to 01 --reason "proven there on that commit"; s product-manager > "$C/out" 2>&1; has "lesson 9: ... its save takes that" "State saved" cat "$C/out"
 # what waits for a person alone
-team p49 ../base; pull coordinator; tq coordinator card coordinator 03 --person-step "the owner opens the account"; tq coordinator card coordinator 02 --needs 03
+team p49 ../base; pull coordinator; tq coordinator card coordinator 03 --person-step "the owner opens the account"; tq coordinator card coordinator 02 --needs 03 --replace-needs
 has "lesson 12: the cycle counts apart what waits for a person, with all that needs it" "^PERSONS: Of the 3 open ones the team itself can finish 1; 2 wait for a person: 02, 03" t coordinator cycle
 t coordinator board >/dev/null; has "lesson 12: ... and so does the page" "the team itself can finish 1; 2 wait for a person" cat "$C/coordinator/DASHBOARD.html"
-tq coordinator card coordinator 02 --needs none; has "lesson 12: ... one waits, it does not wait" "can finish [0-9]*; 1 waits for a person: 03" t coordinator cycle
+tq coordinator card coordinator 02 --needs none --replace-needs; has "lesson 12: ... one waits, it does not wait" "can finish [0-9]*; 1 waits for a person: 03" t coordinator cycle
 whole; fi
 
 if part 32; then
@@ -3319,7 +3328,7 @@ back_to "$ONE61"; printf 'first line\nsecond line\n' > "$K30/f01"; share "tidy u
 back_to "$ONE61"; g30 revert --no-commit -m 1 HEAD; share "This reverts commit $ONE61."; has "7: a revert in the words of git" "^OWED join: task 01 .*took it back with ${HERE61:0:12}" say
 on_dev; printf 'first line\nsecond line\nthird line\nfourth line\n' > "$K30/f01"; share "we want it after all"; lacks "7: ... written once more, in whatever words, it is there" "task 01" say
 # a later accepted task may change the same lines
-back_to "$ONE61"; g30 checkout -q --detach; tq coordinator card coordinator 03 --needs none; sq coordinator
+back_to "$ONE61"; g30 checkout -q --detach; tq coordinator card coordinator 03 --needs none --replace-needs; sq coordinator
 work30 03 f01 "$(printf 'first line\nanother second line\n')"; pass30 03 yes >/dev/null; cand30 03 > "$TMP/g30cand" 2>&1; green30 03 pass >/dev/null; cand30 --move >/dev/null 2>&1; sq merger; g30 fetch -q origin
 has "7: a later task that was accepted ..." "^another second line" g30 show origin/dev:f01; lacks "7: ... may change its lines" "task 01" say
 # several merged tasks whose lines a later one changed: each merge is found, although the later ones stand on the earlier ones
@@ -3361,7 +3370,7 @@ has "8: ... so does a finished task that waits for the owner to bring it to the 
 lacks "8: ... and nothing is called empty" "Nothing" cat "$TMP/top"
 has "8: the table below holds the same things" "[Ss]witch the chat of builder-1 .*[Bb]ring the finished work\|[Bb]ring the finished work.*[Ss]witch the chat of builder-1" cat "$TMP/tab"
 has "8: ... and so does the coordinator's own list" "bring the finished work to the branch main" t coordinator cycle
-tq coordinator setting coordinator --key wake --value ""; tq coordinator card coordinator 02 --needs none; tq coordinator send coordinator --to builder-1 --type assign --task 02 --subject "Build 02" --step "2 Confirm pickup"; sq coordinator
+tq coordinator setting coordinator --key wake --value ""; tq coordinator card coordinator 02 --needs none --replace-needs; tq coordinator send coordinator --to builder-1 --type assign --task 02 --subject "Build 02" --step "2 Confirm pickup"; sq coordinator
 has "8: work is given out and nothing wakes a role: the same" "Choose what wakes a role" top48
 tq coordinator setting coordinator --key main_after --value task; sq coordinator; lacks "8: where the owner gave the word for every task at the start, it is not asked again" "[Ss]ay when the finished work goes" top48
 has "10: the doctor names the setting for the ways of a user while there is none" "^NOTE  no journey of a user is named (checks.journeys)" t coordinator doctor
@@ -3431,7 +3440,7 @@ has "21: ... then the verdict on the newer commit stands" "^Task 01 went to merg
 g30 push -q -f origin "$V52:refs/heads/t01" "$W52:refs/heads/t09" 2>/dev/null; verdict52 --result PASS --subject "every point passes" --well ran --ref commit="$V52" --attacked "a caller that hangs" --body V > "$TMP/o" 2>&1
 lacks "21: work of another branch that builds on it is no newer commit of this one" "a newer commit" cat "$TMP/o"; has "21: ... and the verdict stands" "team-state\|written\|recorded\|PASS" cat "$TMP/o"
 # 22: a project without a full check: the joined commit owes the quick one
-team p53 g30t; tq coordinator setting coordinator --key checks.full --value "{}"; sq coordinator; for T in 01 02; do work30 $T f$T "text $T"; pass30 $T >/dev/null; done
+team p53 g30t; tq coordinator setting coordinator --key checks.full --value "{}" --owner-said "this project has none"; sq coordinator; for T in 01 02; do work30 $T f$T "text $T"; pass30 $T >/dev/null; done
 cand30 > "$TMP/g30cand" 2>&1; has "22: no full check is named: the candidate owes a quick run" "in that copy: ../../state/checks.sh quick" cat "$TMP/g30cand"; S53="$(sha30)"; D53="$(dev30)"
 has "22: ... and the branch does not move without it" "^REFUSED " cand30 --move; ok "22: ... it stands where it stood" [ "$(dev30)" = "$D53" ]
 tq merger checked merger 01,02 --commit "$S53" --result pass --command quick --minutes 1 --root "$K30" --run "commit=$S53"; has "22: ... with it, it moves" "^dev is now at ${S53:0:12}" cand30 --move
@@ -3585,7 +3594,7 @@ mkdir -p "$K30/tests"; g30 checkout -q -B t91 origin/dev; mkdir -p "$K30/tests";
 printf '{"checks": {"changed_tests": "echo TOUCHED", "join": {"rules": "echo RULES"}, "full": {"all": "echo ran >> %s/ran91"}}}' "$TMP" > "$TMP/c91.json"; full91() { ( cd "$K30" && TMPDIR="$TMP" bash "$SRC/checks.sh" full "$TMP/c91.json" --for merge 2>&1 ); }
 has "8: before the full check of joined work the test files that it adds run by themselves" "^JOIN ok the changed tests" full91; sed -i.x 's/echo TOUCHED/false/' "$TMP/c91.json"; rm -f "$TMP/ran91"; has "8: ... a red one stops it" "^JOIN FAILED" full91; ok "8: ... before the long run" [ ! -e "$TMP/ran91" ]
 # a feature in slices
-team p102 ../base; tq product-manager requirement product-manager --id R1 --text "A clerk sends a bill"; for T in 01 02 03; do tq product-manager card product-manager $T --requirements R1 --needs none; done; sq product-manager; pull coordinator; for T in 01 02 03; do tq coordinator card coordinator $T --requirements R1 --needs none; done
+team p102 ../base; tq product-manager requirement product-manager --id R1 --text "A clerk sends a bill"; for T in 01 02 03; do tq product-manager card product-manager $T --requirements R1 --needs none --replace-needs; done; sq product-manager; pull coordinator; for T in 01 02 03; do tq coordinator card coordinator $T --requirements R1 --needs none --replace-needs; done
 plan102() { t coordinator plan --all; }; has "8: three slices of one requirement and no last card: the plan says so" "PLAN warning requirement R1 is built in 3 slices, and no last card plays the whole of it" plan102
 tq coordinator card coordinator 03 --needs 01,02 --reviewer reviewer-1; has "8: ... a last card whose reviewer judged a slice: another one is named" "PLAN warning requirement R1 is played as a whole by task 03, and its reviewer reviewer-1 judged slices of it: name one who judged none (--reviewer reviewer-2)" plan102
 tq coordinator card coordinator 03 --reviewer reviewer-2; lacks "8: ... with one who judged none there is nothing to say" "requirement R1 is" plan102
@@ -3879,7 +3888,7 @@ team f40b ../base; tq coordinator send coordinator --to product-manager --type i
 tq coordinator send coordinator --to product-manager --type info --subject "good, go on with it"; for F in $(t coordinator inbox coordinator | sed -n 's/.*"id": "\([^"]*\)".*/\1/p'); do tq coordinator ack coordinator "$F"; done; sq coordinator
 has "F9: ... a mere word of thanks still wakes nobody" "^WAKE none" wakes40 product-manager send product-manager --to coordinator --type info --subject "thank you very much"
 # S5, S14: the coordinator lets a role rest by its own order, and a single card by its block
-team r40 ../base; tq coordinator card coordinator 02 --needs none; sq coordinator; sq coordinator
+team r40 ../base; tq coordinator card coordinator 02 --needs none --replace-needs; sq coordinator; sq coordinator
 has "S5: a role owes its task" "^DUE task 01" t builder-1 due builder-1
 has "S5: the coordinator lets it rest without a word of the owner, and it is recorded as its order" "^RESTS builder-1, by the coordinator's order (.*): \"the server is not there yet\", until the coordinator says go on. It goes on with: team.py resume coordinator --roles builder-1 --reason" t coordinator pause coordinator --roles builder-1 --reason "the server is not there yet"; sq coordinator
 has "S5: ... it owes nothing" "^RESTS builder-1" t builder-1 due builder-1; lacks "S5: ... no line DUE" "^DUE" t builder-1 due builder-1; has "S5: ... the others go on" "^DUE task 02" t builder-2 due builder-2
@@ -3995,7 +4004,7 @@ for p in glob.glob("messages/*.json"):
 PY
 t coordinator cycle > "$TMP/o"; has "S11: when every chat is silent for more than a day, one line asks whether the team is stopped, with the command" "say whether the team is stopped: no role recorded anything for .*team.py pause coordinator --owner-said" cat "$TMP/o"
 has "S11: ... and no line for each chat" "^1\$" bash -c "grep -c 'open the chat of' '$TMP/o'"
-tq coordinator card coordinator 03 --needs none; tq coordinator only coordinator --tasks 03 --owner-said "only task three for now"; lacks "S11: a holder of a task that the owner left out does not hang" "^stalled" t coordinator agent-state --name builder-1
+tq coordinator card coordinator 03 --needs none --replace-needs; tq coordinator only coordinator --tasks 03 --owner-said "only task three for now"; lacks "S11: a holder of a task that the owner left out does not hang" "^stalled" t coordinator agent-state --name builder-1
 tq coordinator only coordinator --lift --owner-said "all of them again"; has "S11: ... a holder of one that is in work does" "^stalled" t coordinator agent-state --name builder-1; tq coordinator card coordinator 01 --blocked "it waits for the server"; lacks "S11: ... and one whose task is blocked does not" "^stalled" t coordinator agent-state --name builder-1
 whole; fi
 
@@ -4014,8 +4023,8 @@ has "F8: ... and before the verdict" "^BEFORE ITS VERDICT" cat "$TMP/o"; has "F8
 t coordinator card coordinator 30 --status "In progress" --held-by builder-1 > "$TMP/o"; for W in "a check of its acceptance list" "is final" "the reading of its acceptance list" "what it uses from other tasks"; do has "F8: a refused start names all of it: $W" "REFUSED Task 30 cannot start.*$W" cat "$TMP/o"; done
 # F12: an agreed interface: --uses and --passes-after
 tq coordinator card coordinator 31 --title "Task 31" --goal "command 31 works" --reviewer reviewer-1 --lane 1 --holds "src/t31" --provides "the price list" --uses none; tq coordinator criterion coordinator 31 --id A1 --text "command 31 prints the expected output of the day" --check "run the command" --expect "the output says so"
-tq coordinator card coordinator 30 --uses "the price list" --passes-after 31 --needs none; lok 30; t coordinator lacks coordinator 30 > "$TMP/o"; lacks "F12: a card may use what the task provides after which it passes: an agreed interface is enough to begin" "which is not among its needs" cat "$TMP/o"
-tq coordinator card coordinator 30 --passes-after none; has "F12: ... without either it is named, with both ways" "uses 'the price list' from task 31, which is not among its needs (--needs 31; or --passes-after 31 when" t coordinator lacks coordinator 30; tq coordinator card coordinator 30 --passes-after 31
+tq coordinator card coordinator 30 --uses "the price list" --passes-after 31 --needs none --replace-needs; lok 30; t coordinator lacks coordinator 30 > "$TMP/o"; lacks "F12: a card may use what the task provides after which it passes: an agreed interface is enough to begin" "which is not among its needs" cat "$TMP/o"
+tq coordinator card coordinator 30 --passes-after none; has "F12: ... without either it is named, with both ways" "uses 'the price list' from task 31, which is not among its needs (--need-add 31=\"the price list\"; or --passes-after 31 when" t coordinator lacks coordinator 30; tq coordinator card coordinator 30 --passes-after 31
 # F11: the start in one command
 t coordinator card coordinator 30 --status "In progress" --held-by builder-1 > "$TMP/o" 2>&1; has "F11: a card that is given to its builder is at the builder's step, in one command" "^Card of task 30 written: 2 Confirm pickup, held by builder-1" cat "$TMP/o"; sq coordinator
 t builder-1 start builder-1 30 > "$TMP/o"; has "F11: ... and the builder begins it" "^Task 30 is begun by builder-1" cat "$TMP/o"; has "F8: whoever begins a task reads what its report will need from others" "^- reviewer-1: faults of task 30" cat "$TMP/o"; sq builder-1
@@ -4125,7 +4134,11 @@ refused "A: the setting takes its two words only" t coordinator setting coordina
 # C: a start on code that is in review
 tq coordinator card coordinator 40 --title "Task 40" --goal "command 40 works" --reviewer reviewer-1 --lane 1 --holds "src/t40" --uses none --needs 04; tq coordinator criterion coordinator 40 --id A1 --text "command 40 prints the expected output of the day" --check "run the command" --expect "the output says so"; lok 40; sq coordinator; has "C: a card waits until what it needs is Done" "needs task 04 (.*, not Done)" t coordinator card coordinator 40 --status "In progress" --held-by builder-1
 tq coordinator setting coordinator --key work.needs_from --value review; edit coordinator 04 '{"status": "In progress", "step": "3 Report"}'; has "C: with work.needs_from = review it still waits for code that is not reported" "needs task 04 (.*, not Done)" t coordinator card coordinator 40 --status "In progress" --held-by builder-1
-edit coordinator 04 '{"status": "In review", "step": "5 Independently verify", "held_by": "reviewer-1"}'; has "C: ... and starts when it is in review" "^Card of task 40 written: 2 Confirm pickup, held by builder-1" t coordinator card coordinator 40 --status "In progress" --held-by builder-1
+edit coordinator 04 '{"status": "In review", "step": "5 Independently verify", "held_by": "reviewer-1"}'; has "C: a review status alone has no commit to build on" "no reported commit" t coordinator card coordinator 40 --status "In progress" --held-by builder-1
+undo coordinator; tq coordinator setting coordinator --key work.needs_from --value review; sq coordinator; work30 04 f04 "text of 04"; built45 04
+t coordinator card coordinator 40 --status "In progress" --held-by builder-1 > "$TMP/o"
+has "C: ... and starts when it is in review" "^Card of task 40 written: 2 Confirm pickup, held by builder-1" cat "$TMP/o"
+has "C: ... on the commit that was reported" "^Task 40 stands on reported code: branch from $(g30 rev-parse t04)" cat "$TMP/o"
 has "C: ... it closes after the task it needs, not before" "^\['04'\]" bash -c "cd '$C/coordinator' && python3 -c \"import team, team_evid; from team_core import card_of; print(team_evid.waits_for(card_of('40')))\""; undo coordinator
 # L: a card to build is not given to a reviewer
 has "L: a reviewer is not given a card to build: the guard would refuse its push" "REFUSED reviewer-2 is a reviewer, and the guard lets a reviewer push documents and tests only" t coordinator card coordinator 05 --status "In progress" --held-by reviewer-2
@@ -4516,7 +4529,7 @@ lacks "no hook of the kit names a folder of this computer: a project that forbid
 whole; fi
 
 if part 54; then
-echo; echo "--- 3.3.1: a task that was built on the reported code of another one brings nothing along that no reviewer accepted"
+echo; echo "--- 3.4: a task that was built on the reported code of another one brings nothing along that no reviewer accepted"
 TMP="$TMP/p54"; mkdir "$TMP"; code30; BASE54="$(dev30)"
 up54() { g30 checkout -q -B "t$1" "$3"; printf '%s' "$4" > "$K30/$2"; g30 add -A; g30 commit -qm "Task $1"; g30 push -q -f origin "t$1" 2>/dev/null; }   # up54 <task> <file> <built on> <text>
 no54() { # no54 <task> : build, report, NOT PASS

@@ -6,11 +6,12 @@ The evidence of a move is a record of the role that owns that step (a hand-over 
 reviewer, the merge record, a document record), never a line of a journal. The card rule, the save check, doctor, the
 dashboard and the scheduler all read this table."""
 from team_core import KEPT, ASSIGN, CLOSE, HUB, PICKUP, REFRESH, REPORT, ROOT, SELECT, SETTLE, STEPS, VERIFY, Refused, cancelled, emit, finished, load, now, over, records, replied, there, messages_of
+from team_depth import ends_after
 from team_load import builds, is_small
 
 CREATED = "Created"
-MARKS = ("rules", "frozen", "risk")   # what the tool sets on a card at its start and nobody changes after that
-PLANNER_FIELDS = ("needs", "needs_why", "uses", "provides", "passes_after", "after", "depth")   # what the product manager sets on a card that is Created: the commands and the save both read this
+MARKS = ("rules", "frozen", "risk", "stands_on")   # what the tool sets on a card at its start and nobody changes after that
+PLANNER_FIELDS = ("needs", "needs_why", "uses", "provides", "passes_after", "needs_interface", "after", "depth")   # what the product manager sets on a card that is Created: the commands and the save both read this
 CANCELLED = "Cancelled"               # the tenth place, a last one: no move leads out of it. The step number stays: it says how far the card came
 STAGES = [CREATED] + STEPS            # nine names; a card that is Specified is Created, whatever step word it carries
 SCHEDULER = "scheduler"
@@ -110,12 +111,12 @@ def _messages(task):
     return messages_of(task)
 
 
-def missing_to_start(card):
+def missing_to_start(card, soft=None):
     """Everything a card lacks before it can leave Created, as one list."""
     lacks = [] if card.get("goal") else ["a goal (--goal)"]
     if not there(f"acceptance/{card['task']}.json"):
         lacks.append("an acceptance list (team.py criterion)")
-    if any(True for _ in records("requirement")) and not card.get("requirements"):
+    if not card.get("requirements") and any(True for _ in records("requirement")):
         lacks.append("a requirement (--requirements)")
     if there("plan/components.json") and load(ROOT / "plan/components.json").get("components") and card.get("kind") != "documents":   # a task of documents only touches no component
         from team_arch import card_components
@@ -124,7 +125,7 @@ def missing_to_start(card):
     if not card.get("reviewer"):
         lacks.append("a reviewer (--reviewer)")
     from team_evid import list_lacks
-    return lacks + list_lacks(card)
+    return lacks + (list_lacks(card) if soft is None else soft)
 
 
 def own_record(task, builder, said=None):
@@ -215,9 +216,9 @@ def cancel_lacks(card):
         return f"no decision on task {task} is named that says so in words alone (one with an effect says something else): {cancel_way(task)}"
     if KEPT.of("landed", task):
         return "it is merged: what is delivered is taken back by a new task, not by a word on this one"
-    tied = [c["task"] for c in cards if not over(c) and c["task"] != task and task in needs_of(c) + list(c.get("passes_after") or [])]
+    tied = [c["task"] for c in cards if not over(c) and c["task"] != task and task in needs_of(c) + ends_after(c)]
     if tied:
-        return f"open tasks need it or pass after it: {', '.join(tied[:20])}. Take it off their --needs and --passes-after first, or cancel them first"
+        return f"open tasks need it or pass after it: {', '.join(tied[:20])}. Take it off them first (--need-drop, --passes-after), or cancel them first"
     from team_evid import points_from
     here = points_from([c for c in cards if not over(c)], task)
     if here:

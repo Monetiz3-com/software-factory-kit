@@ -63,19 +63,20 @@ def cmd_approval(a):
     if a.author.lower() == a.approver.lower():
         raise Refused("The approving account is the author's account. A second account approves: the reviewer's")
     accounts = cfg.get("accounts", {})
-    if accounts.get("reviewers") and a.approver not in accounts["reviewers"]:
+    if accounts.get("reviewers") and a.approver.casefold() not in {r.casefold() for r in accounts["reviewers"]}:
         raise Refused(f"{a.approver} is not one of the reviewing accounts {accounts['reviewers']} (config.json, accounts)")
-    if accounts.get("builders") and a.author not in accounts["builders"]:
+    if accounts.get("builders") and a.author.casefold() not in {r.casefold() for r in accounts["builders"]}:
         raise Refused(f"{a.author} is not one of the writing accounts {accounts['builders']} (config.json, accounts). "
                       "Give the login that opened the request")
     if a.verify:
-        import shutil
-        if not shutil.which("gh"):
-            raise Refused("--verify needs the gh command, which is not installed here. Record the approval without --verify")
-        out = subprocess.run(["gh", "api", f"repos/{a.verify}/pulls/{a.pr}/reviews", "--jq",
-                              '[.[]|select(.state=="APPROVED")|.user.login+" "+.commit_id]|join("\\n")'], capture_output=True, text=True)
-        if out.returncode or not any(l.split()[0] == a.approver and l.split()[1].startswith(a.commit) for l in out.stdout.splitlines() if l.strip()):
-            raise Refused(f"The code host shows no approval by {a.approver} on commit {a.commit} of request {a.pr}")
+        from team_access import review_matches
+        from team_host import GitHub, NoAnswer
+        try:
+            matches = review_matches(GitHub(a.verify), a.pr, a.author, a.approver, a.commit)
+        except NoAnswer as why:
+            raise Refused(f"Could not verify request {a.pr} on the host: {why}")
+        if not matches:
+            raise Refused(f"The host did not confirm author {a.author} and a current approval by {a.approver} on commit {a.commit} of request {a.pr}")
     dump(f"approvals/{a.task}.json", {"task": a.task, "pr": a.pr, "author": a.author, "approver": a.approver, "commit": a.commit,
                                       "verified_on_host": bool(a.verify), "by": a.role, "time": now()})
     journal(a.role, "approval", task=a.task, pr=a.pr)
@@ -86,7 +87,10 @@ def cmd_approval(a):
 
 
 def close_problem(cfg, task):
-    """Why a task may not close under the two-account rule, or None."""
+    """Why a task may not close under the two-account rule, or what the merge still waits for (team_ready), or None."""
+    waits = [text for found in emit("ready-stops", "merge") for text in found]
+    if waits:
+        return f"Task {task} cannot close: {'; '.join(waits)}. team.py ready shows the whole list"
     if host(cfg) == "local":
         return None
     from team_evid import counted
@@ -100,45 +104,6 @@ def close_problem(cfg, task):
                 "The reviewer's account approves the verified commit, then records the approval again")
     return (f"Task {task} cannot close: no approval by a second account is recorded. The reviewer's account approves the "
             "merge request, then: team.py approval <role> " + task + " --pr N --author <login> --approver <login> --commit <sha>")
-
-
-def qa_records():
-    return sorted((load(p) for p in (ROOT / "qa").glob("*.json")), key=lambda r: r["time"]) if (ROOT / "qa").exists() else []
-
-
-def qa_owed(cards, agents):
-    """Why a test of the whole product is owed now, or None. Only when a role named qa exists."""
-    cfg = settings()
-    every = setting("qa_every")
-    if not every or not any(s["role"] == "qa" for s in agents) and "qa" not in cfg.get("roles", {}):
-        return None
-    runs = qa_records()
-    done = sorted(c["task"] for c in cards if finished(c))
-    covered = set(runs[-1]["tasks"]) if runs else set()
-    fresh = [t for t in done if t not in covered]
-    if runs and runs[-1]["result"] == "fail" and not fresh:
-        return None   # the defects are with the coordinator as messages; nothing new to test
-    if len(fresh) >= every or (done and all(over(c) for c in cards) and fresh):
-        return f"{len(fresh)} tasks are done since the last test of the whole product ({fresh[:8]}). Send qa an assign to test the development branch"
-    return None
-
-
-def cmd_qa(a):
-    """The qa role records one test of the whole product on one commit: what was run, what was not, and the result."""
-    from team_core import journal, new_id, now, records
-    if a.role != "qa":
-        raise Refused("Only the role qa records a test of the whole product")
-    if a.result == "pass" and a.defects:
-        raise Refused("A pass has no open defects. Record fail, or leave --defects out")
-    if a.result == "fail" and not a.defects:
-        raise Refused("A fail names its defects: --defects \"<what fails, how to see it>; ...\"")
-    done = sorted(c["task"] for c in records("card") if finished(c))
-    record = {"id": new_id(a.role), "time": now(), "commit": a.commit, "result": a.result, "ran": a.ran, "not_run": a.not_run or "",
-              "defects": [d.strip() for d in (a.defects or "").split(";") if d.strip()], "tasks": done}
-    dump(f"qa/{record['id']}.json", record)
-    journal(a.role, "qa", commit=a.commit, result=a.result)
-    print(f"Test of the whole product recorded: {a.result} on {a.commit}, covering {len(done)} done tasks."
-          + (" Send the coordinator a blocker that lists the defects; it makes a fix task for each." if a.result == "fail" else ""))
 
 
 def landed(task, branch):
@@ -158,6 +123,9 @@ def cmd_landed(a):
         raise Refused("A merge record names its task, --branch and --commit")
     if a.role not in ("merger", HUB):
         raise Refused("The merger merges and records the merge. In a project without a merger the coordinator does. Nobody else merges")
+    from team_roles import merge_role
+    if a.role == HUB and merge_role() != HUB and (setting("agents") or {}).get("definition") == "must" and a.branch != main_name():
+        raise Refused(f"This team has a {merge_role()}, and the {HUB} does not do its work: it records the merge it made. Is its chat silent, open it; is there none any more, the owner says who merges")
     if getattr(a, "what", None) == "documents":
         held_back(a)
         return landed_documents(a)
@@ -216,6 +184,10 @@ def landed_ready(a):
     if a.branch == main_name() and not a.owner_said and not standing:
         raise Refused(f"A merge into {a.branch} is the owner's decision: add --owner-said \"<the owner's words, or the approval on the host>\". "
                       "Only the setting main_after = task, which the owner agrees at the start, allows it without")
+    if a.branch == main_name() and a.owner_said:
+        accepted = load(ROOT / f"approvals/{a.task}.json") if (ROOT / f"approvals/{a.task}.json").exists() else {}   # a second account that signed in on the code host is an author too
+        who = {"role": a.role, "kind": f"approved by {accepted['approver']} on the code host"} if accepted.get("approver") and host(cfg) != "local" else next(iter(emit("typed", a.role, a.owner_said, f"a merge into {a.branch}")), None)
+        proof = {**proof, **({"origin": who} if who else {})}
     run_on = (getattr(a, "checked", None) or a.commit) if not before else before.get("run_on") or ""
     if run_on:
         from team_checks import tree_of
@@ -379,8 +351,10 @@ def landed_documents(a):
     outside = [c for c in left if a.root and git(a.root, "merge-base", "--is-ancestor", c, a.commit) is None]
     if outside:
         raise Refused(f"Commit {', '.join(outside)}, at which a document of task {a.task} was recorded, is not part of {a.commit}. Merge the documents first, then record the merge commit")
-    dump(f"landed/{a.task}--{a.branch.replace('/', '_')}--documents.json", {"task": a.task, "branch": a.branch, "pr": a.pr, "commit": a.commit, "for": "documents",
-                                                                           "covers": left, "by": a.role, "time": now(), "at": stamp()})
+    place = f"landed/{a.task}--{a.branch.replace('/', '_')}--documents.json"
+    was = load(ROOT / place) if (ROOT / place).exists() else {}   # documents recorded at several commits: what an earlier merge covered stays covered
+    dump(place, {"task": a.task, "branch": a.branch, "pr": a.pr, "commit": a.commit, "for": "documents",
+                                                                           "covers": list(dict.fromkeys([*was.get("covers", []), *filter(None, [was.get("commit")]), *left])), "by": a.role, "time": now(), "at": stamp()})
     journal(a.role, "landed", task=a.task, branch=a.branch, commit=a.commit, what="documents")
     print(f"The documents of task {a.task} are recorded as merged into {a.branch} at {a.commit}" + (f" (request {a.pr})." if a.pr else "."))
     emit("docs-recorded", a.role, a.task)   # the scheduler gives the check of the documents to the card's reviewer

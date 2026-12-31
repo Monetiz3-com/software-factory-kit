@@ -7,8 +7,10 @@ from team_arch import component_note
 from team_life import ASSIGN, CLOSE, CREATED, PICKUP, PLANNER_FIELDS, REFRESH, REPORT, SELECT, SETTLE, VERIFY, decision_of, check as life_check, stage_of, step_of
 from team_hist import moved
 from team_land import stamp
+from team_links import links
 from team_plan import gate
 from team_reach import fields
+from team_roles import writes_lists
 from team_check import ACTIVE, held_by, path_form, same_place
 from team_short import shorten
 
@@ -46,32 +48,29 @@ def cmd_card(a):
         if a.role != HUB and not planner:
             raise Refused("The product manager sets the depth of a card while it is Created; after that the coordinator does")
         card["depth"] = a.depth
-    for key in ("needs", "holds", "adds", "requirements", "components", "provides", "uses", "passes_after", "after"):
+    if getattr(a, "bug", None) is not None:   # what was seen wrong; a card that carries it is reported on a test that was red there (team_bug)
+        if a.role != HUB and not planner:
+            raise Refused("The coordinator, or the product manager while the card is Created, says what was seen wrong: a builder does not take it off its own card")
+        card["bug"] = "" if a.bug == "none" else a.bug
+    for key in ("needs", "holds", "adds", "requirements", "components", "provides", "uses", "passes_after", "after", "needs_interface"):
         if getattr(a, key) is not None:
             if a.role != HUB and not (planner and key in PLANNER_FIELDS):
                 raise Refused(f"Only the coordinator changes {key}" + (
                     "; the product manager sets it while the card is Created" if key in PLANNER_FIELDS else ""))
             card[key] = [item.strip() for item in getattr(a, key).split(",") if item.strip() and item.strip() != "none"]   # the word none is the empty list, for every list of a card
+    if getattr(a, "share_after", None):
+        from team_shared import record
+        record(card, a.role, a.share_after)
     if card["status"] not in STATUSES or card["step"] not in STEPS:
         raise Refused(f"status is one of {STATUSES}; step is one of {STEPS}")
     from team_roles import role_name, task_id
-    if a.needs is not None and card.get("needs_why"):   # a need that was taken off takes its reason with it
-        card["needs_why"] = {n: why for n, why in card["needs_why"].items() if n in card["needs"]}
-    for pair in a.needs_why or []:
-        need, _, why = (x.strip() for x in pair.partition("="))
-        if a.role != HUB and not planner:
-            raise Refused("The coordinator, or the product manager while the card is Created, says why a card has a need")
-        if need not in card["needs"] or not why:
-            raise Refused(f"--needs-why \"<a need of this card>=<the file, contract or symbol it waits for>\"; the needs of task {a.task} are {card['needs'] or 'none'}")
-        card["needs_why"] = {**(card.get("needs_why") or {}), need: why}
-    if a.needs is not None:
-        if a.task in card["needs"]:
-            raise Refused(f"Task {a.task} cannot need itself")
-        [task_id(n, "task id in --needs") for n in card["needs"]]
+    card = links(a, old, card)
     if a.passes_after is not None:
         if a.task in card["passes_after"] or set(card["passes_after"]) & set(card["needs"]):
             raise Refused(f"--passes-after names other tasks than the card itself and than its --needs: a need holds the start, a passes-after only the close")
         [task_id(n, "task id in --passes-after") for n in card["passes_after"]]
+    if a.needs_interface is not None:
+        emit("interface-links", a, card, list(records("card")))
     both = sorted(set(same_place(card.get("holds") or [])) & set(same_place(card.get("adds") or [])))
     if both:
         raise Refused(f"{both[0]} is in --holds and in --adds. A card holds a file it changes, or it only adds lines to it: one of the two")
@@ -132,6 +131,12 @@ def write_card(role, old, new, given=None, owner_said=None, by=None, entries=Non
     if before:
         before(entries[-1][0])
     if old and old["status"] == "Specified" and new["status"] in ACTIVE:
+        new.pop("stands_on", None)
+        on_it = {task: commit for found in emit("stands-on", new) for task, commit in found.items()}   # begun on code that is reported and not merged (team_stack), or on an interface (team_interface)
+        if on_it:
+            new["stands_on"] = on_it
+            new["next"] = f"{next(iter(emit('branch-text', new)))}; {new['next']}"
+            print(f"Task {new['task']} stands on reported code: {next(iter(emit('branch-text', new)))}.")
         for told in emit("starts", new):   # what the start holds up, said by the part that knows the order of work
             print(told, end="")
     if any(entry.get("move") == "pickup" for entry, _ in entries) and role == new["held_by"]:
@@ -173,7 +178,7 @@ def cmd_start(a):
         write_card(a.role, card, {**card, "step": REPORT, "next": "build, then report with team.py finish"}, given={"from": a.role}, before=lambda e: worked_on(a.role, a.task, REPORT))
     elif not begin(a.role, a.task):
         return print(f"Task {a.task} was begun by {a.role} already ({(card.get('begun') or {}).get('at', '')}).")
-    print(f"Task {a.task} is begun by {a.role}, at '{load(ROOT / f'tasks/{a.task}.json')['step']}'. It changes hands now only with a reason.")
+    print(f"Task {a.task} is begun by {a.role}, at '{load(ROOT / f'tasks/{a.task}.json')['step']}'. It changes hands now only with a reason." + "".join(f" It stands on reported code: {text}." for text in emit("branch-text", card) if text))
     say_report(card)
 
 
@@ -257,8 +262,8 @@ def move_point(a):
 
 def cmd_criterion(a):
     """The product manager adds or rewords one point of a task's acceptance list."""
-    if a.role not in (HUB, "product-manager"):
-        raise Refused("Only the product manager writes acceptance points")
+    if not writes_lists(a.role):
+        raise Refused("Only the product manager writes acceptance points, or a role that the setting lists.writer names")
     if a.moved_to:
         return move_point(a)
     if not a.text:

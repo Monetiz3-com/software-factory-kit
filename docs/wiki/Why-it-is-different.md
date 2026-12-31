@@ -22,7 +22,7 @@ A chat has an end. A project does not. Plans, messages, verdicts, decisions and 
 
 ### 4. Work that finds its own way
 
-Nobody carries messages. The report goes to the reviewer. A defect goes back to the builder with a number, and the next review checks that number. When a task is done, the tasks that waited for it start. The coordinator deals with what is not routine.
+Nobody carries messages. The report goes to the reviewer. A defect goes back to the builder with a number, and the next review checks that number. When a task is done, the tasks that waited for it start. Work that was refused does not slip in with a task that was built on it. The coordinator deals with what is not routine.
 
 ### 5. Rules that hold
 
@@ -34,7 +34,7 @@ A mistake becomes a lesson with a scope. Where a machine can check it, it become
 
 ## What an agent can do
 
-Each agent is a Claude Code chat with its own folder and its own copy of the code. It can:
+Each agent is a Claude Code or Codex chat with its own folder and its own copy of the code. It can:
 
 - read a whole code base and find its way in it;
 - write code, tests and documents;
@@ -55,7 +55,7 @@ What it cannot do is decide alone what matters to you. That border is part of th
 | Knowledge sits in one chat or one head | Records in your own repository |
 | Something reaches your customers without your yes | By default the main branch moves only with your word |
 | Costs run away | Limits for turns, for the money of an unattended run and for the test machine, and a stop word |
-| You are locked in | Open source: text files and one tool. It needs no server of its own, and the records are in your repository |
+| You are locked in | It runs with Claude Code or Codex. Open source: text files and one tool. It needs no server of its own, and the records are in your repository |
 
 ## What it does not promise
 

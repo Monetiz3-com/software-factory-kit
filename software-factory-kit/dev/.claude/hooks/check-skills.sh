@@ -28,6 +28,8 @@ for D in */; do
   ! grep 'result "NOT PASS"' "$F" | grep -- '--ref commit=' | grep -v 'or "NOT PASS"' | grep -qv -- '--defect "' || bad "$R" "shows a NOT PASS without --defect \"<class>: ...\", which the tool refuses"
   [ "$R" != builder ] || ! grep -- 'team.py finish .*--result done' "$F" | grep -v -- '--fixed' | grep -qv -- '--attacked "' || bad "$R" "shows a first report without --attacked, which the tool refuses"
   [ "$R" = task-loop ] && continue
+  for W in When Do Never "Done when" Records "If stuck" "Checked by"; do grep -q "^- \*\*$W:\*\* ..*" "$F" || bad "$R" "the card of the agent has no line '$W'"; done
+  ! grep -q "^- \*\*Checked by:\*\* $R\b" "$F" || bad "$R" "is checked by itself"
   grep -q 'Load `task-loop`' "$F" || bad "$R" "does not load task-loop"
   grep -q '^## The same for every role' "$F" || bad "$R" "no section 'The same for every role'"
   for W in 'team.py status' 'team.py send' 'team.py search' 'team.py finish' 'team.py takeover'; do

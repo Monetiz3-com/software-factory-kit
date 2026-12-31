@@ -198,7 +198,7 @@ def handover_rules(a, card):
         else:
             out.update({k: v for k, v in (("attacked", got["attacked"]), ("not_attacked", got["not_attacked"])) if v})
     if (a.result == "done" and card.get("builder") == a.role or a.result == "PASS" and card.get("reviewer") == a.role) and card.get("kind") != "documents":
-        lack = stands_on(card, "report" if a.result == "done" else "pass", {"from": a.role, "refs": {"commit": commit_of(a)}, "survivors": got["survivors"]})
+        lack = stands_on(card, "report" if a.result == "done" else "pass", {"from": a.role, "refs": {"commit": commit_of(a)}, "survivors": got["survivors"], "cause": getattr(a, "cause", None)})
         if lack:
             raise Refused(f"This hand-over is not recorded: {lack}")
         from team_tests import handed_over, said_by
@@ -219,6 +219,8 @@ def handover_rules(a, card):
     if a.result == "done" and builder_of(card) == a.role and card.get("kind") != "documents":
         from team_evid import list_hash, list_of   # a report names the list it was built to: its revision and the hash of its text
         out.update(list_revision=list_of(a.task).get("revision", 0), list_hash=list_hash(a.task))
+    if getattr(a, "cause", None):
+        out["cause"] = a.cause
     for k in ("attacked", "not_attacked"):   # attack lines given on any other hand-over are kept with it
         if got[k] and a.result == "done":
             out.setdefault(k, got[k])

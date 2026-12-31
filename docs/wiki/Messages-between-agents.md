@@ -5,7 +5,7 @@ Agents do not chat with each other. An agent writes a record. The receiver finds
 ## Two rules
 
 1. A role writes to the coordinator, or receives from it. Another address is refused.
-2. For routine moves the tool sends the message itself. For example, a report goes to the reviewer at once and the coordinator gets a copy.
+2. For routine moves the tool sends the message itself. For example, a report goes to the reviewer at once and the coordinator gets a copy. When a task is sent back, the builder of a task that was built on it hears so at once.
 
 ## The types
 
@@ -40,7 +40,7 @@ python3 ../state/team.py send coordinator --to builder-2 --type answer --reply-t
 
 ## Waking a chat
 
-A record does not wake a chat. After a save the tool prints `WAKE <role>` for a role that has something to do, or `WAKE none`. How the chat is then woken is your choice: see [Getting started](Getting-started.md), step 6.
+A record does not wake a chat. A chat that is in the middle of a turn is not named, because it reads new records at the end. After 15 minutes without a sign of life it is named again. After a save the tool prints `WAKE <role>` for a role that has something to do, or `WAKE none`. How the chat is then woken is your choice: see [Getting started](Getting-started.md), step 6.
 
 ## Finding things again
 

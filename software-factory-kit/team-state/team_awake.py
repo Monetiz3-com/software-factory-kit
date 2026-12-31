@@ -6,7 +6,7 @@ import hashlib
 import re
 from types import SimpleNamespace
 
-from team_core import HUB, ROOT, Refused, dump, is_copy, lines_of, load, now, on, open_by_role, post, put, read_time, records
+from team_core import emit, HUB, ROOT, WROTE, Refused, dump, is_copy, lines_of, load, now, on, open_by_role, post, put, read_time, records
 from team_rest import rests
 from team_roles import kind_of
 from team_settings import auto, config
@@ -14,6 +14,7 @@ from team_short import shorten
 
 AGAIN = 60   # minutes: after so long a turn that shows no sign of life counts no more
 WOKEN = 10   # minutes a wake counts that started no turn: it was printed, and nobody can see whether it was sent. A record that asks for something and came in since makes it old at once
+QUIET = 15   # minutes an open turn is believed without a new sign of life, once a record came in that the chat has not seen
 OPEN = ROOT / ".turn-open"   # on this computer only: a turn of this chat began, and it has not ended yet
 LET_END = "the stop hook let a turn"
 
@@ -47,10 +48,13 @@ def sleepers(owes, turns, wakes, asks=None):
 
 
 def going(role, turns, wakes, asks=None):
-    """True when a turn of this role is open, or on its way. A turn that ends reads what came in meanwhile; a wake is only a line somebody may have sent, so it covers the records it named and no later one."""
+    """True when a turn of this role is open, or on its way. A turn that ends reads what came in meanwhile; a wake is only a line somebody may have sent, so it covers the records it named and no later one.
+    The record of an open turn is the word of the last save inside it. The end is shared by one more save, and when that one is cut off (the hook gives it LIMIT_HOOK_SAVE seconds), nobody
+    hears of it. So after QUIET minutes it does not cover a record that came in since. Is the chat at work all the same, then it gets one line for that record and no second one within the hour."""
     turn = turns.get(role) or {}
     if turn.get("open") and fresh(turn.get("at")):
-        return True
+        named = {one for w in wakes.values() if role in w and w[role].get("turn") == turn.get("ended", 0) and fresh(w[role].get("at")) for one in w[role].get("named", ())}
+        return fresh(turn.get("at"), QUIET) or not set((asks or {}).get(role, ())) - set(turn.get("saw", ())) - named
     mine = [w[role] for w in wakes.values() if role in w and w[role].get("turn") == turn.get("ended", 0) and fresh(w[role].get("at"), WOKEN)]
     return bool(mine) and not set((asks or {}).get(role, ())) - {one for w in mine for one in w.get("named", ())}
 
@@ -93,15 +97,16 @@ def mark(lines):
     return hashlib.sha256(text.encode("utf-8", "surrogateescape")).hexdigest()[:16]
 
 
-def owing(but=()):
+def owing(cards, messages, agents, but=()):
     """{role: what it owes and can do now}, for every role the records name, without those in `but`."""
     from team_due import due_lines, work_in
     from team_owner import waiting
     from team_queue import lists_owed
-    cards, agents, messages = list(records("card")), list(records("status")), list(records("message"))
-    names = set(config().get("roles") or {}) | {s["role"] for s in agents} | set(open_by_role(messages)) | {c["held_by"] for c in cards}
+    from team_agent import seen_now
+    inbox, seen = open_by_role(messages), seen_now(cards, messages, agents)
+    names = set(config().get("roles") or {}) | {s["role"] for s in agents} | set(inbox) | {c["held_by"] for c in cards}
     names, waits, lists = sorted(names - set(but)), waiting(cards, messages, agents), lists_owed(cards)
-    owes = {r: work_in(due_lines(SimpleNamespace(role=r), cards, agents, messages, waits, lists), messages) for r in names}
+    owes = {r: work_in(due_lines(SimpleNamespace(role=r), cards, agents, messages, waits, lists, inbox=inbox, seen=seen), messages) for r in names}
     if HUB in owes:   # a person does it, and the coordinator is the one who tells the person: what came up since its last turn ended is news for it
         told, items = (kept("turns").get(HUB) or {}).get("told", []), person_items(cards, messages, agents)
         owes[HUB] += [f"tell the person: {do}" for key, do in items.items() if key not in told]
@@ -132,17 +137,21 @@ def cmd_after_join(a):
     """Asked by every save once the records of the others are joined, before they are shared: the moves that are possible now,
     then one line WAKE <role> for each role that has to be woken. --ended: asked by the stop hook, whose turn is over;
     --nothing-due: and nothing waited for it a moment ago, so what waits now came in meanwhile and it is named itself."""
-    turn(a.role, not a.ended and OPEN.exists())   # shared whatever follows; a chat without hooks says nothing of its turns: each save of it counts as the end of one
+    asks = asking()
+    turn(a.role, not a.ended and OPEN.exists(), saw=asks.get(a.role))   # shared whatever follows; a chat without hooks says nothing of its turns: each save of it counts as the end of one
     if rests(a.role):
         return
+    wrote = len(WROTE)
+    emit("saving", a.role)
     go_on(a.role)
-    wakes, turns, asks = kept("wakes"), kept("turns"), asking()
-    owes = owing({r for r in turns if r != a.role and going(r, turns, wakes, asks)} | (set() if a.ended else {a.role}))
+    wakes, turns, asks = kept("wakes"), kept("turns"), asks if len(WROTE) == wrote else asking()
+    cards, messages, agents = list(records("card")), list(records("message")), list(records("status"))
+    owes = owing(cards, messages, agents, {r for r in turns if r != a.role and going(r, turns, wakes, asks)} | (set() if a.ended else {a.role}))
     mine = owes.pop(a.role, [])
     if a.ended:
         turn(a.role, False, mine)
     if a.role == HUB and not (kept("turns").get(HUB) or {}).get("open"):   # its turn is over: it had the list
-        dump(f"turns/{HUB}.json", {**kept("turns")[HUB], "told": sorted(person_items())})
+        dump(f"turns/{HUB}.json", {**kept("turns")[HUB], "told": sorted(person_items(cards, messages, agents))})
     found = reach(a.role, sleepers(owes, turns, wakes, asks), going(HUB, turns, wakes, asks))
     if found:
         own = {r: w for r, w in wakes.get(a.role, {}).items() if fresh(w.get("at"))}
@@ -169,13 +178,13 @@ def note_job(role):
 on("job", note_job)
 
 
-def turn(role, is_open, owes=None):
-    """Write the record of this role. `owes`: what still waits for it, known a moment after its end was written."""
+def turn(role, is_open, owes=None, saw=None):
+    """Write the record of this role. `owes`: what still waits for it, known a moment after its end was written. `saw`: the open records that ask it for something and were here at this save."""
     was = kept("turns").get(role) or {}
     was.pop("job", None)
     new = {**was, **with_job(role), "role": role, "open": bool(is_open), "at": now()}
     if owes is None:
-        new.update(ended=was.get("ended", 0) + (not is_open), idle="")
+        new.update(saw=saw or [], ended=was.get("ended", 0) + (not is_open), idle="")
     else:   # what the role itself wrote so far: when neither this nor what it owes changed since its last end, the turn was idle
         wrote = sum(not str(e.get("subject", "")).startswith(LET_END) for e in lines_of(ROOT / f"journal/{role}.jsonl"))
         new.update(owes=mark(owes), wrote=wrote, idle=mark(owes) if owes and (was.get("owes"), was.get("wrote")) == (mark(owes), wrote) else "")

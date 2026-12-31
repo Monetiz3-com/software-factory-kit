@@ -73,7 +73,25 @@ class Project:
         self.code, self.state = Path(folder) / "code", Path(folder) / "state"
         self.events = self.r.randint(0, 4)
 
+    def types(self, text):
+        """The owner types these words in the coordinator's chat: the hook of that chat hears them."""
+        subprocess.run([sys.executable, "team.py", "heard", HUB], input=json.dumps({"session_id": "owner", "prompt": text}), cwd=self.state, stdout=subprocess.PIPE, universal_newlines=True)
+
+    def exam(self, role):
+        """A role answers its exam; here it knows the answers."""
+        from team_exam import cases, key
+        asked = [c for c in cases(role)]
+        return self.do("exam", role, *(w for one, _, _, options, right in asked for w in ("--answer", f"{one}={next(o for o in options if key(one, o) == right)}")))
+
+    def knows(self, role, task):
+        """What a hand-over says of itself where the project asks for it."""
+        return ["--sure", "likely", "--facts", "A1", "--not-seen", "a slow line", "--would-change", "an empty answer", "--happened", "as expected"] if STRICT else []
+
     def do(self, *words, may=False):
+        if STRICT and words[1:2] == (HUB,):   # the owner's words are typed before they are recorded
+            for name in ("--owner-said", "--agreed", "--plan-agreed", *(["--text"] if words[0] == "owner" else [])):
+                if name in words:
+                    self.types(words[words.index(name) + 1])
         code, said = tool(*words)
         self.log.append(" ".join(shlex.quote(str(w)) for w in words) + " -> " + said.strip()[:300])
         if "Traceback" in said or not may and ("REFUSED" in said or code not in (0, 3)):
@@ -120,6 +138,9 @@ class Project:
             for key, value in {"checks.quick.unit": "true", "checks.full.all": "true", "checks.full_at": pick(["train", "review"]), "depth_default": "deep", "qa_every": 1, "work.reach": "must", "work.needs_from": pick(["done", "review"]),
                                "checks.guards.whole": "true", "checks.journeys": '{"walk": {"paths": ["src/"], "run": "true"}}', "checks.places": '["Linux", "Darwin"]', "risk.data": '["src"]', "checks.clean_first": "true"}.items():
                 do("setting", HUB, "--key", key, "--value", value)
+            for key, value in {"work.ahead": "yes", "proof": "risk", "owner.typed": "must", "agents.definition": "must"}.items():   # as a new installation has them
+                do("setting", HUB, "--key", key, "--value", value)
+            self.exam(HUB)   # it plans before its first line of what is due
         for depth in ("standard", "deep") if not self.proving else ():
             do("setting", HUB, "--key", f"depth.{depth}.faults", "--value", "no")
         owner = pick(["product-manager", "none"])
@@ -135,6 +156,9 @@ class Project:
             do("project", HUB, "--understanding", "goal: print; scope: the commands; out: a page; open risks: none", "--agreed", "yes, go")
             do("vision", "product-manager", "--text", "Every command prints what is asked of it.")
             do("requirement", "product-manager", "--id", "R1", "--text", "Each command prints its output")
+        if STRICT:   # a new installation: the plan, the first task and a merge wait for the list of what has to be ready
+            do("setting", HUB, "--key", "readiness.hold", "--value", "yes")
+            do("setting", HUB, "--key", "readiness.topics.backup", "--value", '{"stage": "merge", "who": "product-manager", "do": "show that a backup can be restored"}')
         for n in range(1, r.randint(3, 6)):
             task = f"{n:02}"
             words = ["card", HUB, task, "--title", f"Task {task}", "--goal", f"command {task} works", "--reviewer", pick(self.reviewers), "--holds", f"src/p{n % parts if parts else 0}/t{task}", "--uses", "none"]
@@ -175,9 +199,9 @@ class Project:
             raise Fault(f"{role} owes a line without a command, and this test does not know what to do: {line}")
         words = re.sub(r'"([^"]*)"', lambda m: '"' + m.group(1).replace(". ", ".\0").replace("; ", ";\0").replace(": ", ":\0").replace(")", "\1").replace("(", "\2").replace(", ", ",\0") + '"', line.split("team.py ", 1)[1])
         end = END.search(words)
-        words = (words[:end.start()] if end else words).replace("\0", " ").replace("\1", ")").replace("\2", "(").replace("...", "it is settled as recommended").replace("pass|fail", "pass").replace("|deep", "").replace("light|", "")
+        words = (words[:end.start()] if end else words).replace("\0", " ").replace("\1", ")").replace("\2", "(").replace("...", "it is settled as recommended").replace("pass|fail", "pass").replace("|deep", "").replace("light|", "").replace("certain|likely|unsure|unknown", "likely")
         for name, value in {"builder": self.r.choice(self.builders), "another role": self.r.choice(self.reviewers), "reviewer": self.r.choice(self.reviewers), "decision": "the first of the two",
-                            "the traits, or none: why": self.r.choice(["none: it prints one line", "none: nothing of the table is here", "limit", "once,waits"]), "the one rule": "a line is counted before it is read",
+                            "the traits, or none: why": self.r.choice(["none: it prints one line", "none: nothing of the table is here", "limit", "once,waits"]), "commit, point, record or file>,<it is settled as recommended": "A1", "what you could not look at, or nothing": "what the user of it says", "the one fact that would change your mind": "a user who asks for the other", "what was changed": "the text says it at the begin", "the one rule": "a line is counted before it is read",
                             "what is broken, and where": "the line of the task is wrong", "what you looked for, or what is missing": "every moment of the program was looked for", **fill}.items():
             words = words.replace(f"<{name}>", str(value))
         if "<" in words:
@@ -192,11 +216,22 @@ class Project:
             return self.message(role, said[1])
         if line.startswith("read the project"):
             return self.do("read", role)
+        if line.startswith(("ready ", "ready: ready ")):
+            return self.prepare(role, line)
+        if kind == "exam":
+            return self.exam(role)
+        if kind == "expect":
+            return self.printed(role, line, **{"the result, and how it is seen": "the command prints its line when it is run"})
+        if role == HUB and line.startswith("ready: "):
+            return self.exam(role) if "exam: " in line[:14] else self.ahead(role, line) if "--ahead" in line else self.printed(role, line)
+        if "--ahead" in line:
+            return self.ahead(role, line)
         if role == HUB:
             return self.hub(kind, line, task)
         if line.startswith("place: "):
             tasks, commit = re.search(r"checked \S+ (\S+) --commit (\w+)", line).groups()
-            return self.do("checked", role, tasks, "--commit", commit, "--result", "pass", "--command", "full", "--minutes", "2", "--run", f"load=0.1|processors=4|commit={commit}|for=merge|place=Linux x86_64, root")
+            from team_place import here
+            return self.do("checked", role, tasks, "--commit", commit, "--result", "pass", "--command", "full", "--minutes", "2", "--run", f"load=0.1|processors=4|commit={commit}|for=merge|place={here()}")
         if line.startswith("design: ") and " --file <file>" in line:
             table = self.state.parent / f"table-{role}"
             table.write_text("".join(f"the {x} is written x the program ends in moment {self.new.random()} -> the old one stays whole\n" for x in ("file", "list", "record")))
@@ -213,11 +248,29 @@ class Project:
                 return self.review(role, task)
             if step == "6":
                 return self.merge(role)
+        if line.startswith("documents of task") and "from its report on" in line:   # while it is reviewed: nothing in them changes here
+            for name in re.search(r"while it is reviewed: (.*?)\. Its reviewer", line)[1].split(", "):
+                self.do("doc", role, task, "--file", name, "--state", "no-change", "--reason", "nothing changes for a reader")
+            return None
+        if line.startswith("documents of task") and "DRAFT IS OLD" in line:
+            return self.do("doc", role, task, "--file", re.search(r"--file (\S+)", line)[1], "--state", "no-change", "--reason", "nothing changes for a reader")
         if line.startswith("documents of task") and "record [" in line:
             for name in re.findall(r"'([^']+)'", line.split("team.py doc")[0]):
                 self.do("doc", role, task, "--file", name, "--state", "no-change", "--reason", "nothing changes for a reader")
             return None
         return self.printed(role, line)
+
+    def prepare(self, role, line):
+        """A row of what has to be ready: the command that the line prints, its fields filled in; a forecast is a note of each kind the line names."""
+        for kind in re.findall(r"--kind ([\w-]+)", line):
+            self.do("note", role, "--kind", kind, "--text", "in two weeks, for nothing")
+        found = re.search(r"team\.py (ready \S+ --topic \S+)((?: --field \"\w+=\.\.\.\")*)", line)
+        fill = {"read": ["about.md", "conflict:the text says fast | the owner says cheap", "settled:1: cheap, the owner"], "option": ["here | 0 | this computer", "there | 90 | abroad"], "advice": ["here"],
+                "place": ["development=invented"], "evidence": ["it came back whole"]}
+        if found and "--kind" not in line:
+            words = [f"--field={'conflict=' + v[9:] if v.startswith('conflict:') else 'settled=' + v[8:] if v.startswith('settled:') else name + '=' + v}" for name in re.findall(r'"(\w+)=', found[2]) for v in fill[name]]
+            return self.do(*found[1].split(), *words)
+        return None
 
     def message(self, role, name):
         m = self.json("messages")[name]
@@ -273,7 +326,8 @@ class Project:
         words = ["finish", role, "--task", task, "--result", "done", "--subject", "the report is posted", "--well", "built", "--ref", f"commit={commit}", "--body", "what was built",
                  "--attacked", "many callers", "--not-attacked", "a broken stream", "--faults", f"planted=3 caught=3 chosen-by={self.cards()[task]['reviewer']}"]
         words += (self.probed(task, role) if not said else []) + self.permitted(role, task)
-        if not said:
+        words += self.knows(role, task)
+        if not said or STRICT:   # where the proof goes by risk, new code is proven anew
             self.proofs(role, task, commit)
         last = max(said, key=self.when) if said else {}
         if last.get("result") == "NOT PASS":
@@ -287,10 +341,10 @@ class Project:
         commit = max((m for m in said if m["type"] == "handover" and (m.get("refs") or {}).get("commit") and m.get("result") == "done"), key=self.when)["refs"]["commit"]
         if self.r.random() < .25 and sum(m.get("result") == "NOT PASS" for m in said) < 2:
             self.do("verify", role, task, "--id", "A1", "--passes", "no", "--evidence", "ran it", "--commit", commit)
-            return self.do("finish", role, "--task", task, "--result", "NOT PASS", "--subject", "one defect was found", "--well", "ran", "--ref", f"commit={commit}", "--body", "V", "--attacked", "a caller that hangs", "--defect", "acceptance: the output is another")
+            return self.do("finish", role, "--task", task, "--result", "NOT PASS", "--subject", "one defect was found", "--well", "ran", "--ref", f"commit={commit}", "--body", "V", "--attacked", "a caller that hangs", *self.knows(role, task), "--defect", "acceptance: the output is another")
         self.do("verify", role, task, "--id", "A1", "--passes", "yes", "--evidence", "ran it", "--commit", commit)
         git("checkout", "-q", commit)
-        words = ["finish", role, "--task", task, "--result", "PASS", "--subject", "every point passes", "--well", "ran", "--ref", f"commit={commit}", "--attacked", "a caller that hangs", "--body", "V"] + self.probed(task, role)
+        words = ["finish", role, "--task", task, "--result", "PASS", "--subject", "every point passes", "--well", "ran", "--ref", f"commit={commit}", "--attacked", "a caller that hangs", "--body", "V"] + self.probed(task, role) + self.knows(role, task)
         self.proofs(role, task, commit)
         out = self.do("arch", role, "--task", task, "--commit", commit, may=True) and self.do(*words, may=True)
         if "REFUSED" in out:   # the verdict says what it lacks, and the command that helps
@@ -298,6 +352,17 @@ class Project:
                 raise Fault(f"the PASS of task {task} is refused: {out.strip()[-600:]}")
             self.do("checked", role, task, "--commit", commit, "--result", "pass", "--command", "full", "--minutes", "3", "--run", f"load=0.1|processors=4|commit={commit}")
             out = self.do(*words)
+        return out
+
+    def ahead(self, role, line):
+        """Reported work is joined and tested while it is reviewed."""
+        out = self.printed(role, line)
+        found = re.search(r"CANDIDATE (\w+)", out)
+        tasks = re.search(r"team\.py checked \S+ (\S+) --commit", out)
+        if found and tasks:
+            from team_place import here
+            git("checkout", "-q", found[1])
+            return self.do("checked", role, tasks[1], "--commit", found[1], "--result", "pass", "--command", "full", "--minutes", "3", "--run", f"load=0.1|processors=4|commit={found[1]}|for=merge|place={here()}")
         return out
 
     def merge(self, role):
@@ -387,6 +452,10 @@ class Project:
             if "limited us" in self.json("owner")[q]["question"]:
                 self.do("only", HUB, "--lift", "--owner-said", "yes, go on with the rest")
         if asked:
+            return True
+        found = re.search(r"say whether you agree: (\S+),", out)
+        if found:
+            self.do("ready", HUB, "--topic", found[1], "--owner-said", "yes, that way")
             return True
         if "--plan-agreed" in out:
             self.do("project", HUB, "--plan-agreed", "yes, build it")
@@ -487,6 +556,9 @@ def one(number):
         git("init", "-q", "-b", "dev")
         Path("shared").write_text("a\n")
         Path(".claude/keep").write_text("\n")
+        rules = next((p for p in (HERE.parent / "dev/.claude", HERE.parent / "code/.claude") if STRICT and (p / "skills").is_dir()), None)
+        for part in ("skills", "hooks") if rules else ():
+            shutil.copytree(rules / part, f".claude/{part}")
         git("config", "user.email", "t@t"), git("config", "user.name", "t"), git("add", "-A"), git("commit", "-qm", "base")
         sys.path.insert(0, state)
         os.environ.update(STATES_AT=state, KIT_GATE_DIR=os.path.join(folder, "gate"), KIT_GATE_FREE_MB="999999", KIT_CHECKS_LOAD="0.1")   # a queue of its own: a proof waits for no other program of this computer

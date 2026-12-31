@@ -17,6 +17,16 @@ The tables leave out `python3 ../state/`. Task numbers, roles, names and texts a
 | `team.py cycle` | The goal, each agent, and what the coordinator has to do |
 | `team.py plan` | What is wrong in the plan. `--next`: what starts next. `--chain`: the longest chain. `--all`, `--json` |
 | `team.py next` | Tasks that can start, tasks that wait and why, free builders |
+| `team.py runway` | The tasks that start soon, and who still owes their acceptance lists. `lists.ahead` sets how far it looks (2) |
+| `team.py ready coordinator` | What is missing before the plan, the building and a merge, and who takes care of it |
+| `team.py usage` | The tokens each agent used, the model that answered, and the cost at your prices |
+| `team.py release coordinator first` | The tasks behind a goal: what is missing, what is not needed, which link has no reason |
+| `team.py definition builder-1` | The twelve parts of an agent, what this one lacks, and how often it was right |
+| `team.py deadline coordinator` | The five limits, how probable your time is, and the smallest change that meets it |
+| `team.py proven` | One line for each requirement: works, partly proven, failing, not begun |
+| `team.py impact product-manager R3` | The tasks that rest on a requirement |
+| `team.py known builder-1 sums` | Answers about the code that were found before, with their files. `--question "..."` asks the investigator |
+| `team.py trouble coordinator` | Refusals that come again and again. `--settled 1 --reason "..."` after their cause was changed |
 | `team.py history 02` | Everything that happened on one task |
 | `team.py search "order number" --task 02` | Records that hold every word. Also `--role`, `--kind`, `--since`, `--full` |
 | `team.py metrics` | Reviews, turns and questions for each task |
@@ -35,6 +45,13 @@ The tables leave out `python3 ../state/`. Task numbers, roles, names and texts a
 | `team.py due builder-1` | What the role has to do now |
 | `team.py read builder-1` | Prints the project and records that the role read it |
 | `team.py preflight builder-1` | The commands the chat will need. `--done` records that they ran once, `--refused` one that was not allowed |
+| `team.py expect builder-1 03 --text "The page lists both orders, seen with the order test"` | Writes down what will come out, before the work |
+| `team.py exam builder-1` | Questions with known answers. `--answer K1=c` gives one. The coordinator adds one with `--add` |
+| `team.py part builder-1 03 --done "the form" --left "the mail" --give "the mail text" --files src/mail.py --commit <commit>` | Gives a part of a long task away. The helper ends it with `--commit` or `--found`; `--nothing "<why>"` says that no part can go |
+| `team.py interface builder-1 06 --commit <commit> --files src/price.py` | Records the interface that others may build on. `team.py interface-read builder-2 06` is the reading by another role |
+| `team.py candidate merger --ahead` | Joins the reported tasks while they are reviewed. With `--move` they land once each has its PASS |
+| `team.py heard coordinator` | Run by the hook, not by you: a mark of what a person typed, on this computer only |
+| `team.py preflight builder-1 --host-check` | What the account of this chat may do on GitHub, and how the branches are protected. `--policy` prints what the kit expects |
 | `team.py start builder-1 03` | Begins the step of a card the role holds |
 | `team.py status builder-1 --task 03 --step "3 Report" --doing "building the list" --next "report"` | What the role does and will do. `--blocked` names an obstacle |
 | `team.py inbox builder-1` | Open messages |
@@ -42,6 +59,7 @@ The tables leave out `python3 ../state/`. Task numbers, roles, names and texts a
 | `team.py ack builder-1 --before 2026-12-26` | Marks all of before that day as read. Open questions stay |
 | `team.py send builder-1 --to coordinator --type question --task 03 --subject "which orders are listed" --need "today or all"` | A message to the coordinator. Types: see [Messages between agents](Messages-between-agents.md) |
 | `team.py note builder-1 --task 03 --text "the list is sorted by time"` | A fact for whoever works on the task next |
+| `team.py note product-manager --kind risk --text "the supplier may be late"` | A planning note without a task, shown on the dashboard. Kinds: `question`, `proposal`, `risk`, `assumption`, `milestone`, `first-use`, `full-release`, `estimate`, `actual-cost`, `shared-allowance`, `subscription`, `operating-cost`, `architecture`, `environment`, `design-review` |
 | `team.py reflect builder-1 --task 03 --step "3 Report" --well "clear task" --wrong "nothing" --weakest "long lists"` | What went well and what did not |
 | `team.py finish builder-1 --task 03 --result done --subject "order list is ready" --well "small change" --ref pr=3 --ref commit=<commit> --attacked "an empty list" --not-attacked "a very long list" --probe "<question id>=<what you tried>"` | Ends a step: notes and hand-over in one. This form is a builder's first report. `--open-question` adds a question to it |
 | `team.py takeover builder-1` | All that a new chat needs to continue the role |
@@ -127,7 +145,13 @@ The builder uses `start`, `status`, `finish`, `note`, `copy` and `checked` from 
 | Command | What it does |
 |---|---|
 | `team.py project coordinator --goal "Orders can be taken and listed" --done-when "The owner lists an order"` | The project. Also `--understanding`, `--agreed`, `--plan-agreed`, `--details`, `--builders`, `--reviewers`, `--host` |
+| `team.py project coordinator --readiness` | What is missing for the planning, and what for the building |
+| `team.py ready coordinator --topic data --field "place=development=invented"` | One answer of the list. `--owner-said` records your word, `--not-needed` leaves a row out with a reason, `--name` names a design |
 | `team.py card coordinator 06 --title "Gift wrapping" --goal "A visitor can ask for gift wrapping" --needs 02 --holds src/gift.py --reviewer reviewer-1 --uses none` | Writes or changes a card. `--urgent "<why>"` puts it first |
+| `team.py card coordinator 07 --share-after 06 src/gift.py "adds the price"` | Two tasks may change one file. 07 is merged after 06 |
+| `team.py release coordinator first --targets 03,R2` | Names what must work. Then `team.py deadline coordinator --release first --by "2027-02-01 18:00"` records your time (UTC) |
+| `team.py card coordinator 07 --need-add 06="src/price.py"` | Adds one need with what it is for. `--need-drop 06 --reason "..."` takes one off. `--replace-needs` is for a whole new list |
+| `team.py card coordinator 07 --needs-interface 06` | 07 starts on the interface of 06, once it is recorded and read |
 | `team.py card coordinator 06 --status "In progress" --step "2 Confirm pickup" --held-by builder-1 --decision D3` | Gives a card to a builder. `--decision` is for a start over the limit of started tasks |
 | `team.py cards coordinator --from cards.csv` | Changes many cards from a file |
 | `team.py route coordinator --all` | Makes the routine move of every card that waits with the coordinator |
@@ -135,6 +159,13 @@ The builder uses `start`, `status`, `finish`, `note`, `copy` and `checked` from 
 | `team.py card coordinator 03 --reach "shop order"` | How a user reaches what the task builds. `--reach "not yet: 07"` names the open task that will connect it |
 | `team.py schedule coordinator` | Starts what can start now |
 | `team.py owner coordinator --ask "Do visitors pay on the site?" --recommend "No" --default "no payment"` | A question to you. `--answer <question id> --text "No"` records your answer. A permission: `--permit "<action>" --for "<what>" --until "YYYY-MM-DD HH:MM"`; answer with `--given yes` or `no`, take back with `--withdraw <id>` |
+| `team.py owner coordinator --answer <question id> --covered-by D3` | An earlier decision answers it. With `--ask`: `--object-by "<time>"` takes the default on that day, `--group looks` makes it part of a proposal |
+| `team.py owner coordinator --answer-group looks --verdict approve --text "Yes"` | One word for a proposal. Also `changes` with `--but <id>="<answer>"`, and `return` |
+| `team.py input product-manager --file notes.md --source "the meeting"` | Takes a text in point by point. The receipt of one point: `I1 --point 1 --as applied --where R3` |
+| `team.py card coordinator 09 --bug "the sum is wrong"` | A repair: its report needs a test that was red before, and a cause |
+| `team.py role coordinator --name investigator --model opus` | Adds the agent that finds causes and answers questions about the code |
+| `team.py again coordinator --free builder-1 --reason "the list is there now"` | Lets a role start again that was held because nothing moved |
+| `team.py owner coordinator --answer <question id> --text "You decide" --delegate-to product-manager` | Your answer that another role decides |
 | `team.py decide coordinator --asked-by owner --question "How do visitors pay?" --decision "At the door" --reason "keeps it small" --by owner` | A decision. `--task 03` ties it to a task |
 | `team.py only coordinator --tasks 03,04 --owner-said "Only these two"` | A limit. `--lift` ends it |
 | `team.py pause coordinator --owner-said "Stop for today"` | Stops the team. `--roles builder-1` lets some roles rest, `--until "YYYY-MM-DD HH:MM"` (UTC) ends it by itself |
@@ -143,6 +174,7 @@ The builder uses `start`, `status`, `finish`, `note`, `copy` and `checked` from 
 | `team.py connect coordinator --name mail --kind service --where "secret MAIL_KEY in the environment" --scope "send messages" --owner-said "You may use it"` | An outside service you gave access to |
 | `team.py role coordinator --name builder-2 --model sonnet --lane 2` | Model and lane of a role |
 | `team.py setting coordinator --key main_after --value release` | Changes a setting. `team.py settings` lists them |
+| `team.py setting coordinator --key work.needs_from --value pass` | When the next task may start: `done` (default), `pass` or `review` of the one before it. `work.stack_max` limits how many unfinished tasks stand on each other (3) |
 | `team.py lesson coordinator --task 02 --text "Every page shows the order number" --check "none: a person looks at the page" --scope kind:code` | A lesson that becomes a rule. `--refuse`, `--retire` |
 | `team.py lesson coordinator --retire all --keep L3,L9 --reason "rules of the time before"` | Takes many rules out of force. Also `--retire L1-L40` |
 | `team.py earlier coordinator --merged all --reason "finished before the upgrade"` | Settles finished tasks of an older version. `--answered all` does it for old questions. Without an option it lists them |
@@ -195,11 +227,12 @@ You do not need these. They are here so that the list is complete.
 
 ## The installer
 
-`KIT=../software-factory-kit-3.3.sh`, in your project folder. `dev` is your development branch.
+`KIT=../software-factory-kit-3.5.sh`, in your project folder. `dev` is your development branch.
 
 | Command | What it does |
 |---|---|
 | `bash "$KIT" . dev` | Installs, or upgrades an older version |
+| `bash "$KIT" --runtime codex . dev` | Installs for Codex. `both`: for Codex and Claude Code. Without the option: Claude Code |
 | `bash "$KIT" --verify . dev` | Changes nothing; shows each setting and where it comes from |
 | `bash "$KIT" --full-tests . dev` | All tests of the kit first (half an hour or more, 1 GB free disk and another 1 GB for each processor), then the install |
 | `bash "$KIT" --undo . dev` | Takes the last upgrade back, while nothing was saved after it |

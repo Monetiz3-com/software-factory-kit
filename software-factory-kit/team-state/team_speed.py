@@ -75,7 +75,7 @@ def chain_note(cards, shape=None):
     if shape["not_started"] and not shape["free"] and shape["free_builders"] and any(why and why[0] in ("need", "circle") for why in reasons(cards).values()):   # what lacks only its list or an answer is no chain
         worst = f"; task {shape['blocks'][0][0]} blocks {shape['blocks'][0][1]} others" if shape["blocks"] else ""
         return (f"the plan is a chain: {len(shape['not_started'])} tasks are not started, none is free to start and {len(shape['free_builders'])} builders have room"
-                f"{worst}. Loosen needs to an agreed interface (team.py card product-manager NN --needs \"\" --passes-after <task>) or cut the blocking task; team.py plan --chain")
+                f"{worst}. Loosen needs to an agreed interface (team.py card product-manager NN --need-drop <task> --reason \"<why nothing of it is used>\", with --needs-interface <task> where its interface is used) or cut the blocking task; team.py plan --chain")
     return ""
 
 
@@ -144,7 +144,7 @@ def speed_challenges(cards, messages, numbers):
     from team_settings import setting
     out, shape = [], chain(cards)
     if chain_note(cards, shape):
-        out.append(("The plan is a chain", "none", chain_note(cards, shape).split(". Loosen")[0], "The product manager loosens every need that is not real to an agreed interface (--passes-after), or the coordinator cuts the blocking task"))
+        out.append(("The plan is a chain", "none", chain_note(cards, shape).split(". Loosen")[0], "The product manager loosens every need that is not real to an agreed interface (--needs-interface), or the coordinator cuts the blocking task"))
     if lane_note(cards, shape):
         out.append(("Free tasks, no free builder", "none", lane_note(cards, shape).split(": add a lane")[0], "The owner adds a lane, a builder and a reviewer: " + lane_note(cards, shape).split("add a lane. ")[1]))
     still = stands_still(cards)

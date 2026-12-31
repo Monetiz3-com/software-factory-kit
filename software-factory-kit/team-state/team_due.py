@@ -6,11 +6,11 @@ from types import SimpleNamespace
 import re
 
 from team_agent import agent_state, job_text, own_job, seen_now
-from team_core import HUB, ROOT, load, on, open_by_role, open_messages, over, records
+from team_core import cancelled, emit, HUB, ROOT, load, on, open_by_role, over, records
 from team_depth import depth_of
 from team_design import design_step
 from team_docs import based_on, batches
-from team_papers import docs_checked, docs_merge_lack, docs_missing
+from team_papers import docs_checked, docs_merge_lack, docs_missing, old_drafts
 from team_life import CREATED, REFRESH, REPORT, SETTLE, at, in_work
 from team_loop import limit_note, owed
 from team_owner import person_lines, person_list, hold, waiting
@@ -85,9 +85,9 @@ def why_still(card, cards, messages, agents):
             getattr(hop, "command", "") or f"Say who goes on: team.py card {HUB} {task} --held-by <role> --next \"<what it does>\"")
     kind, why = next(iter(reasons(card, cards)), ("ready", "it is ready and no builder has it"))
     if kind == "need" and not any(t in by and not over(by[t]) for t in card.get("needs", [])):
-        rest = [t for t in card["needs"] if t in by and not over(by[t])] or ["none"]
-        return f"{why}. When it can go on without that: team.py card {HUB} {task} --needs {','.join(rest)}"
-    if kind in ("need", "files", "open", "pile", "project", "question", "list", "usage"):
+        lost = next(t for t in card["needs"] if t not in by or cancelled(by[t]))
+        return f"{why}. When it can go on without that: team.py card {HUB} {task} --need-drop {lost} --reason \"<why it is no need>\""
+    if kind in ("need", "interface", "files", "open", "pile", "project", "question", "list", "usage"):
         return ""   # another task that is looked at by itself, or a person who is asked
     if kind in ("hand", "ready"):
         from team_queue import giving
@@ -98,39 +98,45 @@ def why_still(card, cards, messages, agents):
 on("standing", standing)
 
 
+BEFORE = ("exam: ", "expect: ")
 GOES_ON = re.compile(r"(?i)(next: *)?(go(es)? on|going on|continue|carry on|(the )?next part|part \w+\b|then (I |the )?(do|write|build|part))\b")
 
 
-def due_lines(a, cards, agents, messages, waits=None, lists=None, awake=False):
+def due_lines(a, cards, agents, messages, waits=None, lists=None, awake=False, inbox=None, seen=None):
     """What this role owes now, one line each. `waits` and `lists`: waiting() and lists_owed(), for a caller that asks for many roles. An agent that is blocked, or that waits for an answer, owes nothing but the reading of its messages."""
     from team_queue import lists_owed
     if a.role in resting() and not awake:   # `awake`: what it would owe if it did not rest
         return []
+    if inbox is None:
+        inbox = open_by_role(messages)
     if a.role == HUB:   # owed, and able to do it now: what waits for a person is shown and holds no turn
-        lines = [f"{kind}: {text}" for kind, text in owed(cards, agents, messages, summary(cards, agents), open_by_role(messages), lists)]
+        lines = [f"{kind}: {text}" for kind, text in owed(cards, agents, messages, summary(cards, agents), inbox, lists)]
     else:
         path = ROOT / f"status/{a.role}.json"
         status = load(path) if path.exists() else {}
         held_tasks, held_roles, _ = waits or waiting()
-        if agent_state(a.role, seen_now(cards, messages, agents))[0] == "waiting" or a.role in held_roles and not awake:   # nothing is due from a role that waits
-            lines = [f"message {m['id']} {m['type']} from {m['from']}: {m['subject']}" for m in open_messages(a.role)]
+        if agent_state(a.role, seen or seen_now(cards, messages, agents))[0] == "waiting" or a.role in held_roles and not awake:   # nothing is due from a role that waits
+            lines = [f"message {m['id']} {m['type']} from {m['from']}: {m['subject']}" for m in inbox.get(a.role, [])]
         else:
             from team_project import has_read
             from team_queue import by_chain, chain_behind
             behind = chain_behind(cards)[0]   # the duties of a role in the order of work: the task with the longest chain of open tasks behind it first
             memo = {}
-            ordered = by_chain(cards, [c for c in cards if not any(hold(c, memo))], behind)   # what the gate holds, nobody owes
+            active = [c for c in cards if (in_work(c) and c["held_by"] == a.role) or at(c, REPORT) or at(c, REFRESH)]
+            ordered = by_chain(cards, [c for c in active if not any(hold(c, memo))], behind)   # what the gate holds, nobody owes
             ordered.sort(key=lambda c: not (at(c, SETTLE) and c["held_by"] == a.role))   # a settle keeps another role waiting: it comes before every other task
             lines = [] if has_read(a.role) else [f"read the project goal and details: team.py read {a.role}"]
-            lines += [f"message {m['id']} {m['type']} from {m['from']}: {m['subject']}" for m in open_messages(a.role)]
-            lines += [f"task {c['task']} at step {c['step']}: {c['next']}" + (f" [urgent: {c['urgent']['why']}]" if c.get("urgent") else "") + (f" [chain {behind[c['task']]} behind]" if behind.get(c["task"]) else "") for c in ordered
+            lines += [f"message {m['id']} {m['type']} from {m['from']}: {m['subject']}" for m in inbox.get(a.role, [])]
+            fields = next((x for x in emit("settle-form") if x), "")   # what this hand-over says of itself, where the project asks for it
+            lines += [f"task {c['task']} at step {c['step']}: {c['next']}" + fields * (at(c, SETTLE) and "team.py finish" in c["next"]) + (f" [urgent: {c['urgent']['why']}]" if c.get("urgent") else "") + (f" [chain {behind[c['task']]} behind]" if behind.get(c["task"]) else "") for c in ordered
                       if c["held_by"] == a.role and in_work(c) and c["task"] not in held_tasks and not (at(c, REPORT) and design_step(c))]
             lines += [f"design: {step[1]}" for c in ordered if at(c, REPORT) for step in [design_step(c)] if step and step[0] == a.role]
-            lines += (lists_owed(cards) if lists is None else lists).get(a.role, [])
+            lines += (lists_owed(cards) if lists is None else lists).get(a.role, []) + [x for found in emit("duties", a.role) for x in found]
             go = status.get("next", "").strip()   # a role that ended its turn in the middle of its own work: nobody else knows of the next part
             lines += [f"you said that you go on with your own work ({shorten(go, 160)}): do it now, or say what you wait for (team.py status {a.role} --doing waiting --blocked \"<what>\" --next \"<what you do then>\")"] * bool(GOES_ON.match(go) and not lines)
             mine = {name for name, owner in config()["required_docs"].items() if owner == a.role}
             owed_docs = [(c["task"], mine & set(docs_missing(c["task"]))) for c in ordered if at(c, REFRESH)] if mine else []
+            lines += [f"documents of task {t}: {text}. Read it against the new work, then: team.py doc {a.role} {t} --file {text.split(': ')[0]} --state updated --commit <sha> (or no-change with --reason \"<why>\")" for t, names in owed_docs for text in old_drafts(t) if text.split(": ")[0] in names]
             bases = batches() if any(names for _, names in owed_docs) else {}
             lines += [f"documents of task {task}: record {sorted(names)} with team.py doc; {based_on(bases, names, task)}" for task, names in owed_docs if names]
             merges = a.role == merge_role()
@@ -139,6 +145,7 @@ def due_lines(a, cards, agents, messages, waits=None, lists=None, awake=False):
             lines += [f"documents of task {c['task']}: every one is recorded. Check them against the verdict, then: team.py docs-check {a.role} {c['task']} --evidence \"...\""
                       for c in ordered if at(c, REFRESH) and not docs_missing(c["task"]) and docs_checked(c, None, messages)
                       and (c.get("reviewer") == a.role or a.role == "product-manager" and depth_of(c) == "light") and f"team.py docs-check {a.role} " in docs_checked(c, None, messages) + f" team.py docs-check {a.role} "]
+    lines.sort(key=lambda x: next((n for n, first in enumerate(BEFORE) if x.startswith((first, "ready: " + first))), len(BEFORE)))   # without these two the rest of the list is refused
     from team_copies import copies_due
     job, over_ = own_job(a.role)
     log = f" Its log is ../state/.programs/{job['word']}.log." if job and job.get("word") else ""

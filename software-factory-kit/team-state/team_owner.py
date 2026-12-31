@@ -115,7 +115,10 @@ def person_list(cards=None, messages=None, agents=None, calls=True):
     seen, rules = seen_now(cards, messages, agents), config().get("rules") or "CLAUDE.md"
     for role in sorted(set(config().get("roles") or {}) | set(open_by_role(messages))):
         if role != HUB and agent_state(role, seen)[0] == "not started":
-            add("start", f"start the chat of {role} ({folder_command(role)} makes its folder) with: You are {role}. Read {rules} and begin", "", chat=role, roles=[role])
+            from team_roles import codex_role
+            how = (f"run {folder_command(role)} and start the installed role with the command it prints" if codex_role() else
+                   f"start the chat of {role} ({folder_command(role)} makes its folder) with: You are {role}. Read {rules} and begin")
+            add("start", how, "", chat=role, roles=[role])
     for kind, role, do, since, task, *holds in [x for found in emit("calls", cards, messages, agents, held_by_person(out)) for x in found] if calls else []:
         add(kind, do, since, task, role, [role], **({"holds": holds[0]} if holds else {}))
     return sorted(out, key=lambda e: (e["kind"] != "goal", -e["behind"], e["since"] or "9", e["do"]))
@@ -153,8 +156,21 @@ def person_waits(cards):
     """Open cards that hold a step only a person can do, while no answer of the owner on that task is recorded.
     A builder cannot do the step, so such a card is not offered for assignment and does not move on: the owner is asked first."""
     asked = [c for c in cards if c.get("person_step") and not over(c)]
-    answered = {q["task"] for q in owner_questions(open_only=False) if q["answer"] is not None and not q["stands"]} if asked else ()
-    return [c for c in asked if c["task"] not in answered]
+    questions = owner_questions(open_only=False) if asked else []
+    answered = {q["task"] for q in questions if q["answer"] is not None and not q["stands"]}
+    waiting = []
+    for card in asked:
+        step = card["person_step"]
+        explicit = step.startswith("permission: ")
+        if explicit:
+            from team_permit import use
+            try:
+                use(step[len("permission: "):].strip(), card["task"])
+            except Refused:
+                waiting.append(card)
+        elif card["task"] not in answered:
+            waiting.append(card)
+    return waiting
 
 
 def hold(card, memo=None):
@@ -188,11 +204,22 @@ def hold_text(card, memo=None):
     return next((why + (f". {do}" if do else "") for _, why, do in hold(card, memo)), "")
 
 
+def close(qid, text, event="owner-default", **more):
+    """The one record that closes a question without a word of the owner: it says so itself, and it is never counted as the owner's answer."""
+    dump(f"owner/{qid}--answer.json", {"id": qid, "text": text, "default_stands": True, **more, "by": HUB, "time": now()})
+    journal(HUB, event, id=qid)
+
+
 def cmd_owner(a):
     """The coordinator records a question for the owner (--ask), or the owner's answer in the owner's words (--answer)."""
     if a.role != HUB:
         raise Refused("Only the coordinator records questions for the owner. Send yours to the coordinator: "
                       "team.py send <role> --to coordinator --type question --subject ... --need ...")
+    delegate = getattr(a, "delegate_to", None)
+    if delegate and (not a.answer or a.ask or delegate not in (settings().get("roles") or {})):
+        raise Refused("--delegate-to requires an owner answer and a registered role")
+    if any(emit("owner-word", a)):   # closed by an earlier decision, or one word for a group (team_except)
+        return
     if a.ask:
         if not a.recommend or not a.default:
             raise Refused("Give --recommend (what you would do and why) and --default (what happens safely until the owner answers)")
@@ -200,15 +227,15 @@ def cmd_owner(a):
             raise Refused("A question that holds roles names them: --waiting <role>,<role>")
         if a.holds == "task" and not a.task:
             raise Refused("A question that holds a task names it: --task NN")
-        limits = permission(a)
+        limits, more = permission(a), next(iter(emit("owner-fields", a)), {})
         qid = "Q" + new_id(HUB)
         asked = {"id": qid, "task": a.task or "none", "question": a.ask, "options": a.options or "",
                                    "recommend": a.recommend, "default": a.default, "time": now(),
                                    "roles": [r.strip() for r in (a.waiting or "").split(",") if r.strip()]}
-        asked.update(limits)
+        asked.update(limits, **more, **({"about": a.about} if a.about else {}))
         if limits:
             asked["question"] += f" [Permission: {border(asked)}]"   # wherever the question is shown, its border is
-        asked["holds"] = a.holds or ("task" if a.task else "roles" if asked["roles"] else "none")
+        asked["holds"] = a.holds or more.get("holds") or ("task" if a.task else "roles" if asked["roles"] else "none")
         dump(f"owner/{qid}.json", asked)
         journal(HUB, "owner-ask", id=qid, task=a.task or "none")
         behind = frees(asked, list(records("card")))   # computed, never written into the question
@@ -225,9 +252,15 @@ def cmd_owner(a):
         if bool(permit) != bool(a.given):
             raise Refused(f"Question {a.answer} asks for a permission: say whether the owner gave it, --given yes|no, beside the owner's words" if permit else
                           f"--given belongs to a question for a permission, and {a.answer} is none")
-        dump(f"owner/{a.answer}--answer.json", {"id": a.answer, "text": a.text, "time": now(), **({"given": a.given} if permit else {})})
+        asked = load(ROOT / f"owner/{a.answer}.json")
+        what = next(iter(emit("sensitive", asked)), "") if a.given != "no" else ""   # a no needs no proof: it opens nothing
+        who = next(iter(emit("typed", HUB, a.text, what, asked.get("time", "")) if what else emit("origin", HUB, a.text, asked.get("time", ""))), None)
+        answer = {"id": a.answer, "text": a.text, "time": now(), **({"given": a.given} if permit else {}), **({"origin": who} if who else {})}
+        if delegate:
+            answer["delegate_to"] = delegate
+        dump(f"owner/{a.answer}--answer.json", answer)
         journal(HUB, "owner-answer", id=a.answer)
-        print(f"Answer to {a.answer} recorded. Apply it no wider than the question, then tell the roles that waited.")
+        print(f"Answer to {a.answer} recorded{', ' + who['kind'] if who else ''}. Apply it no wider than the question, then tell the roles that waited.")
     elif a.withdraw:
         withdraw(a)
     elif a.default_stands:
@@ -238,8 +271,7 @@ def cmd_owner(a):
             raise Refused(f"Question {q['id']} holds work, so only the owner's answer closes it")
         if (read_time(q["time"]) or datetime.now(timezone.utc)) > datetime.now(timezone.utc) - STALE_AFTER:
             raise Refused(f"Question {q['id']} was asked less than a day ago: leave the owner the time to answer. The work goes on under its default")
-        dump(f"owner/{q['id']}--answer.json", {"id": q["id"], "text": "checked: default stands", "default_stands": True, "by": HUB, "time": now()})
-        journal(HUB, "owner-default", id=q["id"])
+        close(q["id"], "checked: default stands")
         print(f"Question {q['id']} closed: its default stands ({q['default']}). This is your record, not the owner's word.")
     else:
         for q in owner_questions(open_only=False):
@@ -296,6 +328,12 @@ def limit_line():
             + ". This record is the owner's word for every role."
     return (f"OWNER LIMIT LIFTED ({said.get('time', '')}): \"{said.get('owner_said', '')}\". This record is the owner's word for every role: "
             "a limit the owner gave earlier, in this chat or any other, no longer holds.") if said else ""
+
+
+def answer_origin(qid):
+    """Who wrote the answer to this question, or None."""
+    path = ROOT / f"owner/{qid}--answer.json"
+    return load(path).get("origin") if path.exists() else None
 
 
 def word_of(text):

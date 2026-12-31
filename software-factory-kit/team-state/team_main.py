@@ -5,7 +5,7 @@ of the development branch that was judged, the newest one on which the full chec
 from collections import namedtuple
 
 from team_checks import checks_of, whole
-from team_core import HUB, ROOT, finished, load, records
+from team_core import HUB, ROOT, emit, finished, load, records
 from team_gate import READ, landed, not_known, record_it
 from team_hist import baseline
 from team_life import REFRESH, SELECT
@@ -171,7 +171,7 @@ def goal_lacks(cards, clip):
     lost = [t for t in states if t in done and states[t] in (NEVER, BACK, UNKNOWN)]
     kept = [t for t in states if t in done and states[t] == KEPT]
     far = [part for part, _ in unreachable(cards)]
-    return ([f"no user can reach what tasks {clip(far, 8)} built"] if far else []) + ([f"tasks {clip(found.tasks, 8)} are not on {main}"] if found.free and found.tasks else []) + ([f"git cannot tell whether {main} holds tasks {clip(found.doubt, 8)}"] if found.free and found.doubt else []) + \
+    return [text for found_ in emit("goal-lacks", cards) for text in found_] + ([f"no user can reach what tasks {clip(far, 8)} built"] if far else []) + ([f"tasks {clip(found.tasks, 8)} are not on {main}"] if found.free and found.tasks else []) + ([f"git cannot tell whether {main} holds tasks {clip(found.doubt, 8)}"] if found.free and found.doubt else []) + \
         ([f"{dev} does not hold tasks {clip(lost, 8)}, and nobody decided that"] if lost else []) + ([f"{dev} still holds tasks {clip(kept, 8)}, which are to stay off it"] if kept else [])
 
 

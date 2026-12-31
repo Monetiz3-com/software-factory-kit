@@ -23,7 +23,7 @@ class Word(str):
 
 
 class Command(list):
-    """The words of one simple command; level: how many ( or $( it stands in; reads: the files sent into it with <."""
+    """The words of one simple command; level: how many ( or $( it stands in; reads: the files sent into it with <; writes: the files that > makes."""
 
 
 def whole(text):
@@ -44,7 +44,7 @@ def parse(text, i=0, level=0, until=""):
     found, line, docs = [], [], []   # the commands, the ones of this line, the here-documents that begin after this line
     state = {"word": "", "raw": "", "on": False, "quoted": False, "after": ""}
     def fresh():
-        c = Command(); c.level, c.reads, c.given = level, [], []
+        c = Command(); c.level, c.reads, c.given, c.writes = level, [], [], []
         return c
     now = [fresh()]
     def put(char, quoted=False):
@@ -59,6 +59,8 @@ def parse(text, i=0, level=0, until=""):
                 docs.append((str(w), state["quoted"], after))
             elif after == "<<<":
                 now[0].given.append(str(w))
+            elif after and (after != ">&" or not re.fullmatch(r"\d+|-", w)):
+                now[0].writes.append(w)
             elif not after:
                 now[0].append(w)
             state["after"] = ""
@@ -176,7 +178,7 @@ def commands(text):
         out = []
         for line in text.replace("`", "\n").split("\n"):
             for part in re.split(r"[();&|]+", re.sub(r"[<>]+&?\s*[^\s;&|()]+", " ", line.replace('"', " ").replace("'", " "))):
-                c = Command(whole(w) for w in part.split()); c.level, c.reads, c.given = 0, [], []
+                c = Command(whole(w) for w in part.split()); c.level, c.reads, c.given, c.writes = 0, [], [], []
                 out.append(c)
         return out
 BEFORE = ("if", "then", "elif", "else", "do", "while", "until", "!", "{", "time")   # words of the shell before a command
@@ -213,7 +215,7 @@ def program(body):
 def bare(words):
     """The command itself: without NAME=value, the words of the shell and the commands that only start it."""
     body, wrapped = Command(words), False
-    body.reads = words.reads
+    body.reads, body.writes = words.reads, words.writes
     while body:
         name = os.path.basename(body[0])
         if name in BEFORE or re.match(r"[A-Za-z_][A-Za-z0-9_]*=", body[0]) or wrapped and (body[0].startswith("-") or re.match(r"[0-9.]+[smhd]?$", body[0])):

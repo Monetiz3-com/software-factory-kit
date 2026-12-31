@@ -11,7 +11,7 @@ from team_hist import baseline, events, owner_moves, stages_passed
 from team_depth import risk_of
 from team_life import CANCELLED, CLOSE, CREATED, MARKS, PICKUP, PLANNER_FIELDS, REFRESH, REPORT, SELECT, SETTLE, STAGES, TABLE, VERIFY, decision_of, evidence, missing_to_start, own_record, reports, shape, stage_of
 
-MOVE_FIELDS = {"status", "step", "held_by", "builder", "next", "updated", "rules", "frozen", "risk", "begun"}   # what a routine move of the tool changes on a card
+MOVE_FIELDS = {"status", "step", "held_by", "builder", "next", "updated", "rules", "frozen", "risk", "begun", "stands_on"}   # what a routine move of the tool changes on a card
 
 
 def waived(card):
@@ -170,6 +170,13 @@ def save_card(role, old, new, new_lines):
         return shape(new)
     if old and was == to and new["step"] not in (old["step"], to):
         return f"the card is at '{to}' (status {new['status']}): its step cannot be set to '{new['step']}'"
+    if (old or {}).get("shared_files") != new.get("shared_files"):
+        if role != HUB or was != CREATED:
+            return "only the coordinator records shared files before the task starts"
+        from team_shared import agreement_fault
+        fault = agreement_fault(new)
+        if fault:
+            return fault
     if said_of(new) != sorted((m["from"], m["to"], m["words"]) for m in owner_moves(task)):
         return ("the moves on the owner's word on the card differ from the coordinator's journal. Only team.py card coordinator ... --owner-said writes one, "
                 "and none is ever taken away")

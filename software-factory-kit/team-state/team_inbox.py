@@ -3,7 +3,7 @@ and the coordinator's lessons and decisions."""
 import json
 from pathlib import Path
 
-from team_core import HUB, ROOT, Refused, append, card_of, dump, emit, journal, load, new_id, now, open_messages, over, post, records, second, twice, there
+from team_core import HUB, ROOT, Refused, append, card_of, dump, emit, journal, lines_of, load, messages_of, new_id, now, on, open_messages, over, post, read_time, records, second, twice, there
 from team_short import shorten
 
 
@@ -56,7 +56,10 @@ def cmd_reflect(a):
     record = {"id": new_id(a.role), "time": now(), "role": a.role, "task": a.task, "step": a.step,
               "went_well": a.well, "went_wrong": a.wrong, "weakest_point": a.weakest, "lesson": a.lesson or "",
               "failed_approach": a.failed or "", "unverified": a.unverified or ""}
+    told = getattr(a, "knows", None) or {}
+    record.update({"expected": told["expected"], "happened": told["happened"]} if told else {})
     if record["lesson"]:
+        record["settle"] = "owed"   # the coordinator says what becomes of it; a proposal of an earlier version does not carry this and is owed by nobody
         record["class"] = class_of(getattr(a, "class_", None), refuse=False)
     dump(f"reflections/{record['id']}.json", record)
     journal(a.role, "reflection", task=a.task, step=a.step, id=record["id"])
@@ -116,7 +119,7 @@ def cmd_clear(a):
 
 def prepared(task):
     """What a builder recorded about a task before it started: its info messages marked --ref for=prepare, oldest first."""
-    return sorted((m for m in records("message") if m["task"] == task and m.get("refs", {}).get("for") == "prepare"), key=lambda m: m["id"])
+    return sorted((m for m in messages_of(task) if m.get("refs", {}).get("for") == "prepare"), key=lambda m: m["id"])
 
 
 def assign(role, to, task, subject, refs, **more):
@@ -217,6 +220,28 @@ def become(a, lines):
     journal(HUB, "lesson", task=a.task or "none")
     retire(a, lines, gone, f"L{len(lines) + 1} takes its place: {a.form} {thing}")
     print(f"Lesson L{len(lines) + 1} is a {a.form} now: {thing}. " + ("The next cards of this trait ask it; a card whose list is final keeps the questions it has." if a.form == "probe" else "Nobody has to remember it."))
+
+
+def proposals():
+    """The lessons that were proposed and that nobody accepted or refused, the oldest first. One accepted or refused lesson settles one proposal: the one with its text, else the oldest of its task."""
+    left = [r for r in records("reflection") if r.get("settle")]
+    for line in [*records("lesson"), *lines_of(ROOT / "lessons-refused.jsonl")] if left else []:
+        mine = next((r for r in left if r["lesson"] == line.get("text")), None) or next((r for r in left if r["task"] == line.get("task") and r["time"] <= line.get("time", "")), None)
+        left = [r for r in left if r is not mine]
+    return left
+
+
+def lessons_owed(role):
+    """What was learned waits for nobody's memory: three open proposals, or one of yesterday, are owed by the coordinator."""
+    from datetime import datetime, timezone
+    left = proposals() if role == HUB else []
+    if not left or len(left) < 3 and (datetime.now(timezone.utc) - read_time(left[0]["time"])).total_seconds() < 86400:
+        return []
+    return [f"lesson: {len(left)} proposed and not settled; the oldest is of {left[0]['role']} on task {left[0]['task']}: \"{shorten(left[0]['lesson'], 200)}\". Accept it (team.py lesson {HUB} --task {left[0]['task']} --text \"<the rule>\" --as probe|gate|setting|test|text ...) "
+            f"or refuse it (team.py lesson {HUB} --refuse --task {left[0]['task']} --text \"<its text>\" --reason \"<why>\")"]
+
+
+on("duties", lessons_owed)
 
 
 def missed():
@@ -329,9 +354,14 @@ def refs_of(pairs):
 
 def cmd_note(a):
     """A note any agent leaves on a task for whoever works on it next. It asks nothing of anyone."""
-    card_of(a.task)
+    if a.task != "none":
+        card_of(a.task)
+    elif not a.kind:
+        raise Refused("Give a project planning note a --kind, such as question or proposal")
     record = {"id": new_id(a.role), "time": now(), "role": a.role, "task": a.task, "text": a.text,
               "refs": refs_of(a.ref)}
+    if a.kind:
+        record["kind"] = a.kind
     dump(f"notes/{record['id']}.json", record)
     journal(a.role, "note", task=a.task, id=record["id"])
     print(f"Note {record['id']} written on task {a.task}.")

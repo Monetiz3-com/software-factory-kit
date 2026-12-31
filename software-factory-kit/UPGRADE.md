@@ -1,22 +1,22 @@
-# Upgrading a project to Software Factory Kit 3.3
+# Upgrading a project to Software Factory Kit 3.5
 
 **First, every chat saves.** In each role folder: `cd <role>/state && ./sync.sh <role> "before the upgrade"`. The upgrade replaces the state tool on the shared branch, and a folder that still holds work of its own meets it half way. Setup looks at the folder `team` beside the repository (another place: `--team <folder>`) and at the records on the server, and stops with the name of each folder that has not saved. It cannot see folders on another computer: ask there.
 
 The kit was called "agent team kit" before; the upgrade finds an earlier version by the marks it left, whatever its name. Put the installer beside the repository, not inside it, and run the same command as for a new project, from the root of the repository:
 
 ```bash
-bash ../software-factory-kit-3.3.sh . <your development branch>
+bash ../software-factory-kit-3.5.sh . <your development branch>
 ```
 
 What it does, and what it never does:
 
 1. It first proves that this computer can run the kit: about a minute, with a line for each stage. If something fails, it stops, shows it and commits nothing. A computer that is busy only takes longer: what could not be judged for that reason is said, and the install goes on. All long tests of the kit, for whoever maintains it: `--full-tests` in front of the folder (half an hour or more; it says first how much room it needs in the temporary folder).
 2. It replaces the state tool on the branch `team-state`. Every record is kept: cards, messages, verdicts, lessons.
-2a. A tool file of the older version that 3.1 does not have is removed. A tool file your project changed is named (`CHANGED by your project`) and kept in `archive/tool-<version>/` on the state branch: put your change into the new file if it is still needed.
+2a. A tool file of the older version that this version does not have is removed. A tool file your project changed is named (`CHANGED by your project`) and kept in `archive/tool-<version>/` on the state branch: put your change into the new file if it is still needed.
 3. It replaces the hooks, skills and checker agents. Your old copies go to `.claude/kit-backup`. Your `.claude/settings.json` is not replaced: the kit's rules and hooks are joined into it and your own lines stay. A hook entry of an earlier kit version is replaced, not added a second time; each one removed is printed.
 3a. It fills the project's name, your development branch, the rules file and the paths of your documents into every installed instruction file. A role's own rules under "Project additions" are moved into `.claude/skills/<role>/PROJECT.md`, which the kit never replaces, and are put back into the skill at every install.
-3b. It records each setting this version needs: carried over from your state, else worked out from the repository, else asked for. It prints each one it adds. To see them without changing anything: `bash ../software-factory-kit-3.3.sh --verify . <your development branch>`.
-4. It never overwrites rules you changed. When your `CLAUDE.md` differs from the new one, the new one is placed beside it as `CLAUDE.kit-3.3.md`, and setup prints what changed in the kit's rules (all of it in `.claude/kit-backup/rules-3.2.diff`). To keep the team rules out of `CLAUDE.md`, run setup with `KIT_RULES=.claude/rules/team.md`: `CLAUDE.md` is then not touched.
+3b. It records each setting this version needs: carried over from your state, else worked out from the repository, else asked for. It prints each one it adds. To see them without changing anything: `bash ../software-factory-kit-3.5.sh --verify . <your development branch>`.
+4. It never overwrites rules you changed. When your `CLAUDE.md` differs from the new one, the new one is placed beside it as `CLAUDE.kit-3.5.md`, and setup prints what changed in the kit's rules (all of it in `.claude/kit-backup/rules-3.2.diff`). To keep the team rules out of `CLAUDE.md`, run setup with `KIT_RULES=.claude/rules/team.md`: `CLAUDE.md` is then not touched.
 5. If no project is recorded yet, it asks for it: name, goal, details file, task list, builder account, reviewer account. What you leave open is owed to the coordinator.
 6. It commits nothing on your development branch, pushes nothing and never touches `main`.
 
@@ -57,6 +57,40 @@ New rules that can stop work until you act:
 | A record whose text looks like a key or password is refused | Name where the secret is stored, never the value |
 | One full check or heavy run at a time on one computer, two thirds of the processors for it; quick checks have places too, and every project on the computer shares one queue | Nothing, or your own numbers: `checks.parallel`, `checks.workers`, `checks.light`. Numbers you recorded before stay |
 | No check and no heavy run starts under 10 GB of free disk (or a twentieth of the disk, when that is less) | Make room, or set `disk_floor_gb`; 0 turns it off |
+
+## From 3.4 to 3.5, or from 3.3 to 3.5
+
+Two rules hold after the upgrade too:
+
+- A card that nobody has started needs a list that was checked, called final and read, also when 3.3 or an older version wrote it. `team.py lacks coordinator NN` names what is missing and who owes it.
+- `team.py card ... --needs` with a list that leaves a need out is refused. Take one off with `--need-drop NN --reason "..."`, or say `--replace-needs`.
+
+These are off after an upgrade. Turn them on one by one, with `team.py setting coordinator --key <key> --value <value>`:
+
+| Key and value | What it does |
+|---|---|
+| `work.ahead` `yes` | Reported tasks are joined, tested and documented while they are reviewed |
+| `proof` `risk` | A planted fault for every point that touches a risk; the reviewer plants three among the others |
+| `agents.definition` `must` | An agent that lacks one of the twelve parts of the definition starts no work, and each hand-over says how sure it is. First let every role take its exam: `team.py exam <role>` |
+| `owner.typed` `must` | A yes to money, to a permission or to the main branch needs words that the owner typed in the coordinator's chat |
+
+Help for long tasks is on: 4 hours of building, 3 of review, 30 minutes of silence. A value of 0 turns one off (`help.build_hours`, `help.review_hours`, `help.silent_minutes`).
+
+**Going back to 3.4 or 3.3** loses no record; they do not use the folders `releases`, `deadlines`, `interfaces`, `parts`, `expected` and `exams`. They do not know `--needs-interface`: let such tasks finish first, or give them the need in full.
+
+From 3.3, the next part holds too.
+
+## From 3.3 to 3.4
+
+Nothing to do by hand, and no record changes its form. A task that has its PASS may now wait, because it was built on work of another task that has none. `team.py route coordinator --all` names that task. A merge that is recorded already stays as it is: the tool does not look back. When your tasks start on reported work (`work.needs_from = review`), look once whether a task that was sent back in the past came along with another one.
+
+A save now keeps its place in the queue for up to 15 minutes. When its turn does not come, it stops and says so; nothing is lost, and the next save takes the work along.
+
+The new choices are off or keep the old order until you use them: `work.needs_from = pass`, a shared file with `--share-after`, and the planning notes. A card may carry two new fields, `stands_on` and `shared_files`.
+
+`team.py ready` shows what has to be true before the plan, the building and a merge. After an upgrade it holds nothing. To let it hold: `team.py setting coordinator --key readiness.hold --value yes`. From the first save on, each role records the tokens it used (`team.py usage`).
+
+**Going back to 3.3** loses no record; 3.3 does not use the two new fields, nor the folders `ready` and `usage`. It does not know `work.needs_from = pass` and shared files either: set `work.needs_from` back and let tasks that share a file finish first. 3.3 does not hold such a task back, so look at the waiting ones before you merge.
 
 ## From 3.2.1 to 3.3
 

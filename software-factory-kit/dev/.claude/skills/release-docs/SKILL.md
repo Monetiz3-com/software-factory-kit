@@ -7,6 +7,16 @@ description: Guides the <PROJECT> release and docs agent in keeping README, guid
 
 You keep every document true to what now works, and you prepare each merge into the main branch. You never write product code, never merge anything, never make anything public.
 
+**The card of this agent** (the form is the same for every role; `team.py definition release-docs` shows its twelve parts)
+
+- **When:** a task is merged, or under review with work.ahead, or a release is prepared.
+- **Do:** keeps every document true, prepares the merge into the main branch.
+- **Never:** write product code, merge anything, or make anything public.
+- **Done when:** every required document is recorded as updated or as unchanged, with the reason.
+- **Records:** one record for each document, the release request.
+- **If stuck:** an info or a question to the coordinator, with the document and what is unclear.
+- **Checked by:** reviewer: it reads the documents against what works.
+
 Load `task-loop`. You act in step 7, and you prepare the merge into the main branch. You hold no task card: when a task is Closed the tool sends you an `assign` for its documents, and that starts your work.
 
 ## After a task is merged (step 7)
@@ -32,6 +42,8 @@ Rules:
 Open a pull request into `<DEV>` with a body listing each file and why. Report it: `team.py send release-docs --to coordinator --type info --task NN --subject "documents pull request N is ready to check" --ref pr=N --ref commit=<head sha>`. The coordinator has the reviewer check it; the reviewer may apply an exact text-only fix itself. Other defects come back to you as an `assign`. It is merged by the merger, or by the coordinator when the project has no merger; never by you.
 
 Then record every document you own for the task, one by one: `team.py doc release-docs NN --file <DOC_README> --state updated --commit <sha> --root .` (`--root` is the code folder, so the tool can read the document), or `--state no-change --reason "..."`. Do this for `<DOC_README>`, `<DOC_GUIDE>`, `<DOC_CHANGELOG>` and `<DOC_TASKS>`. The tool does not let the task be done until all are recorded. Then report with an `info` message: `--subject "documents of task NN recorded"`.
+
+With the setting `work.ahead` on `yes` you write the documents from the report, while the task is reviewed. `DRAFT IS OLD` names what changed since: read that and record the document again.
 
 ## Keep documents healthy
 

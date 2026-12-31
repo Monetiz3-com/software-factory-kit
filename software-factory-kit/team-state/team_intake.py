@@ -6,7 +6,7 @@ from pathlib import Path
 
 from team_core import emit, HUB, ROOT, Refused, dump, journal, load, put, records, typed
 from team_settings import settings, save as save_settings
-from team_project import DETAILS, SECRET, details, project, project_problems, version
+from team_project import DETAILS, SECRET, details, goal_problems, account_problems, project, project_problems, plan_version, version
 
 SHOWN = 20000   # characters of the details printed by `read`; the file itself is kept whole
 
@@ -15,6 +15,22 @@ def cmd_project(a):
     """The coordinator records the project from what the owner gave; with no option, prints what is missing."""
     if a.role != HUB:
         raise Refused("Only the coordinator records the project")
+    if getattr(a, "readiness", False):
+        from team_project import compare_plan, intake_open, planning_readiness
+        print("Planning handoff:", "waiting for project intake" if intake_open() or not project() else "intake complete")
+        intake = project() or {}
+        matches, detail = compare_plan(intake, list(records("card")))
+        print("Owner plan approval:", "pending" if not intake.get("plan_agreed") else
+              "earlier scope approved; reconcile changes" if matches is False else "recorded")
+        print(detail)
+        for problem in goal_problems():
+            print("MISSING", problem, "(holds the planning)")
+        for problem in account_problems():
+            print("MISSING", problem, "(holds the building, not the planning)")
+        for kind, action in planning_readiness(records("note")):
+            print(f"PLANNING {kind}: {action}")
+        print("The scheduler checks each card and its dependencies at assignment.")
+        return
     cfg = settings()
     p = cfg.setdefault("project", {"name": "", "goal": ""})
     before = version(p)
@@ -23,11 +39,18 @@ def cmd_project(a):
             p[key] = getattr(a, key).strip()
     if a.agreed and not p.get("understanding"):
         raise Refused("Record your understanding first (--understanding), tell it to the owner, then record the owner's agreement")
+    if a.plan_agreed and not p.get("agreed"):
+        raise Refused("The owner must first confirm the goal before agreeing the plan")
     if a.plan_agreed:
         from team_gap import agreement_lacks
-        why = agreement_lacks(list(records("card")))
+        why = agreement_lacks(list(records("card"))) + [text for found in emit("ready-stops", "plan") for text in found]
         if why:
             raise Refused("The plan cannot be agreed yet: " + "; ".join(why[:5]) + ". Have the product manager correct it (team.py plan): send it an assign for the plan, and show the owner the plan it hands back")
+        from team_project import approved_plan
+        cards = list(records("card"))
+        p["approved_scope"] = plan_version(cards)
+        p["approved_plan"] = approved_plan(cards, records("acceptance"))
+        p["approved_tasks"] = len(cards)
         cfg["plan_agreed_for"] = sorted(cfg.get("only") or [])
     if a.host is not None:
         cfg["host"] = a.host
@@ -42,6 +65,8 @@ def cmd_project(a):
         if plain_findings(source.read_text()):
             print("NOTE the details file does not read as plain business language (team.py plain <file> says why). "
                   "It is kept as given; the product manager writes the documents for people from it.")
+    if version(p) != before and a.agreed and not a.plan_agreed:
+        p["plan_agreed"] = ""   # the owner confirmed the revised goal; the plan still needs its own decision
     if version(p) != before and not a.agreed and p.get("agreed"):
         p["agreed"], p["plan_agreed"] = "", ""
         print("The goal or the details changed: the owner's agreement is cleared. Tell the owner what changed and record the agreement again.")
@@ -51,6 +76,8 @@ def cmd_project(a):
     print(f"Project '{p['name'] or '(no name)'}' recorded, version {version(p)}.")
     print("\n".join("MISSING " + m for m in missing) if missing
           else "The project is complete. Every agent reads it once: team.py read <role>.")
+    if missing and not goal_problems():
+        print("The planning can begin now. The building waits for what is missing.")
     emit("schedule", a.role)   # the owner's agreement to the plan lets the first cards start
 
 
@@ -85,6 +112,7 @@ def cmd_read(a):
     for m in project_problems():
         print("MISSING " + m)
     journal(a.role, "read", version=version(p))
+    emit("project-read", a.role)
     print(f"\nRecorded: {a.role} has read version {version(p)}.")
 
 

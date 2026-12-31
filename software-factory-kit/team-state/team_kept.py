@@ -7,9 +7,7 @@ import atexit
 import contextlib
 import marshal
 import os
-import shutil
 import sys
-import tempfile
 import time
 import zlib
 
@@ -27,6 +25,7 @@ class Kept:
     def __init__(self, root):
         self.root, self.on, self.seen, self.have, self.new = str(root), True, {}, {}, {}   # seen: what this command read, of any folder
         self.tasks, self.lists, self.asked, self.wrote = {}, {}, {}, 0
+        self.written = {}
         under = f"{self.root}/.under"
         self.under = open(under, encoding="utf-8").read() if os.path.exists(under) else ""   # this folder is a trial: the real one
 
@@ -77,6 +76,30 @@ class Kept:
                 body = marshal.dumps({n: r for n, r in self.have[name].items() if n in there})
                 os.makedirs(f"{self.root}/.kept", exist_ok=True)
                 replace(f"{self.root}/.kept/{name}", marshal.dumps((self.head(), zlib.crc32(body), body)))
+
+    def after_dump(self, rel, load, invalid):
+        """Index bulk imports for the next process. Small writes keep the ordinary read path."""
+        folder, _, name = rel.partition("/")
+        if not self.on or self.under or "/" in name or not name.endswith(".json") or folder.startswith("."):
+            return
+        files = self.written.setdefault(folder, set())
+        if name in files:
+            return
+        files.add(name)
+        if sum(len(group) for group in self.written.values()) == LEAST:
+            atexit.register(self.index_written, load, invalid)
+
+    def index_written(self, load, invalid):
+        """Use the same validation, age and file identity checks as every ordinary read."""
+        for folder, names in self.written.items():
+            if len(names) < LEAST:
+                continue
+            for name in names:
+                try:
+                    load(f"{self.root}/{folder}/{name}")
+                except (OSError, invalid):
+                    self.folder(folder).pop(name, None)   # a missing or malformed record cannot supply a cached value
+        self.save()
 
     def fact(self, name, make):
         """What can never change and is dear to find out (the tests a commit holds, as a command of the project lists them): found once on this computer. The newest ones stay."""
@@ -137,6 +160,8 @@ class Kept:
 def trial(root):
     """A folder in which a command can be tried, and what the command needs to run there. It is on the disk of the records, so each of them gets a second
     name there, which opens nothing: a record is only ever replaced whole. What a program adds lines to, and what is no record, is copied."""
+    import shutil
+    import tempfile
     root, home = os.path.realpath(root), None
     try:
         os.makedirs(f"{root}/.trials", exist_ok=True)
@@ -154,6 +179,7 @@ def trial(root):
 
 
 def fill(root, copy):
+    import shutil
     os.makedirs(copy)
     for one in sorted(os.scandir(root), key=lambda e: e.name):
         if one.name in LEFT_OUT or one.name.endswith(".new"):
@@ -169,6 +195,7 @@ def fill(root, copy):
 
 
 def second_name(old, new, follow_symlinks=True):
+    import shutil
     if old.endswith(LINKED):
         try:
             return os.link(old, new)
@@ -185,7 +212,7 @@ def written(root, copy):
             path = os.path.join(folder, name)
             rel = os.path.relpath(path, copy)
             real = os.path.join(root, rel)
-            if "__pycache__" in rel or name in (".under", "BOARD.md", "board.json", "DASHBOARD.html", ".cycle-marks", ".still-named", ".unsaved") or rel.startswith((".undo", ".kept")) or not os.path.isfile(path):
+            if "__pycache__" in rel or name in (".under", "BOARD.md", "board.json", "DASHBOARD.html", ".cycle-marks", ".still-named", ".trouble", ".unsaved") or rel.startswith((".undo", ".kept")) or not os.path.isfile(path):
                 continue
             if not os.path.exists(real):
                 out.append((rel, "new"))

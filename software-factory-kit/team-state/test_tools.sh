@@ -263,14 +263,14 @@ check "... a second run changes nothing and writes nothing" eval 'code 0 && has 
 bt plan
 check "after the one command the 500 tasks are tied: that finding is gone" hasnt "not tied to the whole"
 check "a card that names every need of its plan row is no finding" hasnt "fewer needs"
-( cd "$B" && python3 team.py card coordinator W010 --needs "" >/dev/null && python3 team.py card coordinator W020 --needs "" >/dev/null ); bt plan
+( cd "$B" && python3 team.py card coordinator W010 --needs "" --replace-needs >/dev/null && python3 team.py card coordinator W020 --needs "" --replace-needs >/dev/null ); bt plan
 check "cards with fewer needs than their row of the recorded plan file are one grouped finding that names each card and the need" eval 'has "^PLAN warning 2 tasks have fewer needs on the card than in the plan file plan.csv: W010 \(the plan also names W009\), W020 \(the plan also names W019\)" && [ "$(printf "%s\n" "$OUT" | grep -c "fewer needs")" = 1 ]'
 bt cards product-manager --from needs.json
 check "the product manager sets the needs of many Specified cards from a JSON file, and the finding is gone" eval 'code 0 && has "2 cards read from needs.json: 2 changed \(needs\)" && (cd "$B" && python3 -c "import json; assert json.load(open(\"tasks/W020.json\"))[\"needs\"] == [\"W019\"]" && ! python3 team.py plan | grep -q "fewer needs")'
 OUT=$(bash "$HERE/speed.sh" 2>&1); RC=$?
 check "speed.sh: with 1,700 cards brief, cycle, due, next, plan, show, history and search each answer in under 1 second" eval 'code 0 && has "23 commands with 1700 cards, 0 over the limit"'
 check "R18: speed.sh: cards of version 3.0, which do not say who built them: cycle, due, plan, brief and schedule in the same limit" eval '[ "$(printf "%s\n" "$OUT" | grep -c "^ok .* cards of version 3.0: ")" -eq 5 ]'
-check "speed.sh: the save of one changed card with 3,000 messages passes its limit and asks the server at most four times" eval 'has "^ok .* [234] questions to the server  save of one changed card with 3300 messages"'
+check "speed.sh: the save of one changed card with 3,000 messages passes its limit, asks the server at most four times, and wakes each of the two silent chats once, with no other message" eval 'has "^ok .* [234] questions to the server  save of one changed card, which wakes 2 silent chats, with 3302 messages"'
 check "speed.sh: the board of 1,700 cards, 3,000 messages and their acknowledgements builds within its limit, and one build reads no file twice" eval 'has "^ok .* board: the dashboard of 1700 cards, 3000 messages" && has "^ok .* one board build reads no file twice"'
 # D13, D17, D24: one computer, many roles. The queue has an order, the merger's run goes first, any heavy command takes a place, and the record holds the wait.
 export TMPDIR="$TMP/places"
@@ -483,7 +483,7 @@ check "D21: ... a need that shares a file with the needed task is not called sus
 ot team.py card coordinator C1 --needs A1 --after none
 ot team.py plan --all
 check "D21: the same order-only line, recorded as a need, is listed under the suspicious needs, with the way to turn it into an order" eval 'has "PLAN SUSPICIOUS NEEDS: 1 needs join two tasks that share no file" && has "^  task C1 needs task A1" && has "--after <task>" && has "longest chain 2, 0 can start"'
-ot team.py card product-manager C1 --needs none --after A1
+ot team.py card product-manager C1 --needs none --replace-needs --after A1
 check "D21: the product manager turns it into an order: the card waits for nothing" eval 'code 0 && [ "$(cd "$O" && python3 team.py plan --all | grep -c "task C1 needs task A1")" = 0 ] && (cd "$O" && python3 team.py plan --all | grep -q "longest chain 2, 1 can start")'
 ( cd "$O" && python3 team.py setting coordinator --key import_fields.after --value "depends" >/dev/null 2>&1; printf 'id,title,goal,depends\nD1,Fourth,the fourth thing works,A1\n' > q.csv )
 ot import_plan.py coordinator q.csv
@@ -580,10 +580,19 @@ import sys, time; sys.path.insert(0, '$HERE'); from pathlib import Path; import 
 OUT=$(python3 "$HERE/states.py" 8 300 2>&1); RC=$?
 check "R33: eight generated projects, each stepped until nothing moves: all end, or one line names the task, the reason and a command that works (states.py)" eval 'code 0 && has "^8 generated projects, 0 at fault"'
 for SEED in 25 51 83; do OUT=$(python3 "$HERE/states.py" 1 $SEED 2>&1); RC=$?; check "R33: the generated project $SEED, which once stood still, ends" code 0; done
-for SEED in 1 3; do OUT=$(KIT_STATES_STRICT=1 python3 "$HERE/states.py" 1 $SEED 2>&1); RC=$?; check "3.3: the first time: an empty project ($SEED) under every strict rule at once reaches its last task by the printed commands" code 0; done
+for SEED in 1 3 14 16; do OUT=$(KIT_STATES_STRICT=1 python3 "$HERE/states.py" 1 $SEED 2>&1); RC=$?; check "3.3: the first time: an empty project ($SEED) under every strict rule at once reaches its last task by the printed commands" code 0; done
 OUT=$(KIT_STATES_LATER=1 python3 "$HERE/states.py" 1 40 2>&1); RC=$?; check "a way back: a tool reads what a made-up later version saved, with a field nobody knows in every kept file, at the top and nested, and a new kind of record, message, event and setting; a write drops none (states.py)" code 0
 OUT=$(python3 "$HERE/test_prove.py" 2>&1); RC=$?; check "M20: a proof on real small projects: a queue, a time limit, a stop in the middle, a patch that leaves the copy (test_prove.py)" eval 'code 0 && has "^[0-9]+ cases, 0 failed"'
 OUT=$(python3 "$HERE/test_size.py" 2>&1); RC=$?; check "3.3: three times as many finished tasks: no view asks git more often, and none does more than its share of work (test_size.py)" eval 'code 0 && has "^8 cases, 0 failed"'
+FIN="$(made)"; for W in found again exceptions impact outside bug cause known proven trouble; do python3 "$HERE/test_borrowed.py" "$W" > "$FIN/b-$W" 2>&1 || echo "failed" >> "$FIN/b-$W" & done
+for W in train change long silence needs release writers interface faces deadline proof author agent sure exam; do python3 "$HERE/test_finish.py" "$W" > "$FIN/$W" 2>&1 & done; wait   # each case has a team of its own
+for W in train change long silence needs release writers interface faces deadline proof author agent sure exam; do OUT="$(cat "$FIN/$W")"; RC=0; check "3.5: finish by a given time, the case $W (test_finish.py $W)" eval 'has "^[1-9][0-9]* cases, 0 failed"'; done
+for W in found again exceptions impact outside bug cause known proven trouble; do OUT="$(cat "$FIN/b-$W")"; RC=0; check "3.5: borrowed ideas, the case $W (test_borrowed.py $W)" eval 'has "^[1-9][0-9]* cases, 0 failed"'; done; clean "$FIN"
+OUT=$(python3 "$HERE/test_agents.py" 2>&1); RC=$?; check "3.5: the audit: a chat that ignores its instructions tries to break each of the twelve parts and the limits of each kind of role (test_agents.py)" eval 'code 0 && has "^[1-9][0-9]* cases, 0 failed"'
+OUT=$(python3 "$HERE/test_waits.py" 2>&1); RC=$?; check "3.4: a stopped chat, the lists ahead and a start on reported code (test_waits.py)" eval 'code 0 && has "^[0-9]+ cases, 0 failed"'
+OUT=$(python3 "$HERE/test_saves.py" 2>&1); RC=$?; check "3.4: many saves at once go one after the other, and none is lost (test_saves.py)" eval 'code 0 && has "^[0-9]+ cases, 0 failed"'
+OUT=$(python3 "$HERE/test_ready.py" 2>&1); RC=$?; check "3.4: what has to be ready, the tokens measured, the looks at the code host (test_ready.py)" eval 'code 0 && has "^[0-9]+ cases, 0 failed"'
+for T34 in test_dependencies test_role_access; do OUT=$(python3 "$HERE/$T34.py" 2>&1); RC=$?; check "3.4: $T34.py" eval 'code 0 && has "^OK"'; done
 OUT=$(python3 "$HERE/test_top.py" 2>&1); RC=$?; check "N5: the head of the page with every number at its edge (test_top.py)" eval 'code 0 && has "^[0-9]+ cases, 0 failed"'
 check "import_plan.py is under 250 lines" test "$(wc -l < "$HERE/import_plan.py")" -lt 250
 check "import_read.py is under 250 lines" test "$(wc -l < "$HERE/import_read.py")" -lt 250

@@ -7,9 +7,10 @@ import os
 
 from team_content import at_hand
 from team_core import KEPT, ROOT, cancelled, finished, load, on, over, records
-from team_evid import builder_of, reported, returned, same, thread, verdicts, verified
+from team_depth import ends_after
+from team_evid import builder_of, reported, returned, same, stale_pass, thread, verdicts, verified
 from team_inbox import assign
-from team_joined import branch_tip
+from team_joined import branch_tip, branch_names
 from team_land import git, repository, tree_on
 from team_life import CLOSE, PICKUP, REPORT, SETTLE, VERIFY, stage_of
 
@@ -109,7 +110,7 @@ def accepted_on(card):
     """The commits on which the work of this task was accepted: those of a PASS that still counts, or of its merge. Empty when no PASS counts."""
     task, seen = card["task"], verdicts(card["task"])
     merges = KEPT.of("landed", task)
-    if not seen or seen[-1]["result"] != "PASS" or not merges and (stage_of(card) != CLOSE or returned(card)):
+    if not seen or seen[-1]["result"] != "PASS" or not merges and (stage_of(card) != CLOSE or returned(card) or stale_pass(task)):
         return set()
     return {x for x in (verified(task), seen[-1]["refs"].get("commit"), (seen[-1].get("joined") or {}).get("reported")) if x}
 
@@ -117,7 +118,7 @@ def accepted_on(card):
 def early(card):
     """The needs that this task was built on before they were Done (work.needs_from = review)."""
     from team_settings import setting
-    return [n for n in card.get("needs") or [] if n != "none"] if setting("work").get("needs_from") == "review" else []
+    return [n for n in card.get("needs") or [] if n != "none"] if setting("work").get("needs_from") in ("review", "pass") else list(card.get("stands_on", {}))
 
 
 def unjudged(card, root=None, head=None, base=None, merged=False):
@@ -125,14 +126,29 @@ def unjudged(card, root=None, head=None, base=None, merged=False):
     FIRST: the other task passed and is merged before it. WAIT: the other task has no PASS that counts. BACK: the commit holds a version of the other
     task that is not part of what was accepted, and only its builder takes that out. `merged`: it is on the branch already, so a merged other task is enough."""
     cards = {c["task"]: c for c in records("card") if c["task"] != card["task"] and not cancelled(c)}
+    for path, agreement in card.get("shared_files", {}).items():
+        lower = agreement["after"]
+        from team_gate import landed
+        receipt = landed(lower, branch_names()[0])
+        if not receipt:
+            return WAIT, f"the shared file {path} is merged for task {lower} first"
+        accepted = full(root or repository(None), head or verified(card["task"]))
+        if not accepted or not inside(root or repository(None), receipt["commit"], accepted):
+            return BACK, f"verify the shared file {path} on the merged work of task {lower}"
+    for n in card.get("stands_on", {}):
+        if n not in cards:
+            return BACK, f"its pinned base task {n} was removed or cancelled. Reconcile the upper work before merging"
     for n in early(card):
         if n in cards and not finished(cards[n]) and not KEPT.of("landed", n) and not accepted_on(cards[n]):
             return WAIT, f"it was built on the reported code of task {n}, which has no PASS that counts. Task {n} gets its PASS first"
     root = root or repository(None)
     one, two = full(root, head or verified(card["task"])), full(root, base or (root and branch_tip(root)))
     if not one or not two:
+        if card.get("stands_on") and root:
+            return WAIT, "the pinned build base cannot be checked against the candidate and development heads"
         return "", ""
     brought = {c[:7]: c for c in (git(root, "rev-list", one, f"^{two}") or "").split()}
+    along = set(brought.values())   # git answered for all of them in one call: only a commit outside of it is asked for by itself
     found, first = [], ("", "")
     for task in sorted(who_names(brought) & set(cards)):
         other = cards[task]
@@ -140,14 +156,14 @@ def unjudged(card, root=None, head=None, base=None, merged=False):
         if ids and not (merged and KEPT.of("landed", task)):
             found.append((task, other, ids))
     for task, other, ids in found:
-        good = [g for g in (full(root, x) for x in sorted(accepted_on(other))) if g]
+        good = [g for g in (x if x in along else full(root, x) for x in sorted(accepted_on(other))) if g]
         left = sorted(c for c in ids if not any(c == g or inside(root, c, g) for g in good))
         if not good:
             return WAIT, f"its commit {one[:12]} holds commit {min(ids)[:12]} of task {task}, which has no PASS that counts. Task {task} gets its PASS first"
         if left:
             return BACK, (f"its commit {one[:12]} holds commit {left[0][:12]} of task {task}, and task {task} was accepted on {good[0][:12]}, which is not built on that one. "
                           f"Its builder puts its own commits on the accepted work, without {left[0][:12]}, and reports the new commit")
-        if not KEPT.of("landed", task) and not any(inside(root, g, one) for g in good):
+        if not KEPT.of("landed", task) and not any(g in along or inside(root, g, one) for g in good):
             first = FIRST, f"it was built on task {task}, which passed on {good[0][:12]} and is merged before it or with it"
     return first
 
@@ -157,13 +173,14 @@ def tell_above(role, task, why):
     last = verdicts(task)[-1]
     for card in records("card"):
         who = builder_of(card)
-        if task not in [*early(card), *(card.get("passes_after") or [])] or over(card) or stage_of(card) not in (PICKUP, REPORT, SETTLE, VERIFY, CLOSE) or KEPT.of("landed", card["task"]) or who in (None, role):
+        if task not in [*early(card), *ends_after(card)] or over(card) or stage_of(card) not in (PICKUP, REPORT, SETTLE, VERIFY, CLOSE) or KEPT.of("landed", card["task"]) or who in (None, role):
             continue
         assign(role, who, card["task"], f"Task {task}, on which task {card['task']} was built, {why}: read what follows, then acknowledge this message", {"for": "below", "cites": last["id"]},
                body=f"Task {card['task']} is not merged before task {task} has a PASS. Go on with your own part. Join the next commit that the builder of task {task} reports, and look whether your part still fits it.")
         print(f"{who} was told: task {card['task']} was built on task {task}, which {why}.")
 
 
+on("passed-head", accepted_on)
 on("carried", carried)
 on("joined-waits", alone)
 on("unjudged", unjudged)

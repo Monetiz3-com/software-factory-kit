@@ -1,7 +1,7 @@
 """Everything that a card still needs, said at once and by role: before its start, before its report and before its verdict. The rules stay where they
 are and each is asked here (team_start, team_evid, team_stand, team_design), so this list and a refusal never differ; a refusal of a hand-over names
 all that is left, not only what it met first. Nothing here writes a record."""
-from team_core import HUB, Refused, card_of
+from team_core import HUB, Refused, card_of, emit
 from team_depth import applies, depth_of
 from team_design import designs, design_step
 from team_evid import builder_of, counted, list_of, list_steps, reported, run_lack
@@ -50,6 +50,7 @@ def before_report(card, given=None):
         from team_settings import settings
         out += [(builder, "the quick check of its commit, recorded by itself (checks.sh quick, then team.py checked)")] * bool((settings().get("checks") or {}).get("quick"))
         out += [(builder, f"{3 if depth_of(card) == 'deep' else 1} planted fault{'s' if depth_of(card) == 'deep' else ''} that a test caught, by the tool (team.py prove {builder} {task} ...)")] * by_tool(card)
+    out += [(builder, text) for text in emit("report-stops", card, "report", {"refs": {"commit": commit}}) if text]
     return out + [(builder, text) for text in spoken(card, given, applies(card, "attacked"), depth_of(card) != "light")]
 
 

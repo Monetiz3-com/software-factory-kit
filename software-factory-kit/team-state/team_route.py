@@ -10,7 +10,7 @@ from team_core import KEPT, HUB, ROOT, Refused, dump, emit, load, now, on, over,
 from team_inbox import assign
 from team_evid import batch_fail, builder_of, merge_fail, same, thread, unread_tests, verdicts, verified, waits_for
 from team_papers import docs_checked, docs_merge_lack, docs_missing
-from team_depth import depth_of
+from team_depth import depth_of, ends_after
 from team_flow import is_fix, merge_text
 from team_life import CLOSE, PICKUP, REFRESH, REPORT, SCHEDULER, SELECT, SETTLE, TABLE, VERIFY, check as life_check, in_work, missing, open_numbers, open_questions, stage_of
 from team_roles import merge_role, settle_role
@@ -338,7 +338,7 @@ def after_done(role, card, cites=None):
     dump(f"unblocked/{card['task']}.json", record)
     print(f"Task {card['task']} is Done. It unblocks: {', '.join(freed) or 'no task'}" + (f"; still waiting for another need: {', '.join(still)}" if still else "") + ".")
     for c in cards:   # a card that was merged and waited for this one (--passes-after) is closed now
-        if card["task"] in (c.get("passes_after") or []) and stage_of(c) == CLOSE and KEPT.of("landed", c["task"]):
+        if card["task"] in ends_after(c) and stage_of(c) == CLOSE and KEPT.of("landed", c["task"]):
             recorded(role, c["task"])
     started = [t for tasks in emit("schedule", role, cites) for t in tasks]
     emit("board")

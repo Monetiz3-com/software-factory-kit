@@ -11,7 +11,9 @@ Read this page before you rely on the kit.
 | A builder that verifies its own task | The tool refuses the record |
 | A merge record without a PASS | The tool refuses the record |
 | A card changed by hand | The save refuses it, and the doctor finds it |
-| A push to the main branch, a forced push, a push to a merged branch, a reviewer's push of code | The guard hook refuses the command in a role's chat |
+| A push to the main branch, a forced push, a push to a merged branch, a push of code by a role that does not build, a merge by a role that does not merge | The guard hook refuses the command in a role's chat |
+| Changing a role, a record, the tool or the guard by hand | The guard hook, for commands and for edits; the save check for records |
+| Switching a protection off, for example the list of forbidden commands | The tool: it needs your words |
 | Plain commands that rent, start or stop servers or spend money | The guard hook, with a list you can change (setting `never`) |
 | A key or password in a record | The tool refuses text with a known form of a key |
 | Reading a private folder with a plain command | The guard hook, for folders named in the setting `private` |
@@ -20,7 +22,7 @@ Read this page before you rely on the kit.
 
 - **Direct changes on the server.** A person or program with write access to the branch `team-state` can rewrite records.
 - **A record that is not true.** The tool sees that a check was recorded. It cannot see that it was done with care.
-- **Words recorded as yours.** The coordinator writes them. The tool cannot ask you.
+- **Words recorded as yours.** The coordinator writes them. For money, permissions, the main branch and the protections the tool asks for words that were typed in its chat (`owner.typed = must`). On an account that several share, it cannot know who typed.
 - **Hidden commands.** A script, another tool or a web page can do what the guard refuses as a plain command.
 - **Secrets in chat, code and logs.** The tool checks only its own records.
 - **Work outside the cards.** A change that no card names passes no step. Protect your branches so that each change needs an approval.
@@ -79,11 +81,18 @@ A real project with 2,100 cards was then upgraded from 3.1 to 3.2.1. All its car
 
 In 3.3 we also looked at every rule for one question: does it ask for a proof that only an earlier success could give? Two did. A new CI machine counted only beside a green run on a computer of the team, and a project whose tests were red from its first day was not told what goes first. Both have a way to begin now. 16 empty projects, made at random and with every strict rule switched on, were followed by a script to their last task.
 
+After 3.3 a look at the rules for joined work found one more way in. A task may start on the reported code of another one. When that one was sent back and the second passed, the merge of the second brought the refused code along, and the tool said that all was well. Version 3.4 holds the second task back. Of the 25 cases of its test, 19 fail on 3.3.
+
 What went well there: the full check stayed green, and work that reached the main branch was recorded by itself.
+
+Version 3.4 was tested on Linux with all suites. On a Mac, one real task went through all eight steps with Codex, on an earlier build and with a folder as the server. In a test project with 1,700 tasks a save took 3.55 seconds of the processor on that Mac. The limit the kit sets itself is 3.00; version 3.3 took 5.44.
 
 ## Not tested
 
-- **Daily work with versions 3.2, 3.2.1 and 3.3 in a real project.** One real project was upgraded to 3.2.1. The repairs were tested on invented data. Version 3.3 was not run on a Mac.
+- **Daily work with versions 3.2 to 3.4 in a real project.** One real project was upgraded to 3.2.1. The repairs were tested on invented data. Version 3.3 was not run on a Mac, and the full suites of 3.4 were not run there.
+- **Refused work of a cancelled task.** A task that started with 3.4 on the reported code of another one goes back to its builder when the other is cancelled. The tool does not see it when the card started before 3.4 or with `--passes-after`. Look at such a task yourself.
+- **Claude Code and Codex in one team.** Both can be installed together. Both at work in one project was not run.
+- **Codex with a code host.** The one real task used a folder as the server.
 - **Long tests on a real CI machine.** One short check ran on one, from the start to the record. Red, cancelled and lost runs, limits of time and money were run with a stand-in for the code host.
 
 - **Windows.** Nothing was run there.
@@ -94,8 +103,8 @@ What went well there: the full check stayed green, and work that reached the mai
 - **The runner and the waiting at the end of a turn** with real chats and real costs. No product's own usage limit was read.
 - **Full checks of several roles at once** with real test suites.
 - **A real code host with two accounts**, reading an approval from it, a protected branch and its squash or rebase buttons, and real issues.
-- **The upgrade of a real project to 3.2 or later.** Upgrades from 2.0, 3.0, 3.1, 3.1.1, 3.2 and 3.2.1 were run with invented projects. Real ones went from 2.0 and from 3.0 to 3.1, and one from 3.1 to 3.2.1. The upgrade from 1.1 was not run on this build. The upgrade from 1.0 has no test of its own.
-- **Taking back an upgrade** from 1.1. It was run from 2.0, 3.0, 3.1, 3.1.1, 3.2 and 3.2.1.
+- **The upgrade of a real project to 3.2 or later.** Upgrades from 2.0, 3.0, 3.1, 3.1.1, 3.2, 3.2.1 and 3.3 were run with invented projects. Real ones went from 2.0 and from 3.0 to 3.1, and one from 3.1 to 3.2.1. The upgrade from 1.1 was not run on this build. The upgrade from 1.0 has no test of its own.
+- **Taking back an upgrade** from 1.1. It was run from 2.0, 3.0, 3.1, 3.1.1, 3.2, 3.2.1 and 3.3.
 - **Whether the hooks also act on helpers** that a chat starts.
 - **Cloud sessions with several repositories.** The hooks may not run there.
 - **The dashboard** in other browsers, and in print.
@@ -104,7 +113,8 @@ What went well there: the full check stayed green, and work that reached the mai
 ## Known limits
 
 - Two projects cannot share one `state` folder. Give each project its own parent folder.
-- The kit does not measure what the chats cost. It counts tasks, reviews and turns. For a CI machine it adds up the minutes and the price you named.
+- The kit counts tokens from the logs that Claude Code and Codex keep on the computer. A chat that keeps no log there is not counted. The cost is these tokens times the prices you named, never a bill. For a CI machine it adds up the minutes and the price you named.
+- It cannot invite a reviewer, make a sign-in narrower or install a program. It finds what is missing and tells you what to do.
 - Your own CI machine must not serve a public repository: a pull request of a stranger could run its code there.
 - Several chats use more tokens than one.
 - Commands and saves get slower in a very large project. Since version 3.1.1 a computer keeps what it has read. On an invented project with 2,000 tasks and 9,000 messages (Linux) a usual command opens about 20 record files instead of 20,000, and a save about 2,000 instead of 46,000. A save took about 2 seconds there. On a Mac, or with the real projects, it was not measured yet.

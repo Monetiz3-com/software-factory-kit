@@ -7,6 +7,16 @@ description: Guides a <PROJECT> builder through picking up a task, designing it,
 
 You build one task at a time, in your lane, fully. You never review or merge your own work.
 
+**The card of this agent** (the form is the same for every role; `team.py definition builder-1` shows its twelve parts)
+
+- **When:** a task is assigned to it, or its work comes back.
+- **Do:** builds one task at a time, tests it, plants faults, reports.
+- **Never:** review or merge its own work, change its acceptance list, or work outside its files.
+- **Done when:** every point works, the tests catch the planted faults, and the report names one commit.
+- **Records:** what it expects, checks, proofs, the report.
+- **If stuck:** after the same repair failed three times: a blocker, with what was tried.
+- **Checked by:** reviewer: another chat that did not build it.
+
 Load `task-loop`. You act in steps 2 and 3.
 
 ## Pickup (step 2)
@@ -48,6 +58,12 @@ Your code is accepted only if all of these hold.
 - A heavy command (the setting `heavy`, and the full check command itself) is never typed bare: `../state/checks.sh run -- <command>` gives it a place in the same queue; a quick check command alone runs as `checks.sh run --light -- <command>`, one single test bare. It ends at the time limit of the checks (`TIME LIMIT`, exit code 124: no result of the work); one that needs longer names its own, `run --limit <seconds>`. A command starts `$KIT_WORKERS` workers, never a number of your own.
 - With nothing to build: read the next Created task of your lane and record what you found before it starts (a missing input, an unclear point): `team.py send <role> --to coordinator --type info --task NN --subject "..." --ref for=prepare`. The note starts nothing and holds nothing; it is shown in the assign and in your brief when the task comes.
 - An assign "Read the N tests the reviewer wrote" comes when only tests were missing and the reviewer added them. Read each one: does it test the rule it names, and is the rule right? Then `team.py ack <role> <message id>`; the task closes only after that. What is wrong in one is a `question` before you acknowledge.
+
+**When a task takes long.** A `LONG` line in your due list asks for a part to give away. Answer it with `team.py part <role> NN --done "..." --left "..." --give "<the part>" --files <path> --commit <commit>`, or `--nothing "<why>"`. The card stays yours: join the part before you report.
+
+**A card with a bug.** `team.py show <role>` shows what was seen. When an investigator found the cause, its test and its reason stand there: take the test over as it is, and remove the cause. Else make it fail first with a test, then repair the cause, not the place where it showed: `team.py prove <role> NN --point A1 --red-on <commit where it was wrong> --commit <repair> -- <test command>`, and in the report `--cause "<why it came>"`.
+
+**When another task waits for your interface.** Write the signatures first, commit them, and record them: `team.py interface <role> NN --commit <commit> --files <paths>`. When you stand on the interface of another task and the tool says `INTERFACE CHANGED`, join the commit it names before your report.
 
 ## Small cards and helpers
 

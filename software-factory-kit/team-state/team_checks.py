@@ -136,7 +136,7 @@ def first_green():
     """What to do when no check was ever green in this project and one was red: a project whose tests are red already can give no task the green run that each task is asked for. "" once there is a green one."""
     said = {r["result"] for r in checks_of() if r.get("command") != "review"}
     return "" if "pass" in said or "fail" not in said else (". No check was ever green in this project. When it is red on the development branch too, no task can turn it green beside its own work: "
-                                                            "one task of its own does nothing but that and goes first, and the others need it (team.py card coordinator NN --needs <that task>)")
+                                                            "one task of its own does nothing but that and goes first, and the others need it (team.py card coordinator NN --need-add <that task>=<the files>)")
 
 
 def whole(run):
@@ -148,8 +148,9 @@ def whole(run):
 
 def passed_on(task, tree, commit, command=None, place=None):
     """The pass records of a task on a tree (or, where no tree was read, on the commit), of one command and one place when they are named."""
+    from team_settings import setting
     return [r for r in checks_of(task) if r["result"] == "pass" and (tree and r.get("tree") == tree or r["commit"] == commit) and command in (None, r.get("command"))
-            and (not place or r.get("place", place) == place)]
+            and (not place or r.get("place", None if (setting("checks") or {}).get("places") else place) == place)]   # where the project names its places, a run that names none was made nowhere known
 
 
 def show_line(task, found):

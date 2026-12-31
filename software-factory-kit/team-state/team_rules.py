@@ -4,12 +4,14 @@ import json
 import subprocess
 from pathlib import Path
 
-from team_core import CARD_KEYS, HUB, HUB_FILES, ROOT, STATUSES, STATUS_KEYS, STEPS, load, send_fault, there
+from team_core import CARD_KEYS, HUB, HUB_FILES, ROOT, Refused, STATUSES, STATUS_KEYS, STEPS, load, send_fault, there
 
 from team_settings import config
 
 def committed(paths, base="HEAD"):
     """The text of each file as last committed (None for a new file), read by one git process."""
+    if not paths:
+        return {}
     out = subprocess.run(["git", "cat-file", "--batch"], cwd=ROOT, capture_output=True,
                          input="".join(f"{base}:{p}\n" for p in paths).encode()).stdout
     found, at = {}, 0
@@ -31,8 +33,13 @@ def direct_duty(task, what):
     if what == "build":   # the start the scheduler made inside this role's command: the card it names has started
         card = ROOT / f"tasks/{task}.json"
         return card.exists() and load(card).get("status") != "Specified"
-    if what == "design":   # the design of a task, or what its reader said of it
-        return any(ROOT.glob(f"designs/{task}--*.json"))
+    if what in ("design", "interface"):   # the design or the interface of a task, or what its reader said of it
+        return any(ROOT.glob(f"{what}s/{task}--*.json"))
+    if what == "part":   # a part of a long task, given away or back
+        return any(ROOT.glob(f"parts/{task}--*.json"))
+    if what == "awake":   # the one wake of a silent chat that holds the card
+        card = ROOT / f"tasks/{task}.json"
+        return card.exists() and load(card).get("held_by") not in (None, HUB)
     if what == "documents":
         return any(ROOT.glob(f"landed/{task}--*.json"))
     if what == "documents-merge":   # every document is recorded and one was updated at a commit no merge record holds
@@ -50,6 +57,27 @@ def saved_base(git):
     mark = mark if mark.is_absolute() else ROOT / mark
     kept = mark.read_text().strip() if mark.is_file() else ""
     return kept if kept and git("rev-parse", "--verify", "-q", kept + "^{commit}").strip() else "HEAD"
+
+
+# What a record of these folders must be to be saved: the names its file may have, worked out from the record itself; the field that names its writer; who may write it (self: whoever it names); and whether it may
+# change later. A new folder gets its line here, and check_arch.py stops the build when one has none.
+SELF = "self"
+SAVED = {"expected": (("{task}--{role}--{id}",), "role", SELF, False), "exams": (("{role}--{id}",), "role", SELF, False), "questions": (("{id}",), "by", "hub", False), "deadlines": (("{name}",), "by", "hub", True), "repeats": (("{role}",), "role", SELF, True), "freed": (("{role}",), "by", "hub", True),
+         "impacts": (("{ref}--{n}",), "", "lists", True), "inputs": (("{id}",), "", "lists", True), "known": (("{id}",), "by", SELF, False), "asked": (("{id}",), "by", SELF, False), "causes": (("{task}--{number}",), "by", SELF, False), "trouble": (("{role}",), "role", SELF, True), "settled": (("{id}",), "by", "hub", True)}
+
+
+def saved(folder, name, role, record, before):
+    """Why this record is not saved by this role, or None, by the table above."""
+    from team_roles import writes_lists
+    forms, field, who, changes = SAVED[folder]
+    if name not in [f.format(**record) for f in forms]:
+        return f"the name of the file and the record in it do not agree: a record of {folder}/ is written by team.py"
+    if before is not None and not changes:
+        return f"a record of {folder}/ is written once and never changed"
+    if field and record.get(field) != role:
+        return f"the record names {record.get(field)} as its writer and is saved by {role}: a record names the role that writes it"
+    return None if who == SELF or who == "hub" and role == HUB or who == "lists" and writes_lists(role) else \
+        f"a record of {folder}/ is written by {'the coordinator' if who == 'hub' else 'whoever writes the lists'}, not by {role}"
 
 
 def check_one(path, role, before):
@@ -84,6 +112,9 @@ def check_one(path, role, before):
             if any(not isinstance(x, dict) or x.get("role", HUB) != role for x in new):
                 return f"a new line names another role than {role} as its writer; a record names the role that writes it"
         return None if mine else f"{role} does not own this file"
+    if role == HUB and path == "config.json":
+        from team_core import emit
+        return next((why for why in emit("settings-saved", before, full.read_text()) if why), None)
     if role == HUB and path in HUB_FILES:
         return None
     if "/" not in path:
@@ -111,6 +142,8 @@ def check_one(path, role, before):
         if folder == "messages" and send_fault(role, record["to"], record["type"], direct=direct):
             return "wrong type, or sent past the coordinator"   # the table of types; only the tool's own assign, which cites a record, goes direct
         return None
+    if folder in SAVED:
+        return saved(folder, path.split("/", 1)[1][:-5], role, record, before)
     if folder == "approvals":
         card = load(ROOT / f"tasks/{record.get('task')}.json") if (ROOT / f"tasks/{record.get('task')}.json").exists() else {}
         return None if role in (HUB, "product-manager", card.get("reviewer")) and record.get("by") == role else "only the task's reviewer records an approval, with team.py approval"
@@ -121,6 +154,14 @@ def check_one(path, role, before):
         return None if record.get("by") == role and path == f"ciruns/{record.get('run')}.json" and (not was or not was.get("result") and all(was[k] == record.get(k) for k in ("run", "commit", "branch", "by"))) else "a run on the CI machine is written by checks.sh for the role that started it, and its result is never changed"
     if folder in ("turns", "wakes"):   # whether the chat of a role is in a turn, and whom its saves woke: written by its own save
         return None if path == f"{folder}/{role}.json" else f"{role} records only its own turns and wakes"
+    if folder == "usage":
+        return None if record.get("role") == role and path == f"usage/{role}.json" else f"{role} records only its own use"
+    if folder == "releases":   # what must work: the owner's word, written by the coordinator
+        return None if role == HUB and record.get("by") == HUB and path == f"releases/{record.get('name')}.json" else "only the coordinator records what a release is, with team.py release"
+    if folder == "ready":   # what is ready: written by the role that takes care of it; the owner's word by the coordinator alone
+        was, key = json.loads(before) if before else {}, path[6:-5]
+        good = record.get("key") == key and record.get("by") == role and (role == HUB or not key.endswith("--owner") and "owner_said" not in record and was.get("by", role) == role)
+        return None if good else "what is ready is written by the role that takes care of it, and the owner's word by the coordinator, with team.py ready"
     if folder == "connections":
         return None if role == HUB else "only the coordinator records a connection"
     if folder == "landed":
@@ -131,11 +172,11 @@ def check_one(path, role, before):
             f"the merge record names {record.get('by')} as its author and is saved by {role}: a record names the role that writes it"
     if folder in ("docchecks", "checked", "listchecks"):
         mine = record.get("by") == role and (folder == "docchecks" and path == f"docchecks/{record.get('task')}.json" or folder != "docchecks" and f"--{role}--" in path)
-        anew = before is not None and folder == "docchecks" and json.loads(before).get("files") != record.get("files")   # the documents were recorded again after it
+        anew = before is not None and folder == "docchecks" and any(json.loads(before).get(k) != record.get(k) for k in ("files", "on"))   # the documents were recorded again after it
         return None if mine and (before is None or anew or folder != "docchecks") else f"the record names {record.get('by')} as its author and is saved by {role}, or a check of documents was changed"
-    if folder == "designs":
-        name = f"{record.get('design')}--{role}" if "design" in record else f"{record.get('task')}--{record.get('number')}"
-        return None if before is None and record.get("by") == role and path == f"designs/{name}.json" else "a design and its reading are written once, by team.py, for the role that names itself in them"
+    if folder in ("designs", "interfaces", "parts"):
+        name = f"{record.get(folder[:-1])}--{role}" if folder[:-1] in record else f"{record.get('task')}--{record.get('number')}"
+        return None if before is None and record.get("by") == role and path == f"{folder}/{name}.json" else f"{ {'designs': 'a design', 'interfaces': 'an interface', 'parts': 'a part'}[folder]} and its reading are written once, by team.py, for the role that names itself in them"
     if folder == "proofs":   # what a run said, written by the tool for the role that ran it
         from team_project import SECRET_TEXT
         if before is not None or record.get("role") != role or path != f"proofs/{record.get('id')}.json" or f"-{role}-" not in str(record.get("id")):
@@ -161,10 +202,11 @@ def check_one(path, role, before):
         other = [name for name in changed if record["files"][name].get("by") != role]
         return f"the record of {other} names another author than {role}: a record names the role that writes it" if other else next(filter(None, (two_lines(record["task"], n, record["files"][n]) for n in changed)), None)
     if folder == "acceptance":
+        from team_roles import writes_lists
         old = {c["id"]: c for c in json.loads(before)["criteria"]} if before else {}
         card = load(ROOT / f"tasks/{record['task']}.json") if (ROOT / f"tasks/{record['task']}.json").exists() else {}
-        if before and any(json.loads(before).get(k) != record.get(k) for k in ("traits", "traits_none", "probes")) and role not in (HUB, "product-manager", card.get("reviewer")):
-            return "only the product manager and the reviewer of the task name its traits"
+        if before and any(json.loads(before).get(k) != record.get(k) for k in ("traits", "traits_none", "probes")) and not writes_lists(role) and role != card.get("reviewer"):
+            return "only the writer of the list and the reviewer of the task name its traits"
         for point in record["criteria"]:
             was = old.get(point["id"], {"text": None, "passes": False})
             reworded = point["text"] != was["text"] and not point["passes"]   # a reworded point must be verified again
@@ -176,14 +218,14 @@ def check_one(path, role, before):
                 from team_check import words
                 from team_evid import list_of
                 to = point.get("moved") or {}
-                if role not in (HUB, "product-manager"):
+                if not writes_lists(role):
                     return f"only the role that owns the acceptance list moves point {point['id']} to another task"
                 if to and (point["passes"] or not any(p["id"] == to.get("id") and words(p["text"]) == words(point["text"]) for p in list_of(to.get("to"))["criteria"])):
                     return f"point {point['id']} says that it moved to task {to.get('to')}, and that list does not hold it: team.py criterion ... --moved-to writes both"
             if was["text"] is None and point.get("from_review") and card.get("status") == "Specified" and not point["passes"]:
                 continue   # a finding of a review, put on a list that has not started (team_flow.on_card)
-            if point["text"] != was["text"] and role not in (HUB, "product-manager"):
-                return f"only the product manager changes the text of point {point['id']}"
+            if point["text"] != was["text"] and not writes_lists(role):
+                return f"only a writer of the lists changes the text of point {point['id']}"
         return None if set(old) <= {c["id"] for c in record["criteria"]} else "an acceptance point is never removed"
     if folder == "tasks":
         missing = [k for k in CARD_KEYS if k not in record]
@@ -206,6 +248,16 @@ def git(*args):
     return subprocess.run(["git", "-c", "core.quotepath=off", *args], cwd=ROOT, capture_output=True, text=True).stdout
 
 
+def changed_paths(*args):
+    result = subprocess.run(["git", *args], cwd=ROOT, capture_output=True)
+    if result.returncode:
+        # A detached, plain state folder has no Git changes to compare.
+        if not (ROOT / ".git").exists() and not git("rev-parse", "--git-dir").strip():
+            return []
+        raise Refused("Git could not inspect the changed paths. Check the state worktree before saving")
+    return [name for name in result.stdout.decode().split("\0") if name]
+
+
 def fork_point():
     """(the commit this copy shares with the shared copy, the shared copy): what others shared since is no change of this copy, and a copy taken back by hand is still seen."""
     shared = git("rev-parse", "--verify", "-q", "origin/team-state").strip()
@@ -221,8 +273,12 @@ def shared_text(paths):
 def check(role):
     base, shared = fork_point()
     BASE[0] = base
-    changed = sorted({line[3:].strip().strip('"') for line in git("status", "--porcelain", "-uall").splitlines()}
-                     | set(git("diff", "--name-only", "--no-renames", base).splitlines()))
+    dirty = {entry[3:] for entry in changed_paths("status", "--porcelain", "--no-renames", "-uall", "-z")}
+    # Status covers index and worktree. Compare the two committed trees for changes already committed locally.
+    local = changed_paths("diff", "--name-only", "--no-renames", "-z", base, "HEAD") if base != "HEAD" else []
+    changed = sorted(dirty.union(local))
+    if any("\n" in path or "\r" in path for path in changed):
+        raise Refused("A changed path contains a line break. Rename it before saving the state")
     before = committed(changed, base)
     now_shared = committed(changed, shared) if shared and base != shared else {}   # a file with the text of the shared copy is no change either
     errors = [(p, why) for p in changed if not (now_shared.get(p) is not None and (ROOT / p).is_file() and (ROOT / p).read_text() == now_shared[p])

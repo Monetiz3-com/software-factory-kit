@@ -43,7 +43,7 @@ def facts(output, config):
 
 def full_runs(tasks=(None,)):
     """The passes of a full check of these tasks, or of all, one record for each run."""
-    return list({(r["by"], r["commit"], r.get("run") or r.get("time")): r for task in tasks for r in checks_of(task) if r["result"] == "pass" and whole(r)}.values())
+    return list({(r["by"], r["commit"], r.get("run") or r.get("time"), r.get("command"), r.get("place")): r for task in tasks for r in checks_of(task) if r["result"] == "pass" and whole(r)}.values())
 
 
 def beside(name, commit, root):

@@ -204,6 +204,9 @@ def private_lines(out, code):
         out("FAULT", f"no deny rule for the private folder{'s' if len(missing) > 1 else ''} {', '.join(missing)} in {code}/.claude/settings.local.json: the owner runs the installer with --role <role> again, which adds it")
     else:
         out("ok", f"each of {len(private)} private folders has a deny rule in this folder")
+    if (Path(code).parent / ".codex-role").is_file():
+        out("NOTE", "Codex native reads and child programs also need sandbox denials. Verify private folders "
+                    "with the active role profile before work; the shared shell guard alone cannot attest to them.")
     team = ROOT.parent.parent
     beside = [p for p in private if Path(p).resolve().parent == team.resolve() or Path(p).resolve().parent == team.parent.resolve()]
     if beside:

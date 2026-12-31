@@ -28,9 +28,9 @@ def tip(root, dev):
     return git(root, "rev-parse", "--verify", "-q", f"refs/heads/{dev}^{{commit}}"), False
 
 
-def join(root, base, picked):
+def join(root, base, picked, judged=True):
     """Put these commits on the base, one merge commit for each, without touching a folder. Returns (the last commit, [(card, why it is
-    left out, True when it goes back to its builder)]). The dates are those of the commits joined, so the same work gives the same commit."""
+    left out, True when it goes back to its builder)]). `judged`: whose work it brings along is asked; not while nothing moves. The dates are those of the commits joined, so the same work gives the same commit."""
     from team_arch import card_components
     at, inside, out, picked, turned = base, [], [], list(picked), 0
     while picked:
@@ -40,7 +40,7 @@ def join(root, base, picked):
         if not head:
             out.append((card, f"commit {commit} is not in {root}: git fetch there, or the builder pushes it", False))
             continue
-        after = next((why for kind, why in emit("unjudged", card, root, head, at) if kind), "")
+        after = next((why for kind, why in emit("unjudged", card, root, head, at) if kind), "") if judged else ""
         if after and turned < len(picked):   # what it was built on may still come: it goes behind the others
             picked.append((card, commit))
             turned += 1
@@ -59,7 +59,7 @@ def join(root, base, picked):
             continue
         when = max(int(git(root, "show", "-s", "--format=%ct", c)) for c in (at, head))
         env = {**os.environ, "GIT_AUTHOR_DATE": f"{when} +0000", "GIT_COMMITTER_DATE": f"{when} +0000"}
-        text = f"Merge task {task}: {' '.join(card.get('title', '').split())}\n\nTask: {task}\nPASS on: {head}\n"
+        text = f"Merge task {task}: {' '.join(card.get('title', '').split())}\n\nTask: {task}\nCommit: {head}\n"
         done = subprocess.run(["git", "-C", root, "commit-tree", tree, "-p", at, "-p", head, "-m", text], stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, env=env)
         if done.returncode:
             raise Refused(f"git made no merge commit for task {task}: {done.stderr.strip()}")
@@ -116,6 +116,8 @@ def cmd_candidate(a):
     if not now_at:
         raise Refused(f"There is no branch {dev} in {root}. The setting merge.dev names the development branch")
     made = git(root, "rev-parse", "--verify", "-q", ref + "^{commit}")
+    if getattr(a, "ahead", False):
+        return next(iter(emit("train-ahead", a, root, now_at, served)), None)
     if getattr(a, "again", False):
         return prove_joined(a, root, now_at, made)
     held, base = parts_of(root, now_at, made) if made else ([], None)
@@ -263,7 +265,15 @@ def said_meanwhile(tasks, command):
     if new is None:
         return f"git cannot compare this folder with the shared records. Save first: ../state/sync.sh {merge_role()} \"before the move\", then {command}"
     files = [part for part in ("\n" + new).split("\ndiff --git ")[1:] if not part.startswith(("a/journal/", "a/status/"))]   # what a role notes about itself decides nothing
-    told = [t for t in tasks if any(re.search(rf'(?m)^\+.*"task": "{re.escape(t)}"|^\+\+\+ .*[/]{re.escape(t)}(--|\.)', part) for part in files)]
+    related = set(tasks)
+    pending = list(tasks)
+    while pending:
+        card = card_of(pending.pop())
+        below = set(card.get("needs") or []) | set(card.get("stands_on") or {}) | {r["after"] for r in card.get("shared_files", {}).values()}
+        new_ids = {n for n in below - related if n != "none" and (ROOT / f"tasks/{n}.json").is_file()}
+        related.update(new_ids)
+        pending.extend(new_ids)
+    told = [t for t in sorted(related) if any(re.search(rf'(?m)^\+.*"task": "{re.escape(t)}"|^\+\+\+ .*[/]{re.escape(t)}(--|\.)', part) for part in files)]
     if not told and not any(part.startswith("a/config.json ") for part in files):
         why = held_there(here, ref, tasks) if any(part.startswith("a/owner/") for part in files) else ""
         return f"{why}. Save, which reads that: ../state/sync.sh {merge_role()} \"before the move\", then {command}" if why else ""

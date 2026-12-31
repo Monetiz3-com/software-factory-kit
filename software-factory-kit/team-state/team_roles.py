@@ -1,12 +1,12 @@
 """Who a role is: the name stored in its folder, the kind of each role, and the shapes of the names a record may carry
 (task ids, commit names). Every module asks here; nothing else reads .role or guesses a kind from a name."""
-from team_core import ROOT, Refused, HUB, load, dump, journal, now
+from team_core import ROOT, Refused, HUB, load, dump, journal, now, on
 import re
+import zlib
 from team_settings import LIMITS, NEVER, settings, config, save as save_settings
 from functools import lru_cache
 from pathlib import Path
 import os
-import subprocess
 
 
 HEX = re.compile(r"[0-9a-fA-F]{7,40}")
@@ -15,7 +15,7 @@ HEX = re.compile(r"[0-9a-fA-F]{7,40}")
 # The table of role kinds: (kind, the whole names that are of this kind when the coordinator stored no kind for the role).
 # A kind is never read from the start of a name: a role named builder-docs is no builder unless team.py role coordinator --kind builder says so.
 KINDS = (("coordinator", r"coordinator"), ("product-manager", r"product-manager"), ("builder", r"builder(-[0-9]{1,3})?"),
-         ("reviewer", r"reviewer(-[0-9]{1,3})?"), ("merger", r"merger"), ("documents", r"release-docs"), ("qa", r"qa"), ("infra", r"infra"))
+         ("reviewer", r"reviewer(-[0-9]{1,3})?"), ("merger", r"merger"), ("documents", r"release-docs"), ("qa", r"qa"), ("infra", r"infra"), ("investigator", r"investigator(-[0-9]{1,3})?"))
 KIND_NAMES = tuple(k for k, _ in KINDS) + ("other",)
 STANDARD = re.compile("|".join(f"(?:{names})" for _, names in KINDS))
 
@@ -36,11 +36,41 @@ def stored_role():
     return stored or named, named if stored and named and named != stored else ""
 
 
+def seal():
+    """The file beside git's own records of this folder that says which role a person gave it, or None where there is no git."""
+    git = ROOT / ".git"
+    if git.is_file():
+        there = git.read_text().partition("gitdir:")[2].strip()
+        git = Path(there) if os.path.isabs(there) else ROOT / there
+    return git / "kit-role" if git.is_dir() else None
+
+
+def same_role(a):
+    """The session start seals the role of a folder. A .role that says something else since was changed by hand: no chat becomes another role that way."""
+    mark, role = seal(), stored_role()[0]
+    given = mark.read_text().strip() if mark and mark.is_file() else ""
+    if given and role != given and a.verb not in ("doctor", "role-kind"):
+        raise Refused(f"A person gave this folder the role {given}, and .role says {role or 'nothing'} since: it was changed by hand. A folder keeps its role. Put it back ({given}), or a person gives it another one: "
+                      f".claude/hooks/session-start.sh <role> --replace")
+
+
+on("command", same_role)
+
+
 def ci_prefix(cfg):
     """[the beginning of the branches that carry a commit to the CI machine, did the owner allow that push], or [] where no check runs there."""
     ci = (cfg.get("checks") or {}).get("ci") or {}
     prefix = ci.get("prefix") or "check/"
     return [prefix, (ci.get("may_push") or {}).get("prefix") == prefix] if ci.get("repository") else []
+
+
+def main_yes(main):
+    """Did the owner answer a question about the main branch after the last merge into it? One word opens one merge."""
+    from team_core import load
+    last = max((load(p).get("time", "") for p in (ROOT / "landed").glob(f"*--{main.replace('/', '_')}.json")), default="")
+    asked = [load(p) for p in (ROOT / "owner").glob("Q*.json") if "--" not in p.name] if (ROOT / "owner").is_dir() else []
+    said = [load(p) for q in asked if q.get("about") == "main" for p in [ROOT / f"owner/{q['id']}--answer.json"] if p.exists()]
+    return any(not s.get("default_stands") and s.get("time", "") >= last and not re.match(r"(?i)\s*(no|not|nein|wait)\b", s.get("text", "")) for s in said)
 
 
 def hook_facts(role):
@@ -62,7 +92,10 @@ def hook_facts(role):
     serial = [str(v).strip().rstrip("=") for v in checks.get("serial_vars", []) if str(v).strip().rstrip("=")] if isinstance(checks.get("serial_vars", []), list) else []
     for pattern in never + heavy:
         re.compile(pattern)
-    return {"role": role, "kind": kind_of(role, cfg), "main": merge.get("main") or "main", "dev": merge.get("dev") or "dev", "never": never, "checks_on": ci_prefix(cfg),
+    team = set(cfg.get("roles") or {}) | {p.stem for p in (ROOT / "status").glob("*.json")}
+    merger = any(kind_of(r, cfg) == "merger" for r in team)
+    return {"merges": kind_of(role, cfg) == ("merger" if merger else "coordinator"), "builders": any(kind_of(r, cfg) == "builder" for r in team), "main_yes": cfg.get("main_after") == "task" or main_yes(merge.get("main") or "main"),
+            "expects": (cfg.get("agents") or {}).get("definition") == "must" and kind_of(role, cfg) == "builder", "role": role, "kind": kind_of(role, cfg), "main": merge.get("main") or "main", "dev": merge.get("dev") or "dev", "never": never, "checks_on": ci_prefix(cfg),
             "heavy": heavy, "light": light, "serial_vars": serial, "private": [p for p in cfg.get("private", []) if isinstance(p, str) and p.strip()] if isinstance(cfg.get("private", []), list) else []}
 
 
@@ -95,7 +128,7 @@ def known_role(name):
 def role_name(name, what):
     if not known_role(name):
         raise Refused(f"{name} is no role of this team, so it cannot be {what}. The roles: coordinator, product-manager, builder-N, reviewer-N, merger, "
-                      "release-docs, qa, infra, and every role the coordinator added with team.py role coordinator --name <role> --model <model>")
+                      "release-docs, qa, infra, investigator, and every role the coordinator added with team.py role coordinator --name <role> --model <model>")
     return name
 
 
@@ -134,6 +167,22 @@ def settle_role():
     return "product-manager" if has_role("product-manager") else HUB
 
 
+def list_roles(which):
+    """The roles that the project names for the acceptance lists: lists.writer or lists.checker, one role or several."""
+    named = (settings().get("lists") or {}).get(which) or []
+    return [named] if isinstance(named, str) else list(named)
+
+
+def writer_for(task, by=None):
+    """The one of the writers that has the list of this task: the one that began it (`by`), else the tasks are divided among them by their name, so that two never write one list."""
+    all_ = list_roles("writer") or [settle_role()]
+    return by if by in all_ else all_[zlib.crc32(str(task).encode()) % len(all_)]
+
+
+def writes_lists(role):
+    return role in (HUB, "product-manager", *list_roles("writer"))
+
+
 def builders(lane):
     roles = config().get("roles", {})
     return sorted(r for r, v in roles.items() if kind_of(r) == "builder" and str(v.get("lane") or "") == str(lane or ""))
@@ -143,7 +192,7 @@ def lanes(cards):
     return sorted({str(c.get("lane") or "") for c in cards} | {str(v.get("lane") or "") for r, v in config().get("roles", {}).items() if kind_of(r) == "builder"})
 
 
-USUAL = {"coordinator": "opus", "reviewer": "opus", "documents": "haiku"}   # the model class of each kind of role until the coordinator records another; every other kind: sonnet
+USUAL = {"coordinator": "opus", "reviewer": "opus", "investigator": "opus", "documents": "haiku"}   # the model class of each kind of role until the coordinator records another; every other kind: sonnet
 
 
 def usual_model(role):
@@ -172,6 +221,7 @@ def model_gaps(cfg):
 
 def git(where, *args, limit=LIMITS["LIMIT_GIT"]):
     """What a git command prints, or None when it fails or takes too long."""
+    import subprocess
     try:
         out = subprocess.run(["git", "-C", str(where), *args], capture_output=True, text=True, timeout=limit, stdin=subprocess.DEVNULL,
                              env=dict(os.environ, GIT_TERMINAL_PROMPT="0"))
@@ -196,6 +246,11 @@ def found_folder(given, here):
     if common:
         places.append((ROOT / common).resolve().parent)
     return next((p.resolve() for p in places if (p / ".claude").is_dir() and p.resolve() != ROOT.resolve()), None)
+
+
+def codex_role():
+    """Role startup is local to this workspace. The shared scheduler is host-independent."""
+    return (ROOT.parent / ".codex-role").is_file()
 
 
 def folder_command(role):
@@ -245,12 +300,21 @@ def preflight_commands(role):
     checks, dev = cfg.get("checks") or {}, (cfg.get("merge") or {}).get("dev") or "dev"
     out = [f"python3 {state}/team.py inbox {role}", f"{state}/sync.sh {role} \"preflight\""]
     out += [f"{state}/checks.sh {kind}" for kind in ("quick", "full") if checks.get(kind) and (kind == "quick" or runs_full(role))]
+    if cfg.get("host") == "github":
+        out.insert(0, f"python3 {state}/team.py preflight {role} --host-check")
     out += ["git fetch origin", f"git push --dry-run origin origin/{dev}:refs/heads/preflight-{role}"]
     return out + list(checks.get("preflight") or [])
 
 
 def cmd_preflight(a):
     """Print the commands this role's chat will need, to run each once while a person is there; --done records that it was done."""
+    if getattr(a, "policy", False):
+        import json
+        from team_access import branch_policy
+        return print(json.dumps(branch_policy(config()), indent=2))
+    if getattr(a, "host_check", False):
+        from team_access import role_access
+        return role_access(config(), git(code_folder(None) or ROOT, "remote", "get-url", "origin"), kind_of(a.role))
     if a.refused and not a.done:
         raise Refused(f"A refused command is recorded with the end of the preflight: team.py preflight {a.role} --done --refused \"<command>\"")
     if a.done:

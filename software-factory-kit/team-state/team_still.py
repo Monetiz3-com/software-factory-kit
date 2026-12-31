@@ -53,7 +53,7 @@ def limit_call(cards, messages, agents, held):
 on("calls", limit_call)
 
 
-def why(cards=None, agents=None, messages=None):
+def why(cards=None, agents=None, messages=None, asked=None):
     """(the kind, the time at which it ends by itself or "", what to say), or None: something can move, or somebody owes a step."""
     cards, agents, messages = [list(records(kind)) if given is None else given for kind, given in (("card", cards), ("status", agents), ("message", messages))]
     whole, used = pauses().get("") or {}, usage()
@@ -70,7 +70,7 @@ def why(cards=None, agents=None, messages=None):
         q = limit_asked(beyond)
         return LIMIT, "", f"the owner limited the work to {named()}, and that is done; {len(beyond)} other task{'s wait' if len(beyond) > 1 else ' waits'} for the owner's word. Shall the work go on? " + (
             f"Question {q['id']} waits for the answer" if q else "Say it in the chat of the coordinator")
-    waits, asked = waiting(cards, messages, agents), person_list(cards, messages, agents)
+    waits = waiting(cards, messages, agents)
     seen = seen_now(cards, messages, agents)
     roles = sorted(set(config().get("roles") or {}) | set(open_by_role(messages)) | {c["held_by"] for c in left} | {HUB})
     owes = lambda role, awake: work_in(due_lines(SimpleNamespace(role=role), cards, agents, messages, waits, awake=awake), messages)
@@ -87,6 +87,8 @@ def why(cards=None, agents=None, messages=None):
         whose = f"by the {HUB}'s order" if len(ours) == len(rest) else "by the owner's word"
         return (REST, ends[0], f"{who} {whose}, and only they have work. The first goes on by itself at {ends[0]}") if ends else \
             (OWNER, "", f"{who} {whose} without an end, and only they have work: {go_on('<role>', list(ours.values()) or list(rest.values()))}")
+    if asked is None:
+        asked = person_list(cards, messages, agents)
     holds = [e for e in asked if e["kind"] != "start" and e.get("holds") != "none"] + [e for e in asked if e["kind"] == "start" and e["roles"][0] in needed_chats(cards, asked)]
     return (OWNER, "", f"{len(holds)} thing{'s wait' if len(holds) > 1 else ' waits'} for you, the first: {shorten(holds[0]['do'], 300)}") if holds else None
 

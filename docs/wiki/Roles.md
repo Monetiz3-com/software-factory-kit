@@ -1,6 +1,6 @@
 # The agents
 
-An agent here is a Claude Code chat with a job. It reads and changes code, runs programs and tests, searches for causes, uses git and corrects itself. The kit adds what one chat does not have: a place in a team, a border, and a colleague who checks the result.
+An agent here is a Claude Code or Codex chat with a job. It reads and changes code, runs programs and tests, searches for causes, uses git and corrects itself. The kit adds what one chat does not have: a place in a team, a border, and a colleague who checks the result.
 
 | Every agent has | So that |
 |---|---|
@@ -25,8 +25,9 @@ Each chat has one role, and each role has one folder. The tool refuses a record 
 | Merger, optional | `merger` | Merges verified and approved work and records it | Write code, approve | `sonnet` |
 | Quality, optional | `qa` | Tests the whole product across tasks | Fix code, approve a merge | `sonnet` |
 | Infrastructure, optional | `infra` | Owns what the software runs on | Create or delete a paid resource without your recorded yes | `sonnet` |
+| Investigator, optional | `investigator` | Finds the cause of a fault with a test that fails, answers questions about the code with sources | Repair code, build, review | `opus` |
 
-The model names are short names of Claude Code. The coordinator records the model of each role, and the dashboard shows it.
+The model names are short names of Claude Code. With Codex, name a model of your account when you make the role folder (`--model`). The coordinator records the model of each role, and the dashboard shows it.
 
 ## You, the owner
 
@@ -42,7 +43,7 @@ You are not a chat, but you have a part. You talk to the coordinator only. You a
 
 ## How powerful, and how far
 
-You choose the model of each role: a stronger one where judgement counts, a lighter one for routine work. You choose how much goes by itself: the scheduler can make the routine moves, a runner can start turns while you are away, up to a number of turns or a sum of money. And you choose what is always yours. An agent that meets such a border stops and asks.
+You choose the model of each role: a stronger one where judgement counts, a lighter one for routine work. You choose how much goes by itself: the scheduler can make the routine moves, a runner can start turns while you are away, up to a number of turns or, with Claude Code, a sum of money. And you choose what is always yours. An agent that meets such a border stops and asks.
 
 ## Which team to start with
 
@@ -51,7 +52,8 @@ Start with the five roles that are not optional. Add:
 - `builder-2`, when `python3 ../state/team.py plan --chain` shows more free tasks than builders;
 - `merger`, when merging takes the coordinator's time;
 - `qa`, when there is something a user can use from start to end;
-- `infra`, when the software runs on servers or cloud services.
+- `infra`, when the software runs on servers or cloud services;
+- `investigator`, when faults come in from users, or when several agents keep reading the same code to answer the same questions.
 
 A larger team costs more. When every task waits for the one before it, one builder and one reviewer are enough.
 

@@ -35,8 +35,9 @@ def last_takeover(role):
     if not path.exists():
         return ""
     with open(path, "rb") as f:
-        f.seek(max(0, path.stat().st_size - 65536))
-        lines = f.read().decode("utf-8", "replace").splitlines()
+        start = max(0, path.stat().st_size - 65536)
+        f.seek(start)
+        lines = f.read().decode("utf-8", "replace").splitlines()[bool(start):]   # the window begins somewhere in a line: that one is not whole
     for line in reversed(lines):
         if '"event": "takeover"' in line:
             try:

@@ -1,10 +1,12 @@
 # Software Factory Kit
 
+In a local Codex or Claude Code session, open the project folder, attach your brief and give the coordinator the repository URL. Ask it to read back the goal, exclusions and open questions before you agree to the plan. For a new installation, follow the [Codex setup guide](codex/README.md) or the [Claude Code quick start](#quick-start).
+
 **A software team made of AI agents. You say what you want. They plan it, build it, check each other's work and show you proof. You decide what ships.**
 
-Most people use an AI coding assistant as one very fast pair of hands in one chat. Software Factory Kit turns several Claude Code chats into a team: a coordinator, a product manager, builders, a reviewer, and agents for documents, quality and operations. Each chat is one agent with one job, its own workspace and its own limits. They share one plan, hand work to each other and keep a written record. You talk to one of them, and you see everything on one page.
+Most people use an AI coding assistant as one very fast pair of hands in one chat. Software Factory Kit turns Codex or Claude Code sessions into a team: a coordinator, a product manager, builders, a reviewer, and agents for documents, quality and operations. Each chat is one agent with one job, its own workspace and its own limits. They share one plan, hand work to each other and keep a written record. You talk to one of them, and you see everything on one page.
 
-![The dashboard of an invented project, a small shop: how many tasks are done, the progress over time, four numbers and what waits for the owner](docs/images/dashboard-top.png)
+![The dashboard of an invented project, a small shop: how many tasks are done, the owner summary, the progress over time and four numbers](docs/images/dashboard-top.png)
 
 *The dashboard of an invented project. The kit builds it from the team's own records.*
 
@@ -24,7 +26,7 @@ The idea behind it is simple: **do not trust an agent's word, and you do not hav
 
 ## Meet the agents
 
-Every agent is a full Claude Code chat. It reads your code, writes and changes files, runs commands and tests, looks for the cause of a fault, and uses git. The kit gives that ability a job, a border and colleagues.
+Each role runs in its own Codex or Claude Code session. It reads your code, writes and changes files, runs commands and tests, looks for the cause of a fault, and uses git. The kit gives that ability a job, a border and colleagues.
 
 | Agent | What it can do for you | What it may never do |
 |---|---|---|
@@ -37,7 +39,7 @@ Every agent is a full Claude Code chat. It reads your code, writes and changes f
 | **Release and docs** | Keeps readme, guide and change list true to what was built | Change what the software does |
 | **Infrastructure** | Looks after what the software runs on | Spend your money without your recorded yes |
 
-Start with five; add the others when there is work for them. More on [The agents](docs/wiki/Roles.md).
+Start with five; add the others when there is work for them. More on [The agents](docs/wiki/Roles.md). What makes a chat an agent, in twelve parts: **[What an agent is](docs/AGENT-DEFINITION.md)**.
 
 ## A truly agentic way to build
 
@@ -54,12 +56,12 @@ You agree the goal and the plan. You answer the few questions that only you can 
 
 ## Quick start
 
-You need `git`, `bash`, `python3`, Claude Code, and a git repository with a first commit and a server (`origin`). The server can be a code host or a folder on your computer.
+You need `git`, `bash`, `python3`, Claude Code or Codex, and a git repository with a first commit and a server (`origin`). The server can be a code host or a folder on your computer.
 
-Download the file `software-factory-kit-3.3.sh` from this repository and put it **beside** your project folder. Then, inside your project folder:
+Download the file `software-factory-kit-3.5.sh` from this repository and put it **beside** your project folder. Then, inside your project folder:
 
 ```bash
-KIT=../software-factory-kit-3.3.sh
+KIT=../software-factory-kit-3.5.sh
 bash "$KIT" . dev
 ```
 
@@ -76,7 +78,7 @@ Make the folder of the first chat:
 bash "$KIT" --role coordinator
 ```
 
-Open the folder `../team/coordinator/code` in Claude Code, accept the trust question, and type:
+These steps are for Claude Code. For Codex, follow the [setup guide](codex/README.md) from here. Open the folder `../team/coordinator/code` in Claude Code, accept the trust question, and type:
 
 ```text
 You are coordinator. Read CLAUDE.md and begin.
@@ -97,6 +99,33 @@ After the start you talk to the coordinator as you would to a project lead:
 | "Stop for today." / "Go on." | The team rests, and continues where it was |
 
 All situations with their commands: [Usage](docs/USAGE.md).
+
+## With Codex or Claude Code
+
+Start a local coding session in your project, attach its brief and ask the assistant to rehearse the installation of the kit. For Codex, the [setup guide](codex/README.md) covers the rest. What was checked for this version, and what was not: [qualification register](docs/3.4-qualification.md).
+
+## New in 3.5
+
+- **One clear definition of an agent.** Every agent has the same twelve parts: who it is, what it may do, what it remembers, who checks it, how sure it is and how it learns. The tool checks them. [Read the definition](docs/AGENT-DEFINITION.md).
+- **Will it be done in time?** Name what must work and by when. `team.py deadline` shows what holds the project back most, how probable the time is, and the smallest change that meets it. It learns from the tasks your own team has finished.
+- **Work side by side.** A task can start as soon as the interface it needs is agreed. A task that takes too long gives a part to a free agent. Finished work is joined, tested and documented while it is reviewed.
+- **More proof where more can go wrong.** Money, sign-in, private data and deletion are tested with a planted fault for every point.
+- **You decide only what needs you.** What you decided once is not asked again. Small things go by a default on a named day, unless you object. Several questions come as one proposal. Money, permissions and the live version always wait for you.
+- **See what is built and proven.** The dashboard has one row for each requirement: works, partly proven, failing or not begun.
+- **One agent that finds out why.** The new investigator makes a fault fail with a test and finds its cause before anybody repairs it. It also answers questions about the code, with the files each answer stands on.
+- **No running in circles.** An agent that is started three times without a result is stopped, and somebody looks at the cause.
+- **Your yes is your own.** For money, permissions and the live version, the team needs words that you typed yourself.
+
+Version 3.4 was never published by itself. This came with it:
+
+- **Codex and Claude Code.** Both use the same tasks, checks and approvals. [Codex setup](codex/README.md).
+- **Refused work stays out.** A task built on another one is merged only when the one below has passed. Its builder is told at once when the one below is sent back.
+- **Clear starting points.** A builder sees which version of the code to build on. You choose whether the next task starts when the one before it is reported, has passed, or is done.
+- **Less waiting.** The team prepares the acceptance lists of the next two tasks in a row early, two tasks may share a file in a fixed order, saves keep their place in the queue, and an agent that stopped while new work waits is woken after 15 minutes instead of 60.
+- **Planning before the second person joins.** The plan can be made while you still look for a reviewer. Building waits until there is one.
+- **One list from the first idea to the first merge.** `team.py ready` shows what is still missing and which agent takes care of it: contradictions in the requirements, two ways to build it with their cost, the kind of data, the programs on each computer, the reach of each sign-in, and whether the reviewer can approve. In a new project the plan, the first task and a merge wait for it. You can add rows of your own.
+- **You see what each agent used.** `team.py usage` counts the tokens and names the model that really answered. With your prices it shows the cost.
+- **More on the dashboard.** The phase, forecasts, costs and risks the team recorded, your decisions in one list, and a notice when the plan changed after you agreed to it.
 
 ## New in 3.3
 
@@ -141,7 +170,7 @@ flowchart TB
 | Shared record | Holds cards, messages, verdicts, decisions, lessons | Each record names the role that wrote it |
 | Life of a task | One table of allowed moves, and the proof each needs | The tool; no role can change a move |
 | Scheduler | Makes the routine moves and starts ready tasks | The tool; the coordinator keeps the exceptions |
-| Hooks | Refuse forbidden commands; hold a turn that leaves work open | Claude Code runs them in each role's folder |
+| Hooks | Refuse forbidden commands; hold a turn that leaves work open | Claude Code or Codex runs them in each role's folder |
 | Dashboard | Shows the records on one page | Built by the tool, never edited |
 | Installer | Installs and upgrades | You start it |
 
@@ -180,7 +209,7 @@ What proves each step, and what happens when a chat stops, a check fails or you 
 ## What it does not promise
 
 - **Windows:** nothing was run there. What ran on a Mac is on [Safety and limits](docs/wiki/Safety-and-limits.md).
-- **Two real projects ran version 3.1, none has run 3.2 yet.** Versions 3.1.1 and 3.2 repair what they reported. The repairs were tested by scripts, with real git and with stand-ins for the agents and for the CI machine. What the projects showed is on [Safety and limits](docs/wiki/Safety-and-limits.md).
+- **No real project has done its daily work with 3.2 or later.** Two ran version 3.1, and one of them was upgraded to 3.2.1. The later versions repair what was reported. The repairs were tested by scripts, with real git and with stand-ins for the agents and for the CI machine. With 3.4, one real task went through all eight steps with Codex; no team of Claude Code chats has run it. What the projects showed is on [Safety and limits](docs/wiki/Safety-and-limits.md).
 - The kit gives your agents a way of working. It does not promise a good product, less time or less cost. Several chats use more tokens than one.
 - That a team gets more done, or gets done sooner, was not measured.
 - The kit protects against skipped steps and mistakes. It does not stop a person or program that writes to the shared branch directly and goes around the hooks.
@@ -196,6 +225,7 @@ The full list: [Safety and limits](docs/wiki/Safety-and-limits.md).
 |---|---|
 | [Why it is different](docs/wiki/Why-it-is-different.md) | Understand the ideas in five minutes |
 | [Getting started](docs/wiki/Getting-started.md) | Install and start the team |
+| [Codex setup](codex/README.md) | Start the team with Codex |
 | [Usage](docs/USAGE.md) | Know what to say, and find a command |
 | [The agents](docs/wiki/Roles.md) | See what each agent can do |
 | [Product description](docs/PRD.md) | See every feature and how you can tell that it works |
@@ -211,4 +241,4 @@ Changes are made here, by pull request: [CONTRIBUTING.md](CONTRIBUTING.md). To r
 
 Software Factory Kit is published under the [Apache License 2.0](LICENSE).
 
-This is an independent project. It is not made, supported or endorsed by Anthropic. Claude and Claude Code are names of Anthropic.
+This is an independent project. It is not made, supported or endorsed by Anthropic or OpenAI. Claude and Claude Code are names of Anthropic. Codex is a name of OpenAI.

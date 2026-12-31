@@ -13,15 +13,18 @@ from team_route import after_done, late_hops, write
 from team_short import shorten
 
 
-def settle(role):
+def settle(role, validate_cards=False):
     """Asked by every save, and before every run of the scheduler: a start of this role that is not shared yet, and that the
     state as it is now does not allow (team_start answers), is taken back: the card is Created again, its builder and the
     coordinator get a record. So no start is ever shared against a word of the owner, a need or a limit that came in meanwhile."""
     from team_hist import in_order
     from team_rules import shared_text
     from team_start import OWN_HAND, reasons
+    starts = [e for e in lines_of(ROOT / f"journal/{role}.jsonl") if e.get("event") == "card" and e.get("was") == CREATED]
+    if not starts and not validate_cards:
+        return []
     mine, by = {}, {c["task"]: c for c in records("card") if stage_of(c) in (PICKUP, REPORT)}
-    for e in in_order([e for e in lines_of(ROOT / f"journal/{role}.jsonl") if e.get("event") == "card" and e.get("task") in by and e.get("was") == CREATED]):
+    for e in in_order([e for e in starts if e.get("task") in by]):
         mine[e["task"]] = e
     done = []
     for task, line in sorted(mine.items(), key=lambda x: (x[1].get("at", ""), x[0]), reverse=True):   # the latest start goes first
@@ -32,7 +35,7 @@ def settle(role):
         if known and not (why and why[0][0] == "room" and auto() and stage_of(card) == PICKUP):   # a shared start goes back only when a limit was lowered and nobody has begun
             continue
         builder, text = card.get("builder") or card["held_by"], why[0][1]
-        new = {k: v for k, v in card.items() if k != "builder"}
+        new = {k: v for k, v in card.items() if k not in ("builder", "stands_on")}
         new.update(status="Specified", step=ASSIGN, held_by=HUB, next="starts again when nothing holds it")
         write(role, card, new, given={"builder": builder, "refused": True})
         post(role, HUB, "info", task, shorten(f"Start of task {task} for {builder} withdrawn: {text}", 300), {"for": "withdrawn", "builder": builder})

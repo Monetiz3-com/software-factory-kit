@@ -43,6 +43,7 @@ if [ -z "${TEAM_ROLE:-}" ]; then
     exit 1
   fi
   echo "$ROLE" > "$STATE/.role"
+  SEAL="$(git -C "$STATE" rev-parse --absolute-git-dir 2>/dev/null)" && [ -n "$BY_HAND" ] && echo "$ROLE" > "$SEAL/kit-role"   # a role changed by hand later is seen by the tool
 fi
 PULLED="$(pull_state)"
 if paused; then exit 0; fi   # the owner's pause: one line, nothing else

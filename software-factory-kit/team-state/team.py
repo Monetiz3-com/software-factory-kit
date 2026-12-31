@@ -10,7 +10,7 @@ import os
 import sys
 import traceback
 
-from team_core import HUB, KEPT, RESULTS, STATUSES, STEPS, TYPES, UNDO, LAST, Refused
+from team_core import HUB, KEPT, RESULTS, STATUSES, STEPS, TYPES, UNDO, LAST, Refused, emit
 from team_undo import Printed
 from team_bulk import cmd_cards, cmd_requirement
 from team_cards import cmd_card, cmd_criterion, cmd_start, cmd_verify
@@ -25,6 +25,11 @@ from team_earlier import cmd_earlier
 from team_design import cmd_design, cmd_design_read
 import team_probes  # noqa: F401  (it registers its group of settings)
 import team_ci  # noqa: F401  (it knows the runs on the CI machine)
+from team_define import KINDS as WHAT_IT_DOES, cmd_definition
+from team_exam import cmd_exam
+from team_sure import cmd_expect
+import team_weight  # noqa: F401  (it says how much proof a point gets)
+import team_early  # noqa: F401  (it joins and drafts while a card is reviewed)
 import team_carry  # noqa: F401  (it compares joined work with what was reported)
 import team_joined  # noqa: F401  (it knows what a decision keeps off the development branch)
 from team_prove import cmd_prove
@@ -34,10 +39,27 @@ from team_route import cmd_route
 from team_sched import cmd_schedule
 from team_agent import cmd_agent_state
 from team_loop import cmd_cycle
+from team_ready import cmd_ready
+from team_meter import cmd_usage
+from team_release import cmd_release
+from team_deadline import cmd_deadline
+from team_repeat import cmd_again
+import team_except  # noqa: F401  (it closes what needs no decision of the owner)
+from team_impact import cmd_impact
+from team_input import cmd_input
+from team_bug import cmd_cause
+from team_known import cmd_known
+from team_proven import cmd_proven
+from team_trouble import cmd_trouble
+from team_author import cmd_heard
+from team_help import cmd_part
+from team_interface import cmd_interface, cmd_interface_read
 from team_awake import cmd_after_join, cmd_turn
+from team_runway import cmd_runway
 from team_due import cmd_due
 from team_still import cmd_still
-from team_gate import cmd_approval, cmd_landed, cmd_plain, cmd_qa
+from team_gate import cmd_approval, cmd_landed, cmd_plain
+from team_qa import cmd_qa
 from team_intake import cmd_project, cmd_read
 from team_settings import cmd_setting
 from team_owner import cmd_only, cmd_owner, cmd_pause
@@ -57,14 +79,14 @@ def cmd_board(a):
 def cmd_check(a):
     KEPT.on = False   # what goes to the others is read from its own file
     from team_sched import settle
-    settle(a.role)   # a start that the state as it is now does not allow is taken back before anything is shared
+    settle(a.role, validate_cards=True)   # a start that the state as it is now does not allow is taken back before anything is shared
     return check(a.role)
 
 
 HUB_ONLY = {"cmd_lesson": "A lesson (a rule, a refused proposal, a retired rule)", "cmd_decide": "A decision", "cmd_clear": "That an agent was answered",
             "cmd_role": "A role of the team"}   # commands that write the coordinator's own files
-ON_COMPUTER = ("cmd_turn", "cmd_fetch", "cmd_run_bg", "cmd_programs", "cmd_copy", "cmd_copies", "cmd_publish")   # what they do is no record, so there is nothing to try in a copy of the state
-READ_ONLY = ("cmd_show", "cmd_lacks", "cmd_brief", "cmd_inbox", "cmd_due", "cmd_still", "cmd_doctor", "cmd_agent_state", "cmd_role_kind", "cmd_preflight")
+ON_COMPUTER = ("cmd_heard", "cmd_turn", "cmd_fetch", "cmd_run_bg", "cmd_programs", "cmd_copy", "cmd_copies", "cmd_publish")   # what they do is no record, so there is nothing to try in a copy of the state
+READ_ONLY = ("cmd_show", "cmd_lacks", "cmd_brief", "cmd_inbox", "cmd_due", "cmd_still", "cmd_runway", "cmd_doctor", "cmd_agent_state", "cmd_role_kind", "cmd_preflight")
 
 
 def parser():
@@ -73,7 +95,7 @@ def parser():
 
     def add(name, fn, *args, role=True):
         s = sub.add_parser(name, help=fn.__doc__ or name)
-        s.set_defaults(fn=fn)
+        s.set_defaults(fn=fn, verb=name)   # `command` is also an option of some of them
         if role:
             s.add_argument("role")
         for arg in args:
@@ -83,9 +105,12 @@ def parser():
     add("status", cmd_status, "--task", "--step", "--doing", "--next", "--blocked", "--needs-coordinator", "--notes", "--model")
     add("card", cmd_card, "task", "--title", ("--status", {"choices": STATUSES}), ("--step", {"choices": STEPS}),
         "--held-by", "--reviewer", "--lane", "--issue", "--pr", "--branch", "--next", "--blocked", "--goal", ("--reach", {"help": "how a user reaches what this task builds: the command, page or call; or: not yet: <the open task that will connect it>"}),
-        ("--budget-turns", {"type": int}), "--needs", ("--needs-why", {"action": "append", "metavar": "NN=WHY", "help": "why this card needs task NN: the file, contract or symbol; once for each need"}), "--holds", ("--adds", {"help": "files to which this card only adds lines: other cards that only add to them run beside it"}), "--requirements", "--components", "--provides", "--uses", "--person-step", "--size",
+        ("--budget-turns", {"type": int}), "--needs", ("--needs-why", {"action": "append", "metavar": "NN=WHY", "help": "why this card needs task NN: the file, contract or symbol; once for each need"}), ("--need-add", {"action": "append", "metavar": "NN=USED", "help": "one more need, with the file or name that is used"}),
+        ("--need-drop", {"action": "append", "metavar": "NN", "help": "take one need off, with --reason"}), ("--replace-needs", {"action": "store_true", "help": "--needs is the whole new list, and what it leaves out goes"}),
+        ("--bug", {"help": "what was seen wrong: this task repairs it, and its report stands on a test that was red there; none: it is no repair"}), "--holds", ("--share-after", {"action": "append", "nargs": 3, "metavar": ("TASK", "FILE", "CHANGE")}), ("--adds", {"help": "files to which this card only adds lines: other cards that only add to them run beside it"}), "--requirements", "--components", "--provides", "--uses", "--person-step", "--size",
         ("--kind", {"choices": ["code", "documents"]}), ("--depth", {"choices": ["light", "standard", "deep"]}),
         ("--passes-after", {"help": "tasks that must be Done before this one is CLOSED; it may start before them (an agreed interface is enough)"}),
+        ("--needs-interface", {"help": "tasks whose published interface is enough to begin; this one is reported after they are reported and closed after they are Done"}),
         ("--decision", {"help": "the recorded decision that names this task, D<n>: with --status Cancelled, or with a start over the limit of started tasks"}),
         ("--after", {"help": "order only: tasks this one comes after in the plan. It does not wait for them; a need (--needs) does"}),
         ("--urgent", {"help": "why this card goes before every other one, at each role it reaches; none: it is urgent no more"}),
@@ -97,10 +122,10 @@ def parser():
     add("doc", cmd_doc, "task", "--root", ("--file", {"required": True}), ("--state", {"required": True, "choices": ["updated", "no-change"]}),
         "--commit", "--reason")
     add("requirement", cmd_requirement, "--id", "--text", ("--from", {"dest": "source"}))
-    add("cards", cmd_cards, ("--from", {"dest": "source", "required": True}))
+    add("cards", cmd_cards, ("--from", {"dest": "source", "required": True}), ("--replace-needs", {"action": "store_true", "help": "the needs of the file are the whole new lists, and what they leave out goes"}))
     add("model", cmd_model, ("--seen", {"required": True}))
     add("doctor", cmd_doctor, ("role", {"nargs": "?"}), "--code", role=False)
-    add("preflight", cmd_preflight, ("--done", {"action": "store_true", "help": "every command was run once while a person sat there"}),
+    add("preflight", cmd_preflight, ("--policy", {"action": "store_true", "help": "print the installed kit branch-policy manifest as JSON"}), ("--host-check", {"action": "store_true", "help": "inspect this session’s repository access and effective hosted rules"}), ("--done", {"action": "store_true", "help": "every command was run once while a person sat there"}),
         ("--refused", {"action": "append", "default": [], "help": "a command the product did not allow"}))
     add("role", cmd_role, ("role", {"nargs": "?", "metavar": "writer", "help": "the role that writes the record; from 3.3 it must be given"}), ("--name", {"required": True}), ("--model", {"required": True}), "--lane",
         ("--effort", {"choices": ["low", "medium", "high", "xhigh"]}),
@@ -122,7 +147,7 @@ def parser():
         ("--well", {"required": True}), ("--wrong", {"required": True}), ("--weakest", {"required": True}), "--lesson", ("--lesson-class", {"dest": "class_", "help": "what the lesson is about: a trait or a duty of the depth table"}), "--failed", "--unverified")
     add("finish", cmd_finish, ("--task", {"required": True}), ("--result", {"required": True, "choices": RESULTS}),
         ("--subject", {"required": True}), ("--ref", {"action": "append", "default": []}), ("--well", {"required": True}),
-        ("--wrong", {"default": "nothing"}), ("--weakest", {"default": "nothing"}), "--lesson", ("--lesson-class", {"dest": "class_", "help": "what the lesson is about: a trait or a duty of the depth table"}), "--failed", "--unverified", "--body", "--body-file", *verdict, *border)
+        ("--wrong", {"default": "nothing"}), ("--weakest", {"default": "nothing"}), ("--cause", {"help": "of a repair: why the fault came, not where it showed"}), ("--sure", {"choices": ["certain", "likely", "unsure", "unknown"], "help": "how sure you are; it proves nothing, the tool compares it with the verdict"}), ("--facts", {"help": "what your answer stands on: points, commits, files, records"}), ("--not-seen", {"help": "what you could not look at"}), ("--would-change", {"help": "the one fact that would change your mind"}), ("--happened", {"help": "as expected, or what was different and why"}), "--lesson", ("--lesson-class", {"dest": "class_", "help": "what the lesson is about: a trait or a duty of the depth table"}), "--failed", "--unverified", "--body", "--body-file", *verdict, *border)
     add("vision", cmd_vision, ("--text", {"required": True}))
     add("component", cmd_component, ("--name", {"required": True}), ("--purpose", {"required": True}),
         ("--paths", {"required": True}), "--pattern", "--uses")
@@ -132,12 +157,39 @@ def parser():
     add("approval", cmd_approval, "task", ("--pr", {"required": True}), ("--author", {"required": True}),
         ("--approver", {"required": True}), ("--commit", {"required": True}), "--verify")
     add("plain", cmd_plain, "file", role=False)
+    add("runway", cmd_runway, role=False)
+    add("ready", cmd_ready, ("--topic", {"help": "one row of the list; without it the whole list is shown"}), ("--field", {"action": "append", "default": [], "metavar": "NAME=VALUE", "help": "one field of the answer; may be given many times"}),
+        ("--name", {"help": "which one, for a topic with many entries"}), ("--not-needed", {"metavar": "WHY", "help": "why this project does without it"}), ("--owner-said", {"help": "the owner's words"}))
+    add("usage", cmd_usage, role=False)
+    add("interface", cmd_interface, "task", ("--commit", {"required": True}), ("--files", {"required": True, "help": "the files that hold names, types, tables and test doubles: <path>,<path>"}))
+    add("interface-read", cmd_interface_read, "task", ("--result", {"required": True, "choices": ["pass", "gaps"]}), ("--text", {"required": True}))
+    add("part", cmd_part, "task", ("--done", {"help": "what is done"}), ("--left", {"help": "what is left"}), ("--give", {"help": "the part that another pair of hands can take"}), ("--files", {"help": "the files of that part alone: <path>,<path>"}),
+        ("--nothing", {"metavar": "WHY", "help": "why no part can be given away"}), ("--commit", {"help": "where the part begins; or, from who took it, the commit that holds it"}), ("--found", {"help": "of a review: what was looked at and found"}), ("--take-back", {"metavar": "WHY"}))
+    add("definition", cmd_definition, ("role", {"nargs": "?"}), ("--json", {"action": "store_true"}), role=False)
+    add("expect", cmd_expect, "task", ("--text", {"required": True, "help": "what will come out, and how it is seen"}))
+    add("exam", cmd_exam, ("--answer", {"action": "append", "default": [], "metavar": "K1=<letter>"}), ("--add", {"help": "a question of the project"}), ("--options", {"help": "a=<...>;b=<...>"}), ("--right", {"help": "the letter of the right answer"}), ("--for", {"dest": "kinds", "help": "the kinds of role that are asked"}))
+    add("heard", cmd_heard)
+    add("release", cmd_release, ("name", {"nargs": "?"}), ("--targets", {"help": "what must work: tasks or requirements, as the owner named them"}), ("--owner-said", {"help": "the owner's words"}))
+    add("deadline", cmd_deadline, ("--release", {"help": "the release (team.py release); not given: the newest one"}), ("--by", {"help": "the time in UTC, YYYY-MM-DD HH:MM"}), ("--owner-said", {"help": "the owner's words"}))
+    add("again", cmd_again, ("--free", {"metavar": "ROLE", "help": "the coordinator lets a held role start again on the same duties"}), "--reason")
+    add("impact", cmd_impact, ("ref", {"nargs": "?", "help": "a requirement"}), "--task", ("--holds", {"metavar": "WHY", "help": "the task stays as it is"}), ("--changed", {"metavar": "WHAT", "help": "its list was changed: what it says now"}))
+    add("input", cmd_input, ("id", {"nargs": "?"}), ("--file", {"help": "a text from outside"}), ("--source", {"help": "where it comes from"}), ("--next-version", {"action": "store_true", "help": "a newer text of the same source: only what is new in it"}),
+        ("--point", {"help": "the number of a point"}), ("--as", {"dest": "taken", "choices": ["applied", "asked", "declined"]}), ("--where", {"dest": "place", "help": "the record that holds the point now, or why it is declined"}))
+    add("known", cmd_known, ("role", {"nargs": "?"}), ("words", {"nargs": "*"}), "--question", "--answer", ("--to", {"metavar": "ID", "help": "with --answer: the question it answers"}), ("--read", {"metavar": "ID", "help": "you read the answer to your question"}), ("--wrong", {"metavar": "ID", "help": "with --question: the answer that turned out wrong"}), ("--sources", {"help": "the files of the code it stands on: <path>,<path>"}), ("--sure", {"choices": ["certain", "likely", "unsure"]}), "--commit", role=False)
+    add("cause", cmd_cause, "task", ("--seen-on", {"metavar": "COMMIT", "help": "where it is wrong"}), ("--commit", {"help": "the same with a test that fails"}), ("--text", {"help": "why it comes"}), ("--sources", {"help": "the files it stands on"}), ("--sure", {"choices": ["certain", "likely", "unsure"]}),
+        ("--not-seen", {"metavar": "TRIED", "help": "it could not be seen: what you tried and what is missing"}), ("--root", {"help": "the code folder"}), ("words", {"nargs": "*", "metavar": "-- <test command>"}))
+    add("proven", cmd_proven, role=False)
+    add("trouble", cmd_trouble, ("--settled", {"metavar": "NUMBER", "help": "something was changed about this one"}), "--reason")
     add("due", cmd_due)
     add("still", cmd_still, role=False)
-    add("owner", cmd_owner, "--ask", "--task", "--options", "--recommend", "--default", "--waiting", "--answer", "--text",
+    add("owner", cmd_owner, "--ask", "--task", "--options", "--recommend", "--default", "--waiting", "--answer", "--text", ("--delegate-to", {"help": "with an owner answer, record the registered role chosen to carry it out"}),
         ("--holds", {"choices": ["none", "task", "roles", "all"], "help": "what the question holds until its answer; not given: its task, else the roles of --waiting, if it names one"}),
         ("--permit", {"help": "the question asks for a permission: the action"}), ("--for", {"dest": "what", "help": "what exactly the permission is for"}), ("--until", {"help": "when it ends: YYYY-MM-DD HH:MM, in UTC"}),
+        ("--about", {"choices": ["money", "main"], "help": "the question is about money or the main branch: only words that the owner typed answer it"}),
         ("--given", {"choices": ["yes", "no"], "help": "with --answer: whether the owner gave the permission"}), ("--withdraw", {"metavar": "ID", "help": "the owner takes a permission back; --text holds the owner's words"}),
+        ("--object-by", {"metavar": "TIME", "help": "with --ask: the default is taken at this time unless the owner objects, a day from now or later (UTC); never for money, a permission or the main branch"}), ("--group", {"help": "with --ask: the proposal this question is a part of"}),
+        ("--covered-by", {"metavar": "ID", "help": "with --answer: the decision D<n> or the answered question that settles it already"}), ("--answer-group", {"metavar": "NAME", "help": "one word of the owner for a whole proposal; --text holds it"}),
+        ("--verdict", {"choices": ["approve", "changes", "return"]}), ("--but", {"action": "append", "metavar": "ID=ANSWER", "help": "with changes: a question that is answered in another way than recommended"}),
         ("--default-stands", {"metavar": "ID", "help": "close a question that holds nothing, after a day: its default stands"}))
     add("only", cmd_only, ("--tasks", {"help": "the tasks of the limit, for example 01,02; what they need may start too"}),
         ("--lift", {"action": "store_true", "help": "lift the limit: every ready task may start again"}),
@@ -145,7 +197,7 @@ def parser():
     add("pause", cmd_pause, ("--owner-said", {"help": "the owner's words, or the id of the question the owner answered with them"}), ("--reason", {"help": "with --roles: the coordinator's own order, and why"}), ("--roles", {"help": "only these roles rest: <role>,<role>"}),
         ("--until", {"help": "the pause ends by itself: YYYY-MM-DD HH:MM, in UTC"}))
     add("resume", cmd_pause, "--owner-said", ("--reason", {"help": "why the coordinator ends a rest that it ordered itself"}), ("--roles", {"help": "only these roles go on"}), ("--until", {"help": argparse.SUPPRESS}))
-    add("project", cmd_project, "--name", "--goal", "--done-when", "--understanding", "--agreed", "--plan-agreed", "--details", ("--host", {"choices": ["local", "github", "gitlab", "other"]}),
+    add("project", cmd_project, ("--readiness", {"action": "store_true", "help": "show intake, plan approval and missing planning records"}), "--name", "--goal", "--done-when", "--understanding", "--agreed", "--plan-agreed", "--details", ("--host", {"choices": ["local", "github", "gitlab", "other"]}),
         "--builders", "--reviewers")
     add("read", cmd_read)
     add("connect", cmd_connect, ("--name", {"required": True}), ("--kind", {"required": True}), ("--where", {"required": True}),
@@ -160,12 +212,12 @@ def parser():
         ("--even", {"action": "store_true", "help": "work that nobody began goes from a role that holds two or more such cards to one of its kind that has none"}))
     add("qa", cmd_qa, ("--commit", {"required": True}), ("--result", {"required": True, "choices": ["pass", "fail"]}),
         ("--ran", {"required": True}), "--not-run", "--defects")
-    add("setting", cmd_setting, ("role", {"nargs": "?"}), "--key", "--value", ("--get", {"help": "print one setting; any role"}), role=False)
+    add("setting", cmd_setting, ("role", {"nargs": "?"}), "--key", "--value", "--owner-said", ("--get", {"help": "print one setting; any role"}), role=False)
     add("metrics", cmd_metrics, role=False)
     from team_pace import cmd_pace
     add("pace", cmd_pace, role=False)
     add("takeover", cmd_takeover)
-    add("note", cmd_note, ("--task", {"required": True}), ("--text", {"required": True}),
+    add("note", cmd_note, ("--task", {"default": "none", "help": "omit for a project planning note"}), ("--kind", {"choices": ["question", "proposal", "risk", "assumption", "milestone", "first-use", "full-release", "estimate", "actual-cost", "shared-allowance", "subscription", "operating-cost", "architecture", "environment", "design-review"]}), ("--text", {"required": True}),
         ("--ref", {"action": "append", "default": []}))
     add("send", cmd_send, ("--to", {"required": True}), ("--type", {"required": True, "choices": TYPES}),
         ("--task", {"default": "none"}), ("--subject", {"required": True}), "--body", "--step", "--need", "--tried",
@@ -218,7 +270,7 @@ def parser():
         "--owner-said", ("--branches", {"action": "store_true", "help": "list the check branches"}), ("--clean", {"action": "store_true", "help": "delete those the kit made and whose run is recorded"}), "--root")
     add("fetch", cmd_fetch, ("--orders", {"type": float, "metavar": "SECONDS", "help": argparse.SUPPRESS}))
     add("retract", cmd_retract, "task", ("--reason", {"help": "why it is taken back"}), ("--proof", {"metavar": "ID", "help": "a proof of your own that was made on the wrong commit"}))
-    add("candidate", cmd_candidate, ("task", {"nargs": "?", "help": "the tasks it holds, for example 07,08; without it every task with a PASS"}), ("--without-proofs", {"help": "with --move: why the proofs of its deep tasks are not repeated on it; kept in the merge records"}), ("--move", {"action": "store_true", "help": "the development branch goes forward to the checked candidate, and each task gets its merge record"}),
+    add("candidate", cmd_candidate, ("task", {"nargs": "?", "help": "the tasks it holds, for example 07,08; without it every task with a PASS"}), ("--without-proofs", {"help": "with --move: why the proofs of its deep tasks are not repeated on it; kept in the merge records"}), ("--ahead", {"action": "store_true", "help": "join and test the reported cards while they are reviewed; with --move: land that commit when each has its PASS on it"}), ("--move", {"action": "store_true", "help": "the development branch goes forward to the checked candidate, and each task gets its merge record"}),
         ("--prove", {"action": "store_true", "dest": "again", "help": "plant the caught faults of its deep tasks again on the candidate"}), ("--on", {"metavar": "COMMIT", "help": "with --prove: a merge that is recorded already, with its tasks"}),
         ("--root", {"help": "the code folder"}), "--owner-said")
     add("settings", cmd_settings, role=False)
@@ -254,13 +306,17 @@ if __name__ == "__main__":
     for stream in (sys.stdout, sys.stderr):   # the name of a file is bytes: one that is no UTF-8 is printed as it is
         stream.reconfigure(errors="surrogateescape")
     sys.stdout = Printed(sys.stdout)
-    cut = sys.argv.index("--") if "--" in sys.argv and "prove" in sys.argv[1:2] else len(sys.argv)   # what stands behind -- is the test command: its options are not the tool's
+    cut = sys.argv.index("--") if "--" in sys.argv and sys.argv[1:2] in (["prove"], ["cause"]) else len(sys.argv)   # what stands behind -- is the test command: its options are not the tool's
     dry = "--dry-run" in sys.argv[1:cut]
     args = parser().parse_args([x for x in sys.argv[1:cut] if x != "--dry-run"])
+    if args.verb not in WHAT_IT_DOES:   # the definition of an agent: a tool says first whether it reads, proposes or acts
+        sys.exit(f"REFUSED team.py {args.verb} has no kind in team_define.KINDS (reads, proposes or acts), so no agent may use it")
     if dry and args.fn.__name__ in ON_COMPUTER:
         sys.exit(print(f"DRY RUN: team.py {args.command} acts on this computer and writes no record. Nothing was done."))
     if args.fn is cmd_prove:   # it says itself what a dry run would do: a run in a copy of the state would run the tests
         args.dry, dry, args.words = dry, False, args.words + sys.argv[cut + 1:]
+    if args.fn is cmd_cause:
+        args.words += sys.argv[cut + 1:]
     if dry and args.fn is not cmd_check:   # every check runs, in a copy of the state: nothing is written here
         sys.exit(dry_run([x for x in sys.argv[1:] if x != "--dry-run"]))
     mine, named = stored_role()
@@ -283,6 +339,7 @@ if __name__ == "__main__":
         from team_project import secret_check
         arguments(args)
         secret_check(args)
+        emit("command", args)   # what holds a whole kind of command for a role: it is no whole agent yet, or its folder was given another role by hand
         begin(args, sys.argv[1:])
         try:
             code = args.fn(args) or 0
@@ -295,7 +352,9 @@ if __name__ == "__main__":
         sys.exit(code)
     except Refused as why:
         from team_fresh import once_more
-        sys.exit(f"REFUSED {why}{once_more(args, sys.argv[1:])}")
+        more = once_more(args, sys.argv[1:])
+        emit("refused", args.verb, str(why))
+        sys.exit(f"REFUSED {why}{more}")
     except OSError as why:   # a folder or file of the state that cannot be read or written
         sys.exit(f"REFUSED {why.filename or 'a file of the state'} cannot be read or written: {why.strerror or why}. Nothing was recorded")
     except Exception as why:   # a value nobody here knows: one line that names the record, never the inside of the tool
