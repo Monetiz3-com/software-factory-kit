@@ -8831,7 +8831,7 @@ no54() { # no54 <task> : build, report, NOT PASS
 fix54() { # fix54 <task> : the repaired commit is reported and passes
   local V; V="$(g30 rev-parse "t$1")"; tq builder-1 checked builder-1 "$1" --commit "$V" --result pass --command quick --minutes 1 --root "$K30" --run "commit=$V"
   tq builder-1 finish builder-1 --task "$1" --result done --subject "the defect is repaired" --well built --ref commit="$V" --body R --fixed "1=repaired"; sq builder-1
-  tq reviewer-1 verify reviewer-1 "$1" --id A1 --passes yes --evidence e --commit "$V"; t reviewer-1 finish reviewer-1 --task "$1" --result PASS --subject "every point passes" --well ran --ref commit="$V" --attacked "a caller that hangs" --body V; sq reviewer-1; }
+  tq reviewer-1 verify reviewer-1 "$1" --id A1 --passes yes --evidence e --commit "$V"; tq reviewer-1 finish reviewer-1 --task "$1" --result PASS --subject "every point passes" --well ran --ref commit="$V" --attacked "a caller that hangs" --body V; sq reviewer-1; }
 bad54() { git -C "$TMP/g30code.git" show dev:f04 2>/dev/null | grep -c "wrong"; }
 told54() { python3 - "$C/coordinator" "$1" <<'PY'
 import glob, json, sys
@@ -15262,6 +15262,8 @@ Nobody has to confirm that a second time where git can show it: the commit desce
 the reported work of other tasks, and every join is the one git makes by itself. A line that a hand added on the way, or a commit
 that no report names, ends that: then the builder names the new commit, as before. The one answer, for the verdict and for the merge record.
 Also here: what a task brings along that no reviewer accepted. A task may start on the reported code of another one, so its own PASS can stand on work that was sent back."""
+import os
+
 from team_content import at_hand
 from team_core import KEPT, ROOT, cancelled, finished, load, on, over, records
 from team_evid import builder_of, reported, returned, same, thread, verdicts, verified
@@ -15340,6 +15342,20 @@ def alone(task, joined, root=None):
 FIRST, WAIT, BACK = "goes first", "waits", "goes back"   # what a task does whose commit brings the work of another one along
 
 
+SAID = [None, {}]   # how many messages there were when it was made, and {the first seven signs of a commit: the tasks whose messages name it}
+
+
+def who_names(commits):
+    """The tasks of which some message names one of these commits: all records are read once, however many tasks wait."""
+    many = sum(1 for _ in os.scandir(ROOT / "messages")) if (ROOT / "messages").is_dir() else 0
+    if SAID[0] != many:
+        SAID[:] = [many, {}]
+        for m in records("message"):
+            if (m.get("refs") or {}).get("commit"):
+                SAID[1].setdefault(m["refs"]["commit"][:7].lower(), set()).add(m["task"])
+    return {t for c in commits for t in SAID[1].get(c[:7], ())}
+
+
 def named_in(card):
     """The commits on which this task was reported or judged. Of a merged task only those up to its PASS: what came later belongs to another request."""
     said, task = thread(card["task"]), card["task"]
@@ -15377,7 +15393,8 @@ def unjudged(card, root=None, head=None, base=None, merged=False):
         return "", ""
     brought = {c[:7]: c for c in (git(root, "rev-list", one, f"^{two}") or "").split()}
     found, first = [], ("", "")
-    for task, other in cards.items():
+    for task in sorted(who_names(brought) & set(cards)):
+        other = cards[task]
         ids = {brought[x[:7].lower()] for x in named_in(other) if x[:7].lower() in brought and same(x, brought[x[:7].lower()])}
         if ids and not (merged and KEPT.of("landed", task)):
             found.append((task, other, ids))

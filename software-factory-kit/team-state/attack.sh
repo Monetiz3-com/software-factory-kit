@@ -4528,7 +4528,7 @@ no54() { # no54 <task> : build, report, NOT PASS
 fix54() { # fix54 <task> : the repaired commit is reported and passes
   local V; V="$(g30 rev-parse "t$1")"; tq builder-1 checked builder-1 "$1" --commit "$V" --result pass --command quick --minutes 1 --root "$K30" --run "commit=$V"
   tq builder-1 finish builder-1 --task "$1" --result done --subject "the defect is repaired" --well built --ref commit="$V" --body R --fixed "1=repaired"; sq builder-1
-  tq reviewer-1 verify reviewer-1 "$1" --id A1 --passes yes --evidence e --commit "$V"; t reviewer-1 finish reviewer-1 --task "$1" --result PASS --subject "every point passes" --well ran --ref commit="$V" --attacked "a caller that hangs" --body V; sq reviewer-1; }
+  tq reviewer-1 verify reviewer-1 "$1" --id A1 --passes yes --evidence e --commit "$V"; tq reviewer-1 finish reviewer-1 --task "$1" --result PASS --subject "every point passes" --well ran --ref commit="$V" --attacked "a caller that hangs" --body V; sq reviewer-1; }
 bad54() { git -C "$TMP/g30code.git" show dev:f04 2>/dev/null | grep -c "wrong"; }
 told54() { python3 - "$C/coordinator" "$1" <<'PY'
 import glob, json, sys
