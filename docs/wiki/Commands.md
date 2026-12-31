@@ -140,6 +140,16 @@ The builder uses `start`, `status`, `finish`, `note`, `copy` and `checked` from 
 |---|---|
 | `team.py qa qa --commit <commit> --result pass --ran "listed goods, placed an order" --not-run "payment"` | Records a test of the whole product |
 
+## Investigator
+
+| Command | What it does |
+|---|---|
+| `team.py cause investigator 09 --seen-on <commit where it is wrong> --commit <with the failing test> --text "The sum is rounded twice" --sources src/sum.py --sure certain -- pytest -rA tests/test_sum.py` | Records why a fault comes, with a test that fails. The tool runs the test. The commit may add tests only, no repair |
+| `team.py cause investigator 09 --not-seen "Ran the order test ten times, the total was right each time"` | Records that the fault could not be seen, and what was tried |
+| `team.py known investigator --to A1-builder-1 --answer "The page does" --sources src/page.py --sure certain` | Answers a question about the code. The answer is kept with its files |
+
+The card must say what was seen (`--bug`, under Coordinator). In a team without an investigator, the builder names the cause in its report: `team.py finish ... --cause "..."`.
+
 ## Coordinator
 
 | Command | What it does |
