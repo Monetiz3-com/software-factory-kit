@@ -38,6 +38,7 @@ Each role runs in its own Codex or Claude Code session. It reads your code, writ
 | **Quality** | Tries the whole product the way a user would | Repair the code |
 | **Release and docs** | Keeps readme, guide and change list true to what was built | Change what the software does |
 | **Infrastructure** | Looks after what the software runs on | Spend your money without your recorded yes |
+| **Investigator** | Makes a reported fault fail with a test and finds its cause. Answers questions about the code, with the files each answer stands on | Repair the code |
 
 Start with five; add the others when there is work for them. More on [The agents](docs/wiki/Roles.md). What makes a chat an agent, in twelve parts: **[What an agent is](docs/AGENT-DEFINITION.md)**.
 
@@ -102,7 +103,7 @@ All situations with their commands: [Usage](docs/USAGE.md).
 
 ## With Codex or Claude Code
 
-Start a local coding session in your project, attach its brief and ask the assistant to rehearse the installation of the kit. For Codex, the [setup guide](codex/README.md) covers the rest. What was checked for this version, and what was not: [qualification register](docs/3.4-qualification.md).
+Start a local coding session in your project, attach its brief and ask the assistant to rehearse the installation of the kit. For Codex, the [setup guide](codex/README.md) covers the rest. What was checked for this version, and what was not: [Safety and limits](docs/wiki/Safety-and-limits.md).
 
 ## New in 3.5
 

@@ -40,6 +40,7 @@ flowchart LR
 | Know what is new about it | [Why it is different](Why-it-is-different.md) |
 | Install and start | [Getting started](Getting-started.md) |
 | Start with Codex | [Codex setup](../../codex/README.md) |
+| Know what makes a chat an agent, in twelve parts | [What an agent is](../AGENT-DEFINITION.md) |
 | Know what each agent can do | [The agents](Roles.md) |
 | Follow a task | [Life of a task](Life-of-a-task.md) |
 | Know what you have to decide | [Owner's decisions](Owner's-decisions.md) |

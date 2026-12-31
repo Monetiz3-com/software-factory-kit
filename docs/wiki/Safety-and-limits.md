@@ -87,9 +87,33 @@ What went well there: the full check stayed green, and work that reached the mai
 
 Version 3.4 was tested on Linux with all suites. On a Mac, one real task went through all eight steps with Codex, on an earlier build and with a folder as the server. In a test project with 1,700 tasks a save took 3.55 seconds of the processor on that Mac. The limit the kit sets itself is 3.00; version 3.3 took 5.44.
 
+Version 3.4 was never published by itself. All of it is part of 3.5.
+
+## What was tested for 3.5
+
+Version 3.5 was tested on 31 December 2026, on Linux only.
+
+| What was run | Result |
+|---|---|
+| Attempts to break the rules (`attack.sh`) | 2,236 cases, 0 failed |
+| The tool itself (`selftest.sh`) | 670 cases, 0 failed |
+| The hooks and the guard (`test-hooks.sh`) | 431 cases, 0 failed |
+| Commands, speed and the audit of the agents (`test_tools.sh`) | 244 cases, 0 failed |
+| New installs, upgrades from 2.0, 3.0, 3.1, 3.1.1, 3.2, 3.2.1, 3.3 and 3.4, and the way back | 316 cases, 0 failed |
+| Whole tasks from start to end, played by a script (`e2e.sh`, four forms) | passed |
+
+- **The audit of the agents.** 104 cases play an agent that ignores its instructions. Each one tries to break a part of [the definition](../AGENT-DEFINITION.md) or a limit of a role.
+- **The strict rules together.** A script followed 30 invented projects to their last task with every rule of a new install switched on. That was before the last changes for speed.
+- **Speed.** In a test project with 1,700 tasks a save took about 2.2 seconds of the processor on Linux, and in the last run each usual command took less than one second. In an earlier run, right after the computer had restarted, one took 1.01.
+
+In all of this a script played the agents. What no test has shown yet stands below.
+
 ## Not tested
 
-- **Daily work with versions 3.2 to 3.4 in a real project.** One real project was upgraded to 3.2.1. The repairs were tested on invented data. Version 3.3 was not run on a Mac, and the full suites of 3.4 were not run there.
+- **Daily work with versions 3.2 to 3.5 in a real project.** One real project was upgraded to 3.2.1. The repairs were tested on invented data.
+- **Versions 3.3 and 3.5 on a Mac.** Nothing of them was run there. The full suites of 3.4 were not run there either.
+- **3.5 with real chats.** No team of Claude Code or Codex chats has worked with it. So it is not known how well real agents say how sure they are, how useful the investigator's causes are, or how often the exam finds a change for the worse.
+- **Whether the forecast is right.** `team.py deadline` was tested with invented projects. Its probability was not compared with the end of a real one.
 - **Refused work of a cancelled task.** A task that started with 3.4 on the reported code of another one goes back to its builder when the other is cancelled. The tool does not see it when the card started before 3.4 or with `--passes-after`. Look at such a task yourself.
 - **Claude Code and Codex in one team.** Both can be installed together. Both at work in one project was not run.
 - **Codex with a code host.** The one real task used a folder as the server.
@@ -103,8 +127,8 @@ Version 3.4 was tested on Linux with all suites. On a Mac, one real task went th
 - **The runner and the waiting at the end of a turn** with real chats and real costs. No product's own usage limit was read.
 - **Full checks of several roles at once** with real test suites.
 - **A real code host with two accounts**, reading an approval from it, a protected branch and its squash or rebase buttons, and real issues.
-- **The upgrade of a real project to 3.2 or later.** Upgrades from 2.0, 3.0, 3.1, 3.1.1, 3.2, 3.2.1 and 3.3 were run with invented projects. Real ones went from 2.0 and from 3.0 to 3.1, and one from 3.1 to 3.2.1. The upgrade from 1.1 was not run on this build. The upgrade from 1.0 has no test of its own.
-- **Taking back an upgrade** from 1.1. It was run from 2.0, 3.0, 3.1, 3.1.1, 3.2, 3.2.1 and 3.3.
+- **The upgrade of a real project to 3.2 or later.** Upgrades from 2.0, 3.0, 3.1, 3.1.1, 3.2, 3.2.1, 3.3 and 3.4 were run with invented projects. Real ones went from 2.0 and from 3.0 to 3.1, and one from 3.1 to 3.2.1. The upgrade from 1.1 was not run on this build. The upgrade from 1.0 has no test of its own.
+- **Taking back an upgrade** from 1.1. It was run from 2.0, 3.0, 3.1, 3.1.1, 3.2, 3.2.1, 3.3 and 3.4.
 - **Whether the hooks also act on helpers** that a chat starts.
 - **Cloud sessions with several repositories.** The hooks may not run there.
 - **The dashboard** in other browsers, and in print.
