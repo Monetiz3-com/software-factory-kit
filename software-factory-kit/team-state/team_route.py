@@ -40,7 +40,8 @@ def write(role, old, card, given=None, record=False):
 def next_hop(card, given=None):
     """The standard next move of this card: a Hop, or a Hand with the reason why none is made. `given`: the hand-over that
     the running command is about to write."""
-    return stopped(card) or standard(card, given)
+    below = emit("unjudged", card) if stage_of(card) == CLOSE and not KEPT.of("landed", card["task"]) and not merge_fail(card) else []   # a PASS on work that has none
+    return stopped(card) or next((Hand(f"it has its PASS and is not merged yet: {why}", "") for kind, why in below if kind == "waits"), None) or standard(card, given)
 
 
 def no_reviewer(card):

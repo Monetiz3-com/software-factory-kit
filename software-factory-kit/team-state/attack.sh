@@ -4515,6 +4515,64 @@ tq coordinator setting coordinator --key checks.list_probe --value "echo x >> '$
 lacks "no hook of the kit names a folder of this computer: a project that forbids such names can keep it" "/tmp/" cat "$RULES"/hooks/session-start.sh "$RULES"/hooks/lib.sh "$RULES"/hooks/turn-start.sh "$RULES"/hooks/stop-check.sh "$RULES"/hooks/pre-compact.sh
 whole; fi
 
+if part 54; then
+echo; echo "--- 3.3.1: a task that was built on the reported code of another one brings nothing along that no reviewer accepted"
+TMP="$TMP/p54"; mkdir "$TMP"; code30; BASE54="$(dev30)"
+up54() { g30 checkout -q -B "t$1" "$3"; printf '%s' "$4" > "$K30/$2"; g30 add -A; g30 commit -qm "Task $1"; g30 push -q -f origin "t$1" 2>/dev/null; }   # up54 <task> <file> <built on> <text>
+no54() { # no54 <task> : build, report, NOT PASS
+  local V; V="$(g30 rev-parse "t$1")"; tq builder-1 start builder-1 "$1"; tq builder-1 status builder-1 --task "$1" --step "2 Confirm pickup" --doing plan --next build; tq builder-1 card builder-1 "$1" --step "3 Report"
+  tq builder-1 checked builder-1 "$1" --commit "$V" --result pass --command quick --minutes 1 --root "$K30" --run "commit=$V"
+  tq builder-1 finish builder-1 --task "$1" --result done --subject "the report is posted" --well built --ref commit="$V" --body R --attacked "many callers" --not-attacked "a broken stream" --faults "planted=3 caught=3 chosen-by=reviewer-1"; sq builder-1
+  if [ -n "${2:-}" ]; then return 0; fi
+  tq reviewer-1 verify reviewer-1 "$1" --id A1 --passes no --evidence e --commit "$V"; t reviewer-1 finish reviewer-1 --task "$1" --result "NOT PASS" --subject "one defect found" --well ran --ref commit="$V" --defect "acceptance: the output is wrong" --body N; s reviewer-1; }
+fix54() { # fix54 <task> : the repaired commit is reported and passes
+  local V; V="$(g30 rev-parse "t$1")"; tq builder-1 checked builder-1 "$1" --commit "$V" --result pass --command quick --minutes 1 --root "$K30" --run "commit=$V"
+  tq builder-1 finish builder-1 --task "$1" --result done --subject "the defect is repaired" --well built --ref commit="$V" --body R --fixed "1=repaired"; sq builder-1
+  tq reviewer-1 verify reviewer-1 "$1" --id A1 --passes yes --evidence e --commit "$V"; tq reviewer-1 finish reviewer-1 --task "$1" --result PASS --subject "every point passes" --well ran --ref commit="$V" --attacked "a caller that hangs" --body V; sq reviewer-1; }
+bad54() { git -C "$TMP/g30code.git" show dev:f04 2>/dev/null | grep -c "wrong"; }
+told54() { python3 - "$C/coordinator" "$1" <<'PY'
+import glob, json, sys
+for p in sorted(glob.glob(sys.argv[1] + "/messages/*.json")):
+    m = json.load(open(p))
+    if m["to"] == sys.argv[2] and m["refs"].get("for") == "below":
+        print("TOLD", m["task"], m["subject"])
+PY
+}
+for HOW54 in needs passes-after; do
+  team "s54$HOW54" g30t; g30 push -q -f origin "$BASE54:refs/heads/dev" 2>/dev/null; tq coordinator setting coordinator --key work.needs_from --value review; tq coordinator card coordinator 05 "--$HOW54" 04; sq coordinator
+  work30 04 f04 "wrong"; no54 04 only-report; up54 05 f05 t04 "text of 05"; W54="$(g30 rev-parse t04)"
+  tq builder-2 start builder-2 05; V54="$(g30 rev-parse t05)"; tq coordinator card coordinator 05 --status "In progress" --step "2 Confirm pickup" --held-by builder-2 --next build; tq coordinator send coordinator --to builder-2 --type assign --task 05 --subject "Task 05 is yours"; sq coordinator
+  tq reviewer-1 verify reviewer-1 04 --id A1 --passes no --evidence e --commit "$W54"; t reviewer-1 finish reviewer-1 --task 04 --result "NOT PASS" --subject "one defect found" --well ran --ref commit="$W54" --defect "acceptance: the output is wrong" --body N > "$TMP/o"; s reviewer-1 > "$TMP/save54"
+  has "$HOW54: the task below got a NOT PASS: the command says who was told" "^builder-2 was told: task 05 was built on task 04, which got a NOT PASS" cat "$TMP/o"; pull coordinator
+  has "... its builder has the message" "^TOLD 05 Task 04, on which task 05 was built, got a NOT PASS" told54 builder-2; lacks "... and the save takes it" "REFUSED\|NOT SHARED" cat "$TMP/save54"
+  tq builder-2 status builder-2 --task 05 --step "2 Confirm pickup" --doing plan --next build; tq builder-2 card builder-2 05 --step "3 Report"; tq builder-2 checked builder-2 05 --commit "$V54" --result pass --command quick --minutes 1 --root "$K30" --run "commit=$V54"
+  tq builder-2 finish builder-2 --task 05 --result done --subject "the report is posted" --well built --ref commit="$V54" --body R --attacked "many callers" --not-attacked "a broken stream" --faults "planted=3 caught=3 chosen-by=reviewer-1"; sq builder-2
+  tq reviewer-1 verify reviewer-1 05 --id A1 --passes yes --evidence e --commit "$V54"; tq reviewer-1 finish reviewer-1 --task 05 --result PASS --subject "every point passes" --well ran --ref commit="$V54" --attacked "a caller that hangs" --body V; sq reviewer-1; pull coordinator
+  if [ "$HOW54" = needs ]; then   # known from the records alone; with an agreed interface git has to say it, and the folder of the records has no code beside it here
+    has "... the task above has its PASS, and it waits with the coordinator" "^CARD 05: In review | 6 Close | coordinator" card 05
+    has "... the coordinator hears why" "WAITS 05: it has its PASS and is not merged yet: .*task 04, which has no PASS that counts" t coordinator route coordinator --all
+  fi
+  cand30 > "$TMP/g30cand" 2>&1; has "... no candidate takes it" "^LEFT OUT task 05: .*task 04, which has no PASS that counts" cat "$TMP/g30cand"
+  M54="$(g30 commit-tree "t05^{tree}" -p "$BASE54" -p t05 -m by-hand)"
+  has "... and no merge by hand is recorded" "^REFUSED Task 05 cannot be recorded as merged: .*task 04, which has no PASS that counts" t merger landed merger 05 --branch dev --commit "$M54" --root "$K30"
+  team "k54$HOW54" "s54$HOW54"
+  # the repair stands on the commit that was sent back: both go together, the one below first
+  up54 04 f04 t04 "right"; fix54 04; pull merger; cand30 > "$TMP/g30cand" 2>&1; has "... the repair passed: both are joined, the one below first, though the other one passed before it" "with task 04,05, one merge commit" cat "$TMP/g30cand"
+  cand30 05 > "$TMP/o" 2>&1; has "... the one above alone is not joined" "^LEFT OUT task 05: it was built on task 04, which passed on .* and is merged before it or with it" cat "$TMP/o"; cand30 > "$TMP/g30cand" 2>&1; green30 04,05 pass >/dev/null
+  has "... they land" "^COMPLETE: dev holds every accepted task" cand30 --move; has "... without the text that was sent back" "^0$" bad54; sq merger
+  team "l54$HOW54" "s54$HOW54"; g30 push -q -f origin "$BASE54:refs/heads/dev" 2>/dev/null
+  if [ "$HOW54" = needs ]; then   # the repair is a commit that does not hold the one sent back: the task above would bring that one all the same
+    work30 04 f04 "right"; fix54 04; pull merger; cand30 > "$TMP/g30cand" 2>&1
+    has "... a repair made anew: the task above still holds the commit that was sent back, so it goes back to its builder" "^LEFT OUT task 05: .*holds commit .* of task 04, and task 04 was accepted on .*, which is not built on that one" cat "$TMP/g30cand"
+    has "... and the one below lands alone" "with task 04, one merge commit" cat "$TMP/g30cand"; sq merger; pull coordinator; has "... its card is with its builder" "^CARD 05: In progress | 3 Report | builder-2" card 05
+  else
+    g30 checkout -q "$W54"; g30 branch -q -f t04 "$W54"; up54 04 f04 t04 "right"; fix54 04; tq coordinator retract coordinator 04 --reason "a second look found a defect" > /dev/null; sq coordinator; pull merger
+    has "... a PASS that is taken back: the builder of the task above hears it too" "^TOLD 05 .* lost its PASS" told54 builder-2
+    cand30 > "$TMP/g30cand" 2>&1; has "... and it is not joined" "^LEFT OUT task 05: .*task 04, which has no PASS that counts" cat "$TMP/g30cand"
+  fi
+done
+whole; fi
+
 [ -z "${ATTACK_PART:-}" ] || { [ -z "$WHOLE" ] || echo "$N $FAIL $BUSY counted"; exit 0; }
 echo; busy_said
 echo "$N cases, $FAIL failed."

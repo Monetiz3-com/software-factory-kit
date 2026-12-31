@@ -6,7 +6,7 @@ import os
 import re
 import subprocess
 
-from team_core import HUB, ROOT, Refused, card_of, journal, lines_of, load, post
+from team_core import HUB, ROOT, Refused, card_of, emit, journal, lines_of, load, post
 from team_batch import CLOSED, GREEN, HELD, MOVED, full_run, lack_of_run, next_of, red_on, refusal, state_of, steps_on
 from team_depth import of_train
 from team_joined import OFF, branch_names, branch_tip, last_line, lines, missing, not_ready, waiting
@@ -32,12 +32,21 @@ def join(root, base, picked):
     """Put these commits on the base, one merge commit for each, without touching a folder. Returns (the last commit, [(card, why it is
     left out, True when it goes back to its builder)]). The dates are those of the commits joined, so the same work gives the same commit."""
     from team_arch import card_components
-    at, inside, out = base, [], []
-    for card, commit in picked:
+    at, inside, out, picked, turned = base, [], [], list(picked), 0
+    while picked:
+        card, commit = picked.pop(0)
         task = card["task"]
         head = git(root, "rev-parse", "--verify", "-q", commit + "^{commit}")
         if not head:
             out.append((card, f"commit {commit} is not in {root}: git fetch there, or the builder pushes it", False))
+            continue
+        after = next((why for kind, why in emit("unjudged", card, root, head, at) if kind), "")
+        if after and turned < len(picked):   # what it was built on may still come: it goes behind the others
+            picked.append((card, commit))
+            turned += 1
+            continue
+        if after:
+            out.append((card, after, False))
             continue
         both = next((t for t, parts, theirs in inside if parts & set(card_components(card) or []) and git(root, "merge-base", "--is-ancestor", theirs, head) is None), None)   # verified on a commit that holds the other one: nothing is overtaken
         if both:
@@ -60,6 +69,7 @@ def join(root, base, picked):
             continue
         at = done.stdout.strip()
         inside.append((task, set(card_components(card) or []), head))
+        turned = 0
     return at, out
 
 

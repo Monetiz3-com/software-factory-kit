@@ -180,8 +180,7 @@ def landed_ready(a):
     if not crit or not all(c["passes"] for c in crit) or len({c.get("commit") for c in crit}) != 1:
         raise Refused(f"Task {a.task} has no PASS on one commit. Only verified work is merged")
     cfg = settings()
-    from team_evid import stale_pass
-    from team_evid import verdicts
+    from team_evid import stale_pass, verdicts
     why = close_problem(cfg, a.task) or stale_pass(a.task, a.root)
     if why:
         raise Refused(why.replace("cannot close", "cannot be merged"))
@@ -202,6 +201,9 @@ def landed_ready(a):
     root = repository(a.root)
     there = root and git(root, "rev-parse", "--verify", "-q", a.commit + "^{commit}")
     sides = (git(root, "rev-list", "--parents", "-n", "1", there) or "").split()[1:] if there else []
+    below = "" if before or not first else next((why for kind, why in emit("unjudged", card, root, proof["head"], a.base or next(iter(sides), None), merged=not getattr(a, "held", None)) if kind), "")
+    if below:
+        raise Refused(f"Task {a.task} cannot be recorded as merged: {below}")
     sides += [proof["head"]] if len(sides) == 1 and not before and git(root, "rev-parse", "--verify", "-q", (proof.get("head") or "-") + "^{commit}") else []   # a squash names one side only
     lack = join_lack(root, there, None if before else [*tasks, *(proof.get("joined") or {}).get("with", {})], sides, a.task) if sides else ""
     if lack:

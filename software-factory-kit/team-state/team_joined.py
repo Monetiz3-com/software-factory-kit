@@ -39,6 +39,9 @@ def not_ready(root, card, commit):
     from team_settings import settings
     dev, _ = branch_names()
     why = hold_text(card) or close_problem(settings(), card["task"]) or stale_pass(card["task"], root)
+    kind, below = ("", "") if why else next(iter(emit("unjudged", card, root, commit)), ("", ""))
+    if kind in ("waits", "goes back"):   # one that only has to go after another one is put in order by the candidate
+        return below, kind == "goes back"
     late = "" if why else base_problem(Namespace(task=card["task"], branch=dev, commit=commit, head=commit, root=root), commit) or ""
     return why or late, bool(late) and git(root, "rev-parse", "--verify", "-q", commit + "^{commit}") is not None
 
