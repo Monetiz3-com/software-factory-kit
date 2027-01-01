@@ -69,7 +69,8 @@ def settle(a):
     for q in [q for q in mine if q not in alone]:
         cmd_owner(Namespace(**{**vars(a), "answer": q["id"], "answer_group": None, "text": but.get(q["id"]) or f"{a.text} (as recommended: {q['recommend']})"}))
     if alone:
-        print(f"Not settled with the group, because each needs an answer of its own: {'; '.join(f'{q['id']} ({grave(of(q['id']))})' for q in alone)}")
+        each = "; ".join(f"{q['id']} ({grave(of(q['id']))})" for q in alone)   # not nested in the line below: Python before 3.12 cannot read the same quote inside an f-string
+        print(f"Not settled with the group, because each needs an answer of its own: {each}")
 
 
 def after_save(role):
