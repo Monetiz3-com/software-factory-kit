@@ -928,7 +928,8 @@ elif case == "look":
             rest = rest.replace(html.escape(c["pr"]), "")
     need(not re.search(r"https?:|//", rest.replace('<meta http-equiv="refresh" content="30">', "", 1)) and "src=" not in rest and "@import" not in rest and "url(" not in rest, "the page reaches outside itself")
     need("https://code.example/pull/7" in page, "a recorded pull request is not linked")
-    need(not re.search(r"\b(cards?|hub|acks?)\b", text, re.I), f"jargon in the text: {re.findall(r'.{30}\b(?:cards?|hub|acks?)\b.{20}', text, re.I)[:3]}")
+    jargon = re.findall(r".{30}\b(?:cards?|hub|acks?)\b.{20}", text, re.I)[:3]   # named outside the f-string: Python before 3.12 reads no backslash inside one
+    need(not re.search(r"\b(cards?|hub|acks?)\b", text, re.I), f"jargon in the text: {jargon}")
     need("The times below are UTC" in text and text.count("UTC") == 1, f"UTC is named {text.count('UTC')} times")
     need(not re.search(r"\d{4}-\d\d-\d\dT|\d\d:\d\d:\d\d", text), "a date in another format")
 elif case == "escaped":
