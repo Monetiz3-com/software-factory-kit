@@ -7,6 +7,23 @@ Agents do not chat with each other. An agent writes a record. The receiver finds
 1. A role writes to the coordinator, or receives from it. Another address is refused.
 2. For routine moves the tool sends the message itself. For example, a report goes to the reviewer at once and the coordinator gets a copy. When a task is sent back, the builder of a task that was built on it hears so at once.
 
+```mermaid
+sequenceDiagram
+  participant B as Builder
+  participant S as Shared record
+  participant C as Coordinator
+  participant R as Reviewer
+  B->>S: handover: task 02 is built, here is the commit
+  S-->>R: in the brief of the next turn
+  S-->>C: a copy
+  R->>S: NOT PASS with defect 1
+  S-->>B: back to you, answer defect 1
+  B->>S: question: which message service?
+  S-->>C: open until there is a reply
+  C->>S: answer
+  S-->>B: in the brief of the next turn
+```
+
 ## The types
 
 | Type | Who sends it | Must carry | What the receiver does |
@@ -49,3 +66,7 @@ python3 ../state/team.py search "order number" --task 02
 ```
 
 Every role can read every record.
+
+---
+
+← [Life of a task](Life-of-a-task.md) · [Documentation](Home.md) · [Commands](Commands.md) →

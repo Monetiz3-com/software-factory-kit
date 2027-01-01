@@ -2,6 +2,8 @@
 
 Read this page before you rely on the kit.
 
+![Five walls around your main branch: the guard, the tool, another agent, your code host, and you](../images/walls.svg)
+
 ## What the kit stops
 
 | It stops | How |
@@ -83,6 +85,8 @@ In 3.3 we also looked at every rule for one question: does it ask for a proof th
 
 After 3.3 a look at the rules for joined work found one more way in. A task may start on the reported code of another one. When that one was sent back and the second passed, the merge of the second brought the refused code along, and the tool said that all was well. Version 3.4 holds the second task back. Of the 25 cases of its test, 19 fail on 3.3.
 
+![In a test project with 2,100 tasks the overview went from more than 100 seconds to 2, and a save from 65 to 7](../images/speed.svg)
+
 What went well there: the full check stayed green, and work that reached the main branch was recorded by itself.
 
 Version 3.4 was tested on Linux with all suites. On a Mac, one real task went through all eight steps with Codex, on an earlier build and with a folder as the server. In a test project with 1,700 tasks a save took 3.55 seconds of the processor on that Mac. The limit the kit sets itself is 3.00; version 3.3 took 5.44.
@@ -92,6 +96,8 @@ Version 3.4 was never published by itself. All of it is part of 3.5.
 ## What was tested for 3.5
 
 Version 3.5 was tested on 31 December 2026, on Linux only.
+
+![3,897 test cases for version 3.5 on Linux, 0 failed. Not run: a Mac, Windows, a team of real chats, a real project](../images/tested.svg)
 
 | What was run | Result |
 |---|---|
@@ -118,7 +124,6 @@ In all of this a script played the agents. What no test has shown yet stands bel
 - **Claude Code and Codex in one team.** Both can be installed together. Both at work in one project was not run.
 - **Codex with a code host.** The one real task used a folder as the server.
 - **Long tests on a real CI machine.** One short check ran on one, from the start to the record. Red, cancelled and lost runs, limits of time and money were run with a stand-in for the code host.
-
 - **Windows.** Nothing was run there.
 - **A new project from start to end with real chats.** Two teams of real chats worked with 3.1 in projects that existed before. So whether agents follow the written rules, where no tool checks them, is known only in part.
 - **Permission questions and private folders in a real chat.** It was not seen that Claude Code calls the guard for its read and search tools.
@@ -145,3 +150,7 @@ In all of this a script played the agents. What no test has shown yet stands bel
 - A proof says that one test saw one fault on one commit. It does not say that the test is good.
 - When a file is renamed and rewritten at once, the tool may ask whether a finished task is still there although it is. Answer the question once.
 - A journey run is a record of the merge role. The tool does not see the run itself.
+
+---
+
+← [FAQ](FAQ.md) · [Documentation](Home.md)

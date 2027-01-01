@@ -16,6 +16,8 @@ Tell us the version, your system, the steps to see the problem, and what an atta
 
 ## Known limits
 
+![Five walls around your main branch: the guard, the tool, another agent, your code host, and you](docs/images/walls.svg)
+
 These are described, not hidden. See [Safety and limits](docs/wiki/Safety-and-limits.md).
 
 - Someone with write access to the shared branch can rewrite records and go around the hooks.

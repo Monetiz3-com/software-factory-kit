@@ -66,3 +66,7 @@
 | Takeover | A new chat continues the role of an old one |
 | Trait | A kind of risk on a card, which brings questions |
 | Verdict | PASS or NOT PASS, given by the reviewer |
+
+---
+
+← [Commands](Commands.md) · [Documentation](Home.md) · [Troubleshooting](Troubleshooting.md) →

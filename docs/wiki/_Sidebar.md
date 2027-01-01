@@ -17,7 +17,15 @@
 - [Commands](Commands.md)
 - [Glossary](Glossary.md)
 
+**Look inside**
+- [What to say, by situation](../USAGE.md)
+- [Build flow](../BUILD-FLOW.md)
+- [Architecture](../ARCHITECTURE.md)
+- [Product description](../PRD.md)
+
 **Help**
 - [Troubleshooting](Troubleshooting.md)
 - [FAQ](FAQ.md)
 - [Safety and limits](Safety-and-limits.md)
+- [Support](../../SUPPORT.md)
+- [About the project](../ABOUT.md)

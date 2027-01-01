@@ -6,6 +6,21 @@ Start with this. It names each fault and who does what:
 python3 ../state/team.py doctor
 ```
 
+```mermaid
+flowchart TB
+  A[Something is wrong] --> B[Run team.py doctor]
+  B --> C{Does it name a fault?}
+  C -- yes --> D[Do what the line says,<br/>or tell the coordinator]
+  C -- no --> E{What do you see?}
+  E --> F[A task does not start:<br/>team.py lacks NN]
+  E --> G[Nothing moves:<br/>look at Waiting for you]
+  E --> H[A command is refused:<br/>search its text on this page]
+  D --> I[Still wrong: see Support]
+  F --> I
+  G --> I
+  H --> I
+```
+
 ## Install
 
 | You see | Do this |
@@ -152,3 +167,7 @@ At first one heavy run at a time is allowed on a computer. Short runs and databa
 ```bash
 ../state/checks.sh queue
 ```
+
+---
+
+← [Glossary](Glossary.md) · [Documentation](Home.md) · [FAQ](FAQ.md) →

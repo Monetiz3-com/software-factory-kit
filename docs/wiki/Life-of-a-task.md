@@ -2,12 +2,7 @@
 
 A task is a card. It is first Created. Then it passes eight steps, one at a time. Each move needs proof: a record of the role that owns it.
 
-```mermaid
-flowchart LR
-  A[Created] --> B[1 Assign] --> C[2 Confirm pickup] --> D[3 Report] --> E[4 Settle] --> F[5 Independently verify]
-  F -- PASS --> G[6 Close] --> H[7 Refresh dashboard] --> I[8 Select next work]
-  F -- NOT PASS --> D
-```
+![A task passes eight steps. Each one leaves a proof. A NOT PASS sends it back to the builder](../images/task-journey.svg)
 
 | Step | What happens | Who |
 |---|---|---|
@@ -58,3 +53,7 @@ python3 ../state/team.py plan --next
 [Build flow](../BUILD-FLOW.md) says what proves each step.
 
 The first prints everything that happened on a task. The second prints the table of moves. The third says what starts next and why each waiting task waits.
+
+---
+
+← [The agents](Roles.md) · [Documentation](Home.md) · [Messages between agents](Messages-between-agents.md) →

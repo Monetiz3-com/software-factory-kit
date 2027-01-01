@@ -72,3 +72,7 @@ python3 ../state/team.py setting coordinator --key publish.url --value "<the add
 The page names your project, your tasks and your questions. A hosted page may cost money. Choose a place that fits. Put no key into the command. Copying to a real host was not tested.
 
 The page was looked at in Chromium, light and dark. Other browsers and the print form were not looked at.
+
+---
+
+← [Owner's decisions](Owner's-decisions.md) · [Documentation](Home.md) · [The agents](Roles.md) →

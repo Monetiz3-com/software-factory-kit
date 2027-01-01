@@ -247,3 +247,7 @@ You do not need these. They are here so that the list is complete.
 | `bash "$KIT" --full-tests . dev` | All tests of the kit first (half an hour or more, 1 GB free disk and another 1 GB for each processor), then the install |
 | `bash "$KIT" --undo . dev` | Takes the last upgrade back, while nothing was saved after it |
 | `bash "$KIT" --role builder-1` | Makes the folder of one role. `--team <folder>`, `--model <name>` |
+
+---
+
+← [Messages between agents](Messages-between-agents.md) · [Documentation](Home.md) · [Glossary](Glossary.md) →

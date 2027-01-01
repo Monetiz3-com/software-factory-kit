@@ -10,7 +10,7 @@ No. A folder on your computer can be the server. Then there is no approval by a 
 With a code host, yes. One writes, one approves. You can plan before the second one exists; building waits for it. The tool refuses the approval of the author's own account.
 
 **How many chats do I start?**
-Five: coordinator, product manager, one builder, one reviewer, release and docs. See [Roles](Roles.md).
+Five: coordinator, product manager, one builder, one reviewer, release and docs. See [The agents](Roles.md).
 
 **Does the team work at night?**
 Only if you turn that on. Chats do not wake by themselves. See [Getting started](Getting-started.md), step 6. How it behaves with real chats was not measured.
@@ -44,10 +44,14 @@ Each step leaves proof. For a small task the coordinator can choose the depth `l
 It was installed and tested on one Mac, and no fault of the tool was found. In a very large project it is slower there. See "Tested" and "Known limits" on [Safety and limits](Safety-and-limits.md).
 
 **Does it work with other agent programs?**
-With Claude Code and, since version 3.4, with Codex. Both use the same tasks, checks and approvals. See the [Codex setup](../../codex/README.md). Other programs are not supported.
+With Claude Code and, since version 3.5, with Codex. Both use the same tasks, checks and approvals. See the [Codex setup](../../codex/README.md). Other programs are not supported.
 
 **Can Claude Code and Codex work in one team?**
 The installer can set up both (`--runtime both`). Each role folder then belongs to one of them. A team with both at work was not tested.
 
 **How do I remove it?**
-See "Remove the kit" on the usage page of the repository, `docs/USAGE.md`.
+See [Remove the kit](../USAGE.md#remove-the-kit).
+
+---
+
+← [Troubleshooting](Troubleshooting.md) · [Documentation](Home.md) · [Safety and limits](Safety-and-limits.md) →

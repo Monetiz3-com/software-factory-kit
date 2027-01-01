@@ -1,5 +1,15 @@
 # Changelog
 
+| Version | Date | In one line | Released |
+|---|---|---|---|
+| [3.5](#35) | 1 January 2027 | One definition of an agent, a finish by a given time, the investigator, Codex | [Download](https://github.com/Monetiz3-com/software-factory-kit/releases/tag/v3.5) |
+| [3.4](#34) | | Codex, refused work stays out, one list of what must be ready | Internal, part of 3.5 |
+| [3.3](#33) | 30 December 2026 | Large projects are quick again, less to confirm | [Download](https://github.com/Monetiz3-com/software-factory-kit/releases/tag/v3.3) |
+| [3.2.1](#321) | 30 December 2026 | Saves after a very large merge | [Download](https://github.com/Monetiz3-com/software-factory-kit/releases/tag/v3.2.1) |
+| [3.2](#32) | 29 December 2026 | Heavy tests on a CI machine, safer results, less waiting | [Download](https://github.com/Monetiz3-com/software-factory-kit/releases/tag/v3.2) |
+| [3.1.1](#311-first-public-version) | 29 December 2026 | First public version | [Download](https://github.com/Monetiz3-com/software-factory-kit/releases/tag/v3.1.1) |
+| [3.1](#31) | | The team, the eight steps and the shared record | Before the first public version |
+
 ## 3.5
 
 **One definition of an agent**

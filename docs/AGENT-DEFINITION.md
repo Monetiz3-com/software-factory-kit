@@ -6,6 +6,8 @@ This page is the one definition of an agent in Software Factory Kit. It is the s
 
 **The rule behind it.** The model thinks. Code remembers and decides. A person approves.
 
+![The model thinks. Code remembers and decides. A person approves](images/rule.svg)
+
 ## The two halves
 
 | | The tool (`team.py`) | An agent (a chat) |
@@ -66,6 +68,8 @@ Every agent has a skill file, `.claude/skills/<role>/SKILL.md`. It begins with s
 
 Every agent has all twelve.
 
+![The twelve parts of every agent, from identity to learning](images/twelve-parts.svg)
+
 | # | Part | What it is | How the kit does it |
 |---|---|---|---|
 | 1 | Identity | Name, goal, what it owns, what it never does, who checks it | The card in its skill file |
@@ -108,6 +112,12 @@ A text can be forgotten. These rules are code, and a test in the kit (`test_agen
 **What stays a judgement.** Whether a fact really supports a claim, whether "nothing" is an honest answer to "what did you not see", and whether a text came from outside: no code can tell. Another agent reads it, and the score shows it over time.
 
 ## One turn, step by step
+
+```mermaid
+flowchart TB
+  A[Sense<br/>what do I owe?] --> B[Plan<br/>what will come out?] --> C[Act<br/>do my step] --> D[Check<br/>tests, planted fault] --> E[Reflect<br/>expected or not,<br/>how sure?] --> F[Learn<br/>propose a rule] --> G[Next<br/>save and wake<br/>the next agent]
+  G -.-> A
+```
 
 1. **Sense.** The agent asks `team.py due <role>` what it owes.
 2. **Plan.** It writes down what will come out: `team.py expect builder-1 03 --text "The page lists both orders, seen with the order test"`.
@@ -172,3 +182,7 @@ The exam is small. It shows that an agent knows the ground rules. It does not sh
 | `agents.definition` = `note` | The tool says what is missing, and nothing waits. An upgraded project has this until you change it |
 
 See what an agent has and lacks: `python3 ../state/team.py definition builder-1`.
+
+---
+
+[README](../README.md) · [Documentation](wiki/Home.md) · [Usage](USAGE.md) · [Architecture](ARCHITECTURE.md) · [Build flow](BUILD-FLOW.md) · [Product description](PRD.md)

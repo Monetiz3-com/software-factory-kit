@@ -34,6 +34,8 @@ The team can write down forecasts, costs, risks and open questions while it plan
 
 ## The eight steps
 
+![A task passes eight steps. Each one leaves a proof. A NOT PASS sends it back to the builder](images/task-journey.svg)
+
 | Step | Who acts | What is handed over | What proves it |
 |---|---|---|---|
 | Created (before the steps) | Coordinator and product manager | The card: goal, requirement, component, reviewer, what it uses, acceptance list | The card is written |
@@ -123,7 +125,7 @@ The guard refuses a push to that branch in a role's chat. If a new commit is rep
 ### A chat stops
 
 ```mermaid
-flowchart LR
+flowchart TB
   A[Chat stops] --> B[Its status gets old]
   B --> W[After 15 quiet minutes with new work waiting:<br/>it is due to be woken]
   B --> C[After 6 hours with a task:<br/>stalled, the coordinator has to act]
@@ -160,3 +162,7 @@ A finished task is on the development branch. The setting `main_after` says when
 - `task`: after every finished task. You agree to this once, at the start.
 
 With a code host, the merger opens the change and merges it after your approval. Without one, you bring it to the main branch by hand with the commands that the tool prints. Its next save reads the main branch from git and records which finished tasks it now holds. The dashboard shows three numbers: done, merged into the development branch, on the main branch.
+
+---
+
+[README](../README.md) · [Documentation](wiki/Home.md) · [Usage](USAGE.md) · [What an agent is](AGENT-DEFINITION.md) · [Architecture](ARCHITECTURE.md) · [Product description](PRD.md)

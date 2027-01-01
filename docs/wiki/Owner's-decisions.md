@@ -2,6 +2,8 @@
 
 You talk to one chat: the coordinator. Say things in your own words. The coordinator records them with your words, and every role reads the record.
 
+![What always waits for you, what goes by a default unless you object, and what the team settles itself](../images/decide.svg)
+
 ## What only you decide
 
 | Decision | When | How you say it |
@@ -15,6 +17,17 @@ You talk to one chat: the coordinator. Say things in your own words. The coordin
 | Leaving the fixed path | Rarely | Your words, which the dashboard then shows |
 
 ## Questions to you
+
+```mermaid
+flowchart TB
+  Q[An agent has a question] --> E{Did you decide<br/>it earlier?}
+  E -- yes --> A([Closed with your<br/>earlier decision])
+  E -- no --> M{Money, permissions<br/>or the main branch?}
+  M -- yes --> Y([Waits for your word])
+  M -- no --> D[Stands on your list with<br/>a recommendation]
+  D -- you answer --> O([Recorded as your word])
+  D -- "the named day passes" --> F([Recorded as the default])
+```
 
 Each question comes with a recommendation and a default. It also says what waits for it:
 
@@ -62,3 +75,7 @@ You do not pass messages between chats, and you do not explain the project to a 
 ## Good to know
 
 The tool cannot know who typed a sentence. A record of your word is as reliable as the coordinator that wrote it. For the main branch, use the protection of your code host as well. Without a code host you type the merge into the main branch yourself; the tool prints it.
+
+---
+
+← [Getting started](Getting-started.md) · [Documentation](Home.md) · [Dashboard](Dashboard.md) →
