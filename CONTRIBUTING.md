@@ -3,7 +3,7 @@
 Software Factory Kit is developed in this repository. Every change comes as a pull request.
 
 ```mermaid
-flowchart LR
+flowchart TB
   A[Issue, for a new<br/>feature or rule] --> B[Branch or fork] --> C[Change, test<br/>and documents] --> D[Run the tests] --> E[Pull request] --> F[Review] --> G([Merged])
   F -- change asked --> C
 ```

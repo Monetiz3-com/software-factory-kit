@@ -114,7 +114,7 @@ A text can be forgotten. These rules are code, and a test in the kit (`test_agen
 ## One turn, step by step
 
 ```mermaid
-flowchart LR
+flowchart TB
   A[Sense<br/>what do I owe?] --> B[Plan<br/>what will come out?] --> C[Act<br/>do my step] --> D[Check<br/>tests, planted fault] --> E[Reflect<br/>expected or not,<br/>how sure?] --> F[Learn<br/>propose a rule] --> G[Next<br/>save and wake<br/>the next agent]
   G -.-> A
 ```

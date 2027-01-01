@@ -19,7 +19,7 @@ An agent can say "all tests pass" and be wrong. So a task moves only with a reco
 ### 2. Tests that are tested
 
 ```mermaid
-flowchart LR
+flowchart TB
   A[Copy the code] --> B[Plant a fault] --> C[Run the test again] --> D{Does the test fail?}
   D -- yes --> E([It counts as proof])
   D -- no --> F([It proves nothing:<br/>a better test is needed])

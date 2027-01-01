@@ -255,7 +255,7 @@ python3 ../state/team.py runway
 ### Finish by a given time
 
 ```mermaid
-flowchart LR
+flowchart TB
   A[You name what must work<br/>and by when] --> B[The tool finds every<br/>task behind it]
   B --> C[It measures five limits:<br/>lists, hands, longest chain,<br/>longest task, computer]
   C --> D{Is the time<br/>probable?}
@@ -299,7 +299,7 @@ Only the tasks that rest on the old text wait. For each one say `--holds` or `--
 ### Repair a fault
 
 ```mermaid
-flowchart LR
+flowchart TB
   A[Somebody saw<br/>a fault] --> B[A test that fails<br/>because of it] --> C[The cause] --> D[The repair:<br/>the same test passes] --> E[The reviewer<br/>judges both]
 ```
 

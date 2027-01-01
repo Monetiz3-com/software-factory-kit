@@ -19,7 +19,7 @@ You talk to one chat: the coordinator. Say things in your own words. The coordin
 ## Questions to you
 
 ```mermaid
-flowchart LR
+flowchart TB
   Q[An agent has a question] --> E{Did you decide<br/>it earlier?}
   E -- yes --> A([Closed with your<br/>earlier decision])
   E -- no --> M{Money, permissions<br/>or the main branch?}

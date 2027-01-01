@@ -125,7 +125,7 @@ The guard refuses a push to that branch in a role's chat. If a new commit is rep
 ### A chat stops
 
 ```mermaid
-flowchart LR
+flowchart TB
   A[Chat stops] --> B[Its status gets old]
   B --> W[After 15 quiet minutes with new work waiting:<br/>it is due to be woken]
   B --> C[After 6 hours with a task:<br/>stalled, the coordinator has to act]

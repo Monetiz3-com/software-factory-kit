@@ -100,7 +100,7 @@ An agent is always in one of seven states: not started, ready, working, waiting,
 ## The shared record
 
 ```mermaid
-flowchart LR
+flowchart TB
   A[An agent types a command] --> C{Does it fit<br/>the rules?}
   C -- no --> R[Refused, with the reason<br/>and what to do]
   C -- yes --> W[Record written]

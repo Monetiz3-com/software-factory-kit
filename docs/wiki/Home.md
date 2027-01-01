@@ -21,7 +21,7 @@ The kit does not promise a good product, less time or less cost.
 ## How it works, in short
 
 ```mermaid
-flowchart LR
+flowchart TB
   O([You]) <--> C[Coordinator]
   C --> P[Product manager:<br/>plan and lists]
   P --> B[Builder:<br/>builds and reports]
