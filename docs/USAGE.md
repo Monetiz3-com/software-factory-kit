@@ -2,6 +2,8 @@
 
 **You need no commands for daily work.** Talk to the coordinator's chat in your own words. It knows the commands.
 
+![What always waits for you, what goes by a default unless you object, and what the team settles itself](images/decide.svg)
+
 | You want to | Say to the coordinator, for example |
 |---|---|
 | Start something new | "I want visitors to be able to ask for gift wrapping. I will see it on the order." |
@@ -252,6 +254,16 @@ python3 ../state/team.py runway
 
 ### Finish by a given time
 
+```mermaid
+flowchart LR
+  A[You name what must work<br/>and by when] --> B[The tool finds every<br/>task behind it]
+  B --> C[It measures five limits:<br/>lists, hands, longest chain,<br/>longest task, computer]
+  C --> D{Is the time<br/>probable?}
+  D -- yes --> E([Go on. It computes<br/>again at each save])
+  D -- no --> F[The smallest change<br/>that meets it]
+  F --> C
+```
+
 Say what must work, and by when. **Coordinator:**
 
 ```bash
@@ -285,6 +297,11 @@ python3 ../state/team.py impact product-manager R3 --task 05 --holds "the price 
 Only the tasks that rest on the old text wait. For each one say `--holds` or `--changed`.
 
 ### Repair a fault
+
+```mermaid
+flowchart LR
+  A[Somebody saw<br/>a fault] --> B[A test that fails<br/>because of it] --> C[The cause] --> D[The repair:<br/>the same test passes] --> E[The reviewer<br/>judges both]
+```
 
 **Coordinator**, on the card, then the **builder**:
 
@@ -523,3 +540,7 @@ git revert --no-edit "$(git log --format=%h --grep='^Software Factory Kit$' -1)"
 ```
 
 If you upgraded or changed these files since, delete them by hand: the kit's folders under `.claude/`, its lines in `.claude/settings.json`, and its rules in `CLAUDE.md`. At last, delete the folder `../team`.
+
+---
+
+[README](../README.md) · [Documentation](wiki/Home.md) · [What an agent is](AGENT-DEFINITION.md) · [Architecture](ARCHITECTURE.md) · [Build flow](BUILD-FLOW.md) · [Product description](PRD.md)

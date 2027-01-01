@@ -4,6 +4,8 @@
 
 This page explains the design. [Build flow](BUILD-FLOW.md) follows a task through it. The kit's own `ARCHITECTURE.md` is the detailed version for people who change the code.
 
+![The model thinks. Code remembers and decides. A person approves](images/rule.svg)
+
 ## The ideas behind it
 
 1. Records are the only truth. A fact that no record holds does not exist for the team.
@@ -169,9 +171,15 @@ An acceptance list is asked for early: as soon as at most two tasks that nobody 
 
 ## Trust, and where it ends
 
+![Five walls around your main branch: the guard, the tool, another agent, your code host, and you](images/walls.svg)
+
 | The kit can | The kit cannot |
 |---|---|
 | Refuse a move without its proof | Know whether the proof tells the truth |
 | Find a card that was changed by hand | Stop someone who rewrites the records of several roles on the server |
 | Refuse a plain push to the main branch in a role's chat | Replace the branch protection of your code host |
 | Refuse to name one account as author and approver | Prove that two different people used them |
+
+---
+
+[README](../README.md) · [Documentation](wiki/Home.md) · [Usage](USAGE.md) · [What an agent is](AGENT-DEFINITION.md) · [Build flow](BUILD-FLOW.md) · [Product description](PRD.md)

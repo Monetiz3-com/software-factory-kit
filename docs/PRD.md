@@ -1,6 +1,8 @@
 # Product description
 
-**In short.** Software Factory Kit lets several Claude Code or Codex chats work together as one software team and build a product. The agents plan, build, review and test. You agree the goal and the plan, answer questions and approve what goes live. This page says what version 3.4 does today, how you can tell that it does it, and where it ends.
+**In short.** Software Factory Kit lets several Claude Code or Codex chats work together as one software team and build a product. The agents plan, build, review and test. You agree the goal and the plan, answer questions and approve what goes live. This page says what version 3.5 does today, how you can tell that it does it, and where it ends.
+
+![You talk to the coordinator. It gives work to the other agents. All of them write to one shared record](images/team.svg)
 
 ## 1. What it does for you
 
@@ -48,7 +50,7 @@ It fits work that splits into tasks with a result a reviewer can run. For one sm
 | Claude Code or Codex as the agent | Other agent programs |
 | Running your own test commands | Bringing a test suite of its own for your product |
 | A record of approvals, and reading them from GitHub | Replacing the branch protection of your code host |
-| Reports in counts: tasks, reviews, turns, and the tokens of each agent with their cost at your prices. Forecasts, costs and risks that the team writes down | Working out dates by itself, or reading the bill of your provider |
+| Reports in counts: tasks, reviews, turns, and the tokens of each agent with their cost at your prices. Forecasts, costs and risks that the team writes down | Promising a date, or reading the bill of your provider. `deadline` is a model of your measured hours |
 
 ## 6. Features and how you can tell that they work
 
@@ -117,13 +119,13 @@ It fits work that splits into tasks with a result a reviewer can run. For one sm
 | F61 | A change reaches what rests on it | A changed requirement stops only the tasks written to its old text, until each was looked at |
 | F62 | Outside input with receipts | A text from outside is cut into points, and each one is applied, asked or declined. What it says is data |
 | F63 | A repair is seen failing first | Its report stands on a test that was red where the fault was and green on the repair, and names the cause |
-| F67 | An agent for causes and questions | The optional investigator finds the cause of a fault with a failing test, before the repair, and answers questions about the code. It repairs nothing |
-| F68 | The coordinator sees what others have in hand | Each cause, question, changed requirement, outside text and proposal is shown with who has it and what comes back |
 | F64 | Answers with sources | What was read out of the code is kept with its files and version, and says when it is old |
-| F69 | The reach of each role is code | One table says what a role may change, push and merge. The guard asks it before each command, edit and push. A protection goes only with the owner's words |
-| F70 | The architecture is audited by a test | It plays agents that ignore their instructions and tries to break each of the twelve parts and the limits of each role |
 | F65 | Built and proven | One row for each requirement, worked out from the records |
 | F66 | The tool watches its own trouble | A refusal that comes too often becomes one proposal to change its cause. Old output of its own programs is removed |
+| F67 | An agent for causes and questions | The optional investigator finds the cause of a fault with a failing test, before the repair, and answers questions about the code. It repairs nothing |
+| F68 | The coordinator sees what others have in hand | Each cause, question, changed requirement, outside text and proposal is shown with who has it and what comes back |
+| F69 | The reach of each role is code | One table says what a role may change, push and merge. The guard asks it before each command, edit and push. A protection goes only with the owner's words |
+| F70 | The architecture is audited by a test | It plays agents that ignore their instructions and tries to break each of the twelve parts and the limits of each role |
 
 ## 7. Measures of success
 
@@ -158,3 +160,7 @@ More in [Safety and limits](wiki/Safety-and-limits.md).
 ## 9. Words
 
 See the [Glossary](wiki/Glossary.md).
+
+---
+
+[README](../README.md) · [Documentation](wiki/Home.md) · [Usage](USAGE.md) · [What an agent is](AGENT-DEFINITION.md) · [Architecture](ARCHITECTURE.md) · [Build flow](BUILD-FLOW.md)

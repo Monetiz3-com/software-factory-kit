@@ -11,6 +11,8 @@ An agent here is a Claude Code or Codex chat with a job. It reads and changes co
 | A guard before each command | Forbidden commands do not run |
 | An heir | A new chat continues when this one stops |
 
+![You talk to the coordinator. It gives work to the other agents. All of them write to one shared record](../images/team.svg)
+
 ## Who does what
 
 Each chat has one role, and each role has one folder. The tool refuses a record that is written in the name of another role.
@@ -64,3 +66,7 @@ A chat may start a helper for one small piece of work. The helper is no role: it
 ## Own rules
 
 Rules that only your project has go in `CLAUDE.md` under "Project additions". Rules for one role go in `.claude/skills/<role>/PROJECT.md`. An upgrade keeps both.
+
+---
+
+← [Dashboard](Dashboard.md) · [Documentation](Home.md) · [Life of a task](Life-of-a-task.md) →

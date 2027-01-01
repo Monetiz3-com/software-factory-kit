@@ -2,6 +2,8 @@
 
 This page takes you from a project folder to a team that works. A person with some practice in a terminal does the install. After that, the owner needs only a chat and a browser.
 
+![Five steps: install, save and upload, meet the coordinator, open the team, watch and decide](../images/start.svg)
+
 ## You need
 
 - `git`, `bash` and `python3`, on Linux or a Mac. What ran on a Mac is on [Safety and limits](Safety-and-limits.md). To join passed work, git 2.38 or later.
@@ -55,6 +57,19 @@ git push -u --atomic origin dev team-state
 ```
 
 On a code host, protect the main branch, `dev` and `team-state` against overwriting and deleting. For the main branch and `dev`, ask for one approval by the second account.
+
+After the whole setup the folders look like this. Each role has its own copy of the code and of the records:
+
+```mermaid
+flowchart TB
+  P[parent folder] --> Y[your-project<br/>your repository]
+  P --> S[state<br/>the records]
+  P --> T[team]
+  T --> C[coordinator<br/>code and state]
+  T --> B[builder-1<br/>code and state]
+  T --> R[reviewer-1<br/>code and state]
+  T --> M[and so on]
+```
 
 ## 3. Start the coordinator
 
@@ -116,4 +131,6 @@ The last two were tested by scripts, not with real chats.
 
 Open `../team/coordinator/state/DASHBOARD.html` in a browser. See [Dashboard](Dashboard.md).
 
-Next: [Owner's decisions](Owner's-decisions.md).
+---
+
+← [Why it is different](Why-it-is-different.md) · [Documentation](Home.md) · [Owner's decisions](Owner's-decisions.md) →

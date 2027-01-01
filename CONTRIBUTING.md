@@ -2,6 +2,12 @@
 
 Software Factory Kit is developed in this repository. Every change comes as a pull request.
 
+```mermaid
+flowchart LR
+  A[Issue, for a new<br/>feature or rule] --> B[Branch or fork] --> C[Change, test<br/>and documents] --> D[Run the tests] --> E[Pull request] --> F[Review] --> G([Merged])
+  F -- change asked --> C
+```
+
 ## Before you start
 
 - For a small correction, open a pull request at once.
@@ -25,6 +31,10 @@ Software Factory Kit is developed in this repository. Every change comes as a pu
    If you changed the Codex adapter, also run its tests from the top folder: `python3 codex/test_adapter.py`, `python3 codex/test_cost.py` and `python3 codex/test_dispatch.py`.
 
 6. In the pull request, say what you changed, why, what you ran and on which system. Say also what you did not test.
+
+### Pictures
+
+The drawings in `docs/images` are made by a script. Change a word or a number there, then run `python3 tools/doc-pictures.py`. Every picture needs an alternative text that says the same.
 
 ## What we look for
 
