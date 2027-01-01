@@ -16,7 +16,7 @@ class CostTest(unittest.TestCase):
             state.mkdir(parents=True)
             (role / "code").mkdir()
             (state / ".role").write_text(role.name)
-            (state / "team.py").write_text("print('DUE next task'); raise SystemExit(3)\n")
+            (state / "team.py").write_text("import sys\nif sys.argv[1] == 'again': raise SystemExit(0)\nprint('DUE next task'); raise SystemExit(3)\n")
             agent = team / "agent"
             agent.write_text('#!/bin/sh\necho "{\\"type\\":\\"result\\"}"\n')
             agent.chmod(0o755)

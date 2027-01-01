@@ -2,6 +2,7 @@
 compared with the branch as it is now. A later accepted task may change the same lines, and so may any commit made by hand: a line that was
 changed still stands. Only a line that was taken out with nothing like it in its place is gone. The work is taken back when nothing of it
 is left; when a part that counts (from a QUARTER on, a whole file, or a test) is gone, nobody can tell, and a person looks."""
+import functools
 import re
 import subprocess
 from collections import Counter
@@ -44,11 +45,14 @@ def lines_of(text):
     return out
 
 
+READ = {}   # {the name git gives a content: its Lines}, for this run: a name stands for one content for ever, and nobody changes these Lines
+
+
 def contents(root, blobs):
     """{the mode and number of a file: its Lines}, read in one call, or None when git did not give them all. A file that is no text counts as one line."""
-    names, out = sorted({b[6:] for b in blobs if set(b[6:]) != {"0"} and not b.startswith("160000")}), {}
+    names, out = sorted({b[6:] for b in blobs if set(b[6:]) != {"0"} and not b.startswith("160000")} - READ.keys()), {}
     data = subprocess.run(["git", "-C", root, "cat-file", "--batch"], input="".join(f"{n}\n" for n in names).encode(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout if names else b""
-    at, texts = 0, {}
+    at, texts = 0, READ
     for name in names:
         end = data.find(b"\n", at)
         head = data[at:end].split()
@@ -111,9 +115,15 @@ def added(counters):
     return total
 
 
+@functools.lru_cache(maxsize=None)
+def asserting(line):
+    """Does this line assert something? A comment asserts nothing. Asked once for each line: the same lines come back for every open task."""
+    return bool(ASSERTS.search(line)) and not COMMENT.match(line)
+
+
 def says(lines):
-    """How many of these lines assert something; a comment asserts nothing."""
-    return sum(n for line, n in lines.items() if ASSERTS.search(line) and not silent(Counter([line])))
+    """How many of these lines assert something."""
+    return sum(n for line, n in lines.items() if asserting(line))
 
 
 def taken_out(gone, came):
@@ -208,7 +218,7 @@ def fates(root, tip, merged, own):
         group = [c for c in after if c not in known]   # what the group did, before a later merge brought it in
         known.update({one[0]: one for one in (changes(whole(root, "log", "--no-walk=unsorted", *RAW, FORM, *group)) if group else [])})
         since = [known[c] for c in after if c in known]
-        later = [(c, whose(c, parents), {p: v for p, v in f.items() if p in files}, f) for c, parents, f in since if any(p in files for p in f)]
+        later = [(c, whose(c, parents), {p: v for p, v in f.items() if p in files}, f) for c, parents, f in since if not files.keys().isdisjoint(f)]
         owner = next((w for _, w, _, _ in later), "")
         if owner and all(held(p, v[0]) for p, v in files.items()):
             out[task] = (REPLACED, f"task {owner}, which was accepted later, put its files back as they were before it")

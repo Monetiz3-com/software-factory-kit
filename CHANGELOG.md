@@ -2,6 +2,7 @@
 
 | Version | Date | In one line | Released |
 |---|---|---|---|
+| [3.5.1](#351) | 1 January 2027 | The answer about the main branch, speed after a very large merge, Codex on Linux | [Download](https://github.com/Monetiz3-com/software-factory-kit/releases/tag/v3.5.1) |
 | [3.5](#35) | 1 January 2027 | One definition of an agent, a finish by a given time, the investigator, Codex | [Download](https://github.com/Monetiz3-com/software-factory-kit/releases/tag/v3.5) |
 | [3.4](#34) | | Codex, refused work stays out, one list of what must be ready | Internal, part of 3.5 |
 | [3.3](#33) | 30 December 2026 | Large projects are quick again, less to confirm | [Download](https://github.com/Monetiz3-com/software-factory-kit/releases/tag/v3.3) |
@@ -9,6 +10,33 @@
 | [3.2](#32) | 29 December 2026 | Heavy tests on a CI machine, safer results, less waiting | [Download](https://github.com/Monetiz3-com/software-factory-kit/releases/tag/v3.2) |
 | [3.1.1](#311-first-public-version) | 29 December 2026 | First public version | [Download](https://github.com/Monetiz3-com/software-factory-kit/releases/tag/v3.1.1) |
 | [3.1](#31) | | The team, the eight steps and the shared record | Before the first public version |
+
+## 3.5.1
+
+**A repair of safety: the owner's answer about the main branch**
+
+- Where the team asks the owner before the main branch (`main_after` is not `task`), 3.5 took every answer as a yes unless it began with "no", "not", "nein" or "wait". "Absolutely not" or "Please hold off" opened the branch for one merge.
+- The answer to a question with `--about main` now carries a fixed field: `team.py owner coordinator --answer <id> --text "<the owner's words>" --given yes|no`. Without it the answer is refused. Only `--given yes` opens one merge; the owner's words are kept beside it and never read for it.
+- **Changed:** an answer about the main branch that 3.5 recorded opens nothing after the upgrade, also a yes. The owner is asked once more.
+- The rules of the coordinator and the merger changed. Where `agents.definition` is `must`, both take their exam again after the upgrade (`team.py exam <role>`).
+
+**A repair of speed: after a very large merge**
+
+- Whether the work of a merged task still stands is worked out from the files. The same files and lines were read again for each open task and each later commit, so after a merge of about 80 pull requests the list of duties took a minute and a save longer. Each content is now read once in a run, and each line is judged once. The answers are the same.
+
+**Repairs for Codex**
+
+- **Linux:** the permission profile that `codex/permissions.py` prints opened single files of Git, also locks that do not exist yet. The sandbox of Codex on Linux cannot open such a file, so no tool of a role started at all. The profile now opens folders and closes single files in them: fetch, commit, publish, copies and saves work for six roles at once. **Changed:** the settings and hooks of Git, the hooks of the kit, the merged branch, the sign-in of Codex and the logs of its chats are closed, and only the role that joins may write beside the branches of the origin. Print the profiles again after the upgrade.
+- A save writes the settings of Git only where they differ, so it works where those settings are closed.
+- **Tokens:** where the tools of a role may not open the logs of its chats, the step after the join failed on older versions of Python, and on newer ones the use was silently missing. Now the launcher counts each turn from outside (`team.py usage --read <role>`), the next save records it, once, and what is not counted is named, also on the page.
+- **Reasoning effort:** `start-role` hands the registered effort to Codex and prints it with the model. A role without one is started with the product's own, and that is said.
+- **Safety:** a turn that the Codex launcher began (`--due`, `--turn`, `--max-turns`) was taken for a message that the owner typed, so a text of a program could stand for the owner's yes to money, a permission or the main branch. The launcher now says that nobody typed it, as the one of Claude Code did already. **Changed:** an automated start that hands such a yes over in `--turn` is asked for the owner's own words.
+- `codex/test_linux.py` runs six roles in the real sandbox. The three older tests of the adapter run with the suite again; one of them had not kept up with the launcher.
+
+**Also**
+
+- An agent writes down what it expects before it works. 3.5 compared that with the first commit to the minute alone, so an honest agent was refused as "too late" when it began in the same minute as an older commit and the minute changed. The start of a task now holds its second, and the comparison is made to the second, both ways.
+- The coordinator's first days name the investigator (`START.md`).
 
 ## 3.5
 

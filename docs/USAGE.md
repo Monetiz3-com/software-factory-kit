@@ -27,7 +27,7 @@ You set up a project once, with two commands: see [the start](#a-new-project). T
 Two things hold for the whole page:
 
 ```bash
-KIT=../software-factory-kit-3.5.sh
+KIT=../software-factory-kit-3.5.1.sh
 ```
 
 - `KIT` names the installer file. It lies beside your project folder. Set it once in each new terminal, inside your project folder.

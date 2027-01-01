@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Software Factory Kit 3.5: installs the kit into a git repository, or upgrades an earlier version. One command for both.
+# Software Factory Kit 3.5.1: installs the kit into a git repository, or upgrades an earlier version. One command for both.
 # Usage:  ./setup.sh [/path/to/your/repo] [dev-branch]        (defaults: the current folder, and "dev")
 #         ./setup.sh --verify [/path/to/your/repo] [dev-branch]   changes nothing: prints each setting this version
 #                                                                 needs and where its value comes from.
@@ -55,7 +55,7 @@ while [ $# -gt 0 ]; do case "$1" in
     case "$1" in --role) ROLE_NEW="$2" ;; --team) TEAM_DIR="$2" ;; --model) ROLE_MODEL="$2" ;; esac; shift 2 ;;
   --?*) echo "STOPPED, nothing was changed. There is no option $1. The options: --verify, --undo, --full-tests, --role <name>, --team <folder>, --model <name>"; exit 1 ;;
   *) if [ -z "$REPO" ]; then REPO="$1"; elif [ -z "$DEV" ]; then DEV="$1"; else echo "STOPPED, nothing was changed. '$1' is one word too many: a folder and a development branch are all it takes"; exit 1; fi; shift ;; esac; done
-V=3.5; KIT="$(cd "$(dirname "$0")" && pwd)"; REPO="${REPO:-.}"; DEV="${DEV:-dev}"; CALLED_FROM="$PWD"; INSTALLER="bash $(typed "${KIT_CALLED_AS:-$KIT/setup.sh}")"
+V=3.5.1; KIT="$(cd "$(dirname "$0")" && pwd)"; REPO="${REPO:-.}"; DEV="${DEV:-dev}"; CALLED_FROM="$PWD"; INSTALLER="bash $(typed "${KIT_CALLED_AS:-$KIT/setup.sh}")"
 [ -z "${KIT_RUNTIME_ARG:-}" ] || INSTALLER="$INSTALLER --runtime $KIT_RUNTIME_ARG"
 stopped() { echo "STOPPED, nothing was changed. $1"; shift; for LINE in "$@"; do echo "$LINE"; done; exit 1; }
 command -v git >/dev/null || stopped "git is needed and was not found."

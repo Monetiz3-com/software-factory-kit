@@ -136,7 +136,7 @@ python3 ../state/team.py lesson coordinator --retire all --keep L3,L9 --reason "
 | `STOPPED ... needs up to ... MB in the temporary folder` | Make room on the disk, or name a temporary folder on another disk with `export TMPDIR=<folder>`, then run it again |
 | `BUSY ... could not be judged` | The computer had too much else to do for this test. No fault was found and the install goes on |
 | `These chats hold work that the others do not have yet` | In each folder it names, run `./sync.sh <role> "before the upgrade"`, then upgrade again |
-| `SKILL.md.kit-3.5` lies beside a skill | Your project has its own text for this role. Put your lines into `PROJECT.md` of that skill, take over the new file, run `bash .claude/hooks/check-skills.sh`, then the setup again |
+| `SKILL.md.kit-3.5.1` lies beside a skill | Your project has its own text for this role. Put your lines into `PROJECT.md` of that skill, take over the new file, run `bash .claude/hooks/check-skills.sh`, then the setup again |
 | The upload of the upgrade is refused | Somebody saved meanwhile. In the `state` folder run `./sync.sh coordinator "the upgrade"`, then upload again |
 
 ## The checks say `not_run`

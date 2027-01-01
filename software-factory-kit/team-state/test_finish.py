@@ -46,8 +46,8 @@ class Finish(Team):
             raise SystemExit(f"team.py {' '.join(words)} broke:\n{done.stderr[-2000:]}")
         return done.stdout + done.stderr
 
-    def git(self, *words):
-        return subprocess.run(["git", "-C", str(self.code), "-c", "user.name=t", "-c", "user.email=t@example.com", *words], check=True, capture_output=True, text=True).stdout.strip()
+    def git(self, *words, env=None):
+        return subprocess.run(["git", "-C", str(self.code), "-c", "user.name=t", "-c", "user.email=t@example.com", *words], check=True, capture_output=True, text=True, env={**os.environ, **(env or {})}).stdout.strip()
 
     def commit(self, files, on=None):
         """A commit with these files; `on`: the commit it begins at. Returns its id."""
@@ -730,7 +730,32 @@ def sure():
     case("10: the score is there to be read", "certain and right 0 of 3" in out, out)
 
 
-CASES = {"agent": agent, "sure": sure, "exam": exam, "deadline": deadline, "proof": proof, "change": change, "author": author, "train": train, "long": long_task, "silence": silence, "needs": needs, "release": release, "writers": lists, "interface": interface, "faces": faces}
+def late():
+    """Written down before the work, or after it: compared to the second, also where the minute changes in between."""
+    t = whole("late", [("01", "none", "1")])
+    begin(t, "01", "builder-1")
+    card = t.read("tasks/01.json")
+    case("the start of a task holds its second", abs(card["begun"]["second"] - time.time()) < 60 and card["begun"]["at"].endswith("UTC"), card["begun"])
+    minute = int(time.time()) // 60 * 60 - 600
+    stamp = lambda at, form: time.strftime(form, time.gmtime(at))
+
+    def asked(start, commit, wrote, second=True):
+        t.git("commit", "-q", "--allow-empty", "-m", f"work at {commit}", env={"GIT_COMMITTER_DATE": f"{minute + commit} +0000"})
+        now = {**card, "begun": {"by": "builder-1", "at": stamp(minute + start, "%Y-%m-%d %H:%M UTC"), **({"second": minute + start} if second else {})}}
+        was = {"id": stamp(minute + wrote, "%Y%m%dT%H%M%SZ") + "-builder-1-aaaa", "role": "builder-1", "time": stamp(minute + wrote, "%Y-%m-%d %H:%M UTC")}
+        out = subprocess.run([sys.executable, "-B", "-c", f"import sys; sys.path.insert(0, {str(t.at)!r}); import team, team_sure; print(team_sure.too_late({was!r}, {now!r}, {t.git('rev-parse', 'HEAD')!r}))"], cwd=t.code, capture_output=True, text=True)
+        t.git("reset", "-q", "--hard", "HEAD~1")
+        return (out.stdout + out.stderr).strip()
+    for name, want, got in (
+            ("a commit from before the start, and the minute changes before the expectation: not late", "False", asked(40, 30, 61)),
+            ("a commit after the start and the expectation after it, all in one minute: late", "True", asked(10, 20, 30)),
+            ("the expectation before the first commit, in one minute: not late", "False", asked(10, 20, 15)),
+            ("a start that an older version wrote, with a commit of that minute: nobody can tell, so not late", "False", asked(10, 30, 70, second=False)),
+            ("... and with a commit of the next minute before the expectation: late", "True", asked(10, 70, 90, second=False))):
+        case(f"11: {name}", got == want, got)
+
+
+CASES = {"late": late, "agent": agent, "sure": sure, "exam": exam, "deadline": deadline, "proof": proof, "change": change, "author": author, "train": train, "long": long_task, "silence": silence, "needs": needs, "release": release, "writers": lists, "interface": interface, "faces": faces}
 
 if __name__ == "__main__":
     test_outside.block()

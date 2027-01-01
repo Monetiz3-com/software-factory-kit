@@ -1,6 +1,7 @@
 """What a role expected, how sure it was, and whether it was right. The expectation is written down before the work; the hand-over says what happened, how sure the role is, on which facts, what it could not look at,
 and which one fact would change its mind. Being sure proves nothing: the verdict of the other role decides. The tool compares the two, and a role that is often sure and wrong gets one task at a time."""
 import re
+from datetime import datetime, timezone
 
 from team_core import HUB, ROOT, Refused, dump, journal, lines_of, load, new_id, now, on, read_time, records
 from team_define import must
@@ -71,14 +72,21 @@ def knows(a, card):
     return {**given, "facts": facts, "expected": was["text"] if was else "", **({"expected_id": was["id"]} if was else {})}
 
 
+def second_of(rid):
+    """The second in which a record was made: its id begins with it (new_id)."""
+    return datetime.strptime(rid[:16], "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc).timestamp()
+
+
 def too_late(was, card, commit):
-    """True when the expectation was written after the first commit of this work: the clock of git says so, to the minute."""
-    root, begun = repository(None), read_time((card.get("begun") or {}).get("at") or "")
-    if not was or not root or not commit or not begun or read_time(was["time"]) is None or builder_of(card) != was["role"]:
+    """True when the expectation was written after the first commit of this work, to the second. Of a start that an older version wrote only the minute is known:
+    a commit of that minute may be older than the start, and proves nothing."""
+    root, begun = repository(None), card.get("begun") or {}
+    at = read_time(begun.get("at") or "")
+    if not was or not root or not commit or not at or builder_of(card) != was["role"]:
         return False
-    since = max([begun, *(read_time(m["time"]) for m in thread(card["task"]) if m["type"] == "handover" and m["from"] == was["role"] and read_time(m["time"]))])
-    made = [int(t) for t in (git(root, "log", "--format=%ct", "-n", "50", f"--since={int(since.timestamp()) - 1}", commit) or "").split() if int(t) > since.timestamp()]   # in the same second nobody can tell which came first
-    return bool(made) and read_time(was["time"]).timestamp() > min(made)
+    since = max([begun.get("second") or at.timestamp() + 59, *(second_of(m["id"]) for m in thread(card["task"]) if m["type"] == "handover" and m["from"] == was["role"])])
+    made = [int(t) for t in (git(root, "log", "--format=%ct", "-n", "50", f"--since={int(since) - 1}", commit) or "").split() if int(t) > since]   # in the same second nobody can tell which came first
+    return bool(made) and second_of(was["id"]) > min(made)
 
 
 def outcomes():

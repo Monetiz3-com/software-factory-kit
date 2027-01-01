@@ -140,7 +140,7 @@ def write_card(role, old, new, given=None, owner_said=None, by=None, entries=Non
         for told in emit("starts", new):   # what the start holds up, said by the part that knows the order of work
             print(told, end="")
     if any(entry.get("move") == "pickup" for entry, _ in entries) and role == new["held_by"]:
-        new["begun"] = {"by": role, "at": now()}
+        new["begun"] = begins(role)
     elif old and new["held_by"] != old["held_by"]:   # whoever makes the change: the next holder has not begun
         new["begun"] = {}
     new["updated"] = now()
@@ -150,6 +150,12 @@ def write_card(role, old, new, given=None, owner_said=None, by=None, entries=Non
     return entries[-1][0]
 
 
+def begins(role):
+    """Who began, and when: to the minute for a reader, to the second for a comparison with the clock of git."""
+    from datetime import datetime, timezone
+    return {"by": role, "at": now(), "second": int(datetime.now(timezone.utc).timestamp())}
+
+
 def begin(role, task):
     """The role that holds a card has started the work of its present step. Written by team.py start, and by every record that
     proves work anyway (a status on the task, a verified point, a check run)."""
@@ -157,7 +163,7 @@ def begin(role, task):
     card = load(path) if path.exists() else {}
     if card.get("held_by") != role or role == HUB or card.get("begun") or card["status"] == "Specified" or over(card):
         return False
-    write_card(role, card, {**card, "begun": {"by": role, "at": now()}}, line=False)
+    write_card(role, card, {**card, "begun": begins(role)}, line=False)
     journal(role, "begin", task=task, step=card["step"])
     return True
 

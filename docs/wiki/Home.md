@@ -60,7 +60,7 @@ flowchart TB
 | Look inside | [Architecture](../ARCHITECTURE.md), [Build flow](../BUILD-FLOW.md), [Product description](../PRD.md) |
 | Know who is behind it and how it is run | [About the project](../ABOUT.md), [Support](../../SUPPORT.md) |
 
-**Not tested:** Windows, and versions 3.4 and 3.5 with a team of real Claude Code chats. Two teams ran 3.1. One real task ran with Codex. See [Safety and limits](Safety-and-limits.md), also for what ran on a Mac.
+**Not tested:** Windows, and versions 3.4 to 3.5.1 with a team of real Claude Code chats. Two teams ran 3.1. One real task ran with Codex. See [Safety and limits](Safety-and-limits.md), also for what ran on a Mac.
 
 ---
 

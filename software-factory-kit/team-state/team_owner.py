@@ -248,11 +248,11 @@ def cmd_owner(a):
             raise Refused("Give the id of a recorded question and --text with the owner's own words")
         if (ROOT / f"owner/{a.answer}--answer.json").exists():
             raise Refused(f"Question {a.answer} already has an answer. A new question gets a new record")
-        permit = load(ROOT / f"owner/{a.answer}.json").get("permit")
-        if bool(permit) != bool(a.given):
-            raise Refused(f"Question {a.answer} asks for a permission: say whether the owner gave it, --given yes|no, beside the owner's words" if permit else
-                          f"--given belongs to a question for a permission, and {a.answer} is none")
         asked = load(ROOT / f"owner/{a.answer}.json")
+        permit = asked.get("permit") or asked.get("about") == "main"   # what opens something is a fixed yes or no: the owner's words are kept beside it and never read for it
+        if bool(permit) != bool(a.given):
+            raise Refused(f"Question {a.answer} asks for {'a permission' if asked.get('permit') else 'the main branch'}: say whether the owner gave it, --given yes|no, beside the owner's words" if permit else
+                          f"--given belongs to a question for a permission or about the main branch, and {a.answer} is none")
         what = next(iter(emit("sensitive", asked)), "") if a.given != "no" else ""   # a no needs no proof: it opens nothing
         who = next(iter(emit("typed", HUB, a.text, what, asked.get("time", "")) if what else emit("origin", HUB, a.text, asked.get("time", ""))), None)
         answer = {"id": a.answer, "text": a.text, "time": now(), **({"given": a.given} if permit else {}), **({"origin": who} if who else {})}

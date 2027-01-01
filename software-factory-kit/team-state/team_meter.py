@@ -23,10 +23,18 @@ def number(value):
     return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else 0
 
 
+def logs_in(place, pattern):
+    """The logs below this folder; none where it does not exist. A folder that this program may not open is an OSError: never taken for an empty one."""
+    try:
+        os.scandir(place).close()
+    except (FileNotFoundError, NotADirectoryError):
+        return []
+    return sorted(place.rglob(pattern))
+
+
 def claude_logs(home, here):
     """The logs of the chats of this folder: the product names their folder after it. A helper's log lies below its chat's."""
-    place = PLACES["claude"](home) / "projects" / re.sub(r"[^A-Za-z0-9]", "-", here)
-    return sorted(place.rglob("*.jsonl")) if place.is_dir() else []
+    return logs_in(PLACES["claude"](home) / "projects" / re.sub(r"[^A-Za-z0-9]", "-", here), "*.jsonl")
 
 
 def claude_line(entry, log):
@@ -43,8 +51,7 @@ def claude_line(entry, log):
 
 
 def codex_logs(home, here):
-    place = PLACES["codex"](home) / "sessions"
-    return sorted(place.rglob("rollout-*.jsonl")) if place.is_dir() else []
+    return logs_in(PLACES["codex"](home) / "sessions", "rollout-*.jsonl")
 
 
 def codex_line(entry, log):
@@ -109,8 +116,10 @@ def read_on(path, log, reader, belongs, here, left):
     return end
 
 
-def measure(role):
-    """Read what is new in the logs of this folder and record the sums of this role, when they changed."""
+def measure(role, outside=False):
+    """Read what is new in the logs of this folder and record the sums of this role, when they changed. A closed place of work may not open the logs of
+    the chats, and need not: its launcher, which stands outside, reads them after each turn (outside: the sums go to the mark of this computer alone,
+    and no record is touched), and the next save records what stands there."""
     here, name = os.path.realpath(code_folder(None) or ROOT), f"usage/{role}.json"
     marks, place = load_mark(ROOT / MARK), hashlib.sha256(f"{platform.node()} {here}".encode()).hexdigest()[:12]
     old = load(ROOT / name) if (ROOT / name).exists() else {"role": role, "places": {}}
@@ -120,7 +129,12 @@ def measure(role):
         marks = {"role": role, "folder": here, "logs": {}, "base": old["places"].get(place, {})}
     left, closed = MOST, []
     for logs, reader, belongs in READERS.values():
-        for file in logs(Path.home(), here):
+        try:
+            files = logs(Path.home(), here)
+        except OSError as exc:
+            closed += [] if marks.get("outside") else [str(exc.filename)]
+            continue
+        for file in files:
             log = marks["logs"].get(str(file)) or {"at": 0, "models": {}}
             try:
                 if late:   # read once to its end, for the point from which on it counts
@@ -133,7 +147,10 @@ def measure(role):
                 continue
             marks["logs"][str(file)] = log
     marks["closed"] = len(closed)
-    if json.dumps(marks, sort_keys=True) == before:
+    if outside:
+        marks["outside"] = True
+        return put(MARK, json.dumps(marks))
+    if json.dumps(marks, sort_keys=True) == before and not marks.get("outside"):
         return
     put(MARK, json.dumps(marks))
     sums = {m: list(seen) for m, seen in marks["base"].items()}
@@ -190,7 +207,13 @@ def usage_rows():
 
 
 def cmd_usage(a):
-    """The tokens each agent used in this project, by the model that answered, and what they cost at the prices the owner recorded."""
+    """The tokens each agent used in this project, by the model that answered, and what they cost at the prices the owner recorded. --read: the launcher of
+    a role counts its chats from outside their closed place of work; the next save of the role records it."""
+    if a.read:
+        if not (ROOT / ".role").is_file() or (ROOT / ".role").read_text().strip() != a.read:
+            raise Refused(f"This folder does not hold the role {a.read}: its chats are counted from its own folder")
+        measure(a.read, outside=True)
+        return print(f"The chats of {a.read} are counted up to now. Its next save records it")
     rows = used()
     for record in [load(p) for p in sorted((ROOT / "usage").glob("*.json"))]:
         if record.get("closed"):
@@ -212,7 +235,9 @@ def cmd_usage(a):
 def line():
     """One line for the first part of the page."""
     rows = used()
-    return f"{sum(sum(s) for _, _, s in rows):,} tokens by {len({r for r, _, _ in rows})} agents; {money(rows)}" if rows else "Nothing is measured yet"
+    shut = [r["role"] for r in (load(p) for p in sorted((ROOT / "usage").glob("*.json"))) if r.get("closed")]
+    lack = f"; not counted in full: {', '.join(shut)}, whose logs may not be read from there" if shut else ""
+    return f"{sum(sum(s) for _, _, s in rows):,} tokens by {len({r for r, _, _ in rows})} agents; {money(rows)}{lack}" if rows or lack else "Nothing is measured yet"
 
 
 def prices_setting(names, value):

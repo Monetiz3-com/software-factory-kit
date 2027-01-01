@@ -21,10 +21,11 @@ AI agents write code quickly. The hard questions come after that. Is it right? W
 
 ## Where the project stands
 
-The current version is on the [release page](https://github.com/Monetiz3-com/software-factory-kit/releases/latest). Version 3.5 was tested by scripts on Linux. It has not been used yet by a team of real chats in a real project. Two real projects worked with version 3.1, and the versions since repair what they reported. The details are on [Safety and limits](wiki/Safety-and-limits.md).
+The current version is on the [release page](https://github.com/Monetiz3-com/software-factory-kit/releases/latest). Version 3.5.1 was tested by scripts on Linux. It has not been used yet by a team of real chats in a real project. Two real projects worked with version 3.1, and the versions since repair what they reported. The details are on [Safety and limits](wiki/Safety-and-limits.md).
 
 | Version | Date | In one line |
 |---|---|---|
+| 3.5.1 | 1 January 2027 | Repairs: the answer about the main branch, speed after a very large merge, Codex on Linux |
 | 3.5 | 1 January 2027 | One definition of an agent, a finish by a given time, the investigator, and Codex |
 | 3.3 | 30 December 2026 | Large projects are quick again, and there is less to confirm |
 | 3.2.1 | 30 December 2026 | Saves after a very large merge |

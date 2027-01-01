@@ -249,6 +249,30 @@ def meter():
     os.symlink("/", log)   # what cannot be read, whoever runs this test
     out = t.t("after-join builder-1") + t.t("usage")
     case("... a log that may not be read stops no save, and it is said", "NOT COUNTED builder-1: 1" in out and record()["model-a"] == [11, 20, 30, 50], out)
+    os.remove(log)
+    save()
+    (t.at / ".role").write_text("builder-1\n")
+    shutil.move(str(sessions.parents[2]), str(t.home / "logs"))   # from here on the tools of the role may not open the folder of the logs
+    os.symlink(sessions.parents[2], sessions.parents[2])
+    was = record()
+    with open(t.home / "logs/2026/01/01/rollout-a.jsonl", "a") as f:
+        f.write(json.dumps({"type": "event_msg", "payload": {"type": "token_count", "info": {"total_token_usage": {"input_tokens": 410, "cached_input_tokens": 140, "output_tokens": 46}}}}) + "\n")
+    out = t.t("after-join builder-1") + t.t("usage")
+    case("a folder of logs that may not be opened stops no save and is never taken for an empty one", "FAULT" not in out and "Traceback" not in out and "NOT COUNTED builder-1: 1" in out and record() == was, out)
+    os.remove(sessions.parents[2])
+    shutil.move(str(t.home / "logs"), str(sessions.parents[2]))
+    record_was = (t.at / "usage/builder-1.json").read_text()
+    out = t.t("usage --read builder-1")
+    case("the launcher counts from outside, and touches no record", "are counted up to now" in out and (t.at / "usage/builder-1.json").read_text() == record_was, out)
+    shutil.move(str(sessions.parents[2]), str(t.home / "logs"))
+    os.symlink(sessions.parents[2], sessions.parents[2])
+    save()
+    want = [was["model-c"][0] + 100, 0, was["model-c"][2], was["model-c"][3] + 20]   # what stood there before was used by the other role
+    case("... and the next save, for which the logs are closed, records it", record()["model-c"] == want and record()["model-d"] == was["model-d"] and "NOT COUNTED" not in t.t("usage"), record())
+    save()
+    case("... once", record()["model-c"] == want, record())
+    case("... a role counts its own folder alone", "REFUSED" in t.do("usage", "--read", "builder-2"))
+    os.remove(t.at / ".role")
     t.t("board")
     case("The page shows the use", "What the agents used" in (t.at / "DASHBOARD.html").read_text() and "model-c" in (t.at / "DASHBOARD.html").read_text())
 

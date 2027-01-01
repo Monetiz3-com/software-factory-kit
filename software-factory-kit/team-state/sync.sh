@@ -28,6 +28,7 @@ unlocked() {
   done
 }
 commit_all() { unlocked add -A; git diff --cached --quiet || unlocked commit -q -m "$1" 2>/dev/null || git diff --cached --quiet || unlocked commit -q -m "$1"; }   # another save of this folder may have made the commit a moment ago
+keep_set() { [ "$(git config --get "$1" || true)" = "$2" ] || git config "$1" "$2"; }   # written only when it differs: a closed place of work lets nobody write the settings of git
 save_log() { if [ -f .unsaved ]; then wc -l < .unsaved | tr -d ' '; else echo 0; fi; }   # how many commands are not shared yet
 stay() { echo "NOT SHARED: $1 Your records are saved on this computer only. ${2:-Run this again.}"; exit 1; }
 cannot_reach() {   # the server is asked once more, only to say what is wrong
@@ -126,9 +127,9 @@ main() {
   trap gate_leave EXIT; trap 'exit 130' INT TERM HUP
   OWED="$(git rev-parse --git-path kit-wakes)"; HALF="$(git rev-parse --git-path kit-run-again)"
   gate_folder "$(git rev-parse --git-path kit-saving)"   # before the first look at the records: two saves of one folder go one after the other from here on
-  git config merge.ours.driver true     # the page is built again, so a conflict in it is never kept
+  keep_set merge.ours.driver true     # the page is built again, so a conflict in it is never kept
   unlocked rm -q --cached --ignore-unmatch BOARD.md board.json 2>/dev/null || true   # a copy from before 3.1 still tracks them
-  git config merge.teamdocs.driver "python3 team_merge.py %O %A %B %P"   # two roles write one record file at once: the entries of both are kept
+  keep_set merge.teamdocs.driver "python3 team_merge.py %O %A %B %P"   # two roles write one record file at once: the entries of both are kept
   if [ "$MSG" = --remake ]; then
     MSG="records made again"; git fetch -q origin "$REMOTE" 2>/dev/null || cannot_reach
     replay "The shared copy is taken, and your commands that are not shared yet run again on it."

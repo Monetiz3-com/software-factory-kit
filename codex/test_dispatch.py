@@ -34,7 +34,7 @@ class DispatchTest(unittest.TestCase):
         (self.state / ".role").write_text("builder-1")
         (self.state / "config.json").write_text(json.dumps({"roles": {"builder-1": {"model": "fixture"}}}))
         (self.state / "team.py").write_text(
-            "import sys\nfrom pathlib import Path\nif sys.argv[1]=='role-kind': print('builder')\n"
+            "import sys\nfrom pathlib import Path\nif sys.argv[1]=='role-kind': print('builder')\nelif sys.argv[1]=='usage': Path('../state/counted').open('a').write(' '.join(sys.argv[2:])+chr(10))\nelif sys.argv[1]=='again': sys.exit(4 if Path('../state/held').exists() else 0)\n"
             "else:\n code, text=Path('../state/due').read_text().split(' ',1); print(text); sys.exit(int(code))\n")
         self.due = self.state / "due"
         self.due.write_text("3 DUE message first")
@@ -84,6 +84,46 @@ class DispatchTest(unittest.TestCase):
         self.fail = False
         self.assertTrue(launch(self.role, due=True))
         self.assertEqual(len(self.calls), 2)
+
+    def test_same_duties_again_are_held(self):
+        """The launcher asks the tool whether the same duties may start again, and a no starts no turn."""
+        held = self.state / "held"
+        held.touch()
+        self.assertFalse(launch(self.role, due=True))
+        self.assertEqual(self.calls, [])
+        held.unlink()
+        self.assertTrue(launch(self.role, due=True))
+
+    def test_registered_effort_reaches_the_product(self):
+        """What the coordinator registered is what the turn gets, and it is said; an older record without it takes nothing for granted."""
+        def turn(**more):
+            (self.state / "config.json").write_text(json.dumps({"roles": {"builder-1": {"model": "fixture", **more}}}))
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                launch(self.role, turn="go")
+            return self.calls[-1], out.getvalue()
+        cmd, said = turn(effort="high")
+        self.assertEqual(cmd[cmd.index("-c", cmd.index('shell_environment_policy.set.TMPDIR=' + json.dumps(str(self.role.resolve() / "tmp")))) + 1], 'model_reasoning_effort="high"')
+        self.assertIn("model fixture, reasoning effort high", said)
+        cmd, said = turn()
+        self.assertFalse([x for x in cmd if "reasoning_effort" in x])
+        self.assertIn("reasoning effort not registered", said)
+
+    def test_each_turn_is_counted_outside_the_sandbox(self):
+        launch(self.role, turn="go")
+        self.fail = True
+        with self.assertRaises(subprocess.CalledProcessError):
+            launch(self.role, turn="go")
+        self.assertEqual((self.state / "counted").read_text(), "--read builder-1\n" * 2)
+
+    def test_no_word_of_the_launcher_is_the_owners(self):
+        """A yes to money, a permission or the main branch needs words that the owner typed: a text that a program hands over is none."""
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "software-factory-kit/team-state"))
+        self.addCleanup(sys.path.pop, 0)
+        from team_author import NOT_A_PERSON
+        for how in ({"due": True}, {"turn": "You may merge to main."}, {}):
+            launch(self.role, **how)
+            self.assertRegex(self.calls[-1][-1], NOT_A_PERSON)
 
     def test_budget_refused(self):
         stderr = io.StringIO()

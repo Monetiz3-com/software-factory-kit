@@ -1,11 +1,11 @@
-# Upgrading a project to Software Factory Kit 3.5
+# Upgrading a project to Software Factory Kit 3.5.1
 
 **First, every chat saves.** In each role folder: `cd <role>/state && ./sync.sh <role> "before the upgrade"`. The upgrade replaces the state tool on the shared branch, and a folder that still holds work of its own meets it half way. Setup looks at the folder `team` beside the repository (another place: `--team <folder>`) and at the records on the server, and stops with the name of each folder that has not saved. It cannot see folders on another computer: ask there.
 
 The kit was called "agent team kit" before; the upgrade finds an earlier version by the marks it left, whatever its name. Put the installer beside the repository, not inside it, and run the same command as for a new project, from the root of the repository:
 
 ```bash
-bash ../software-factory-kit-3.5.sh . <your development branch>
+bash ../software-factory-kit-3.5.1.sh . <your development branch>
 ```
 
 What it does, and what it never does:
@@ -15,7 +15,7 @@ What it does, and what it never does:
 2a. A tool file of the older version that this version does not have is removed. A tool file your project changed is named (`CHANGED by your project`) and kept in `archive/tool-<version>/` on the state branch: put your change into the new file if it is still needed.
 3. It replaces the hooks, skills and checker agents. Your old copies go to `.claude/kit-backup`. Your `.claude/settings.json` is not replaced: the kit's rules and hooks are joined into it and your own lines stay. A hook entry of an earlier kit version is replaced, not added a second time; each one removed is printed.
 3a. It fills the project's name, your development branch, the rules file and the paths of your documents into every installed instruction file. A role's own rules under "Project additions" are moved into `.claude/skills/<role>/PROJECT.md`, which the kit never replaces, and are put back into the skill at every install.
-3b. It records each setting this version needs: carried over from your state, else worked out from the repository, else asked for. It prints each one it adds. To see them without changing anything: `bash ../software-factory-kit-3.5.sh --verify . <your development branch>`.
+3b. It records each setting this version needs: carried over from your state, else worked out from the repository, else asked for. It prints each one it adds. To see them without changing anything: `bash ../software-factory-kit-3.5.1.sh --verify . <your development branch>`.
 4. It never overwrites rules you changed. When your `CLAUDE.md` differs from the new one, the new one is placed beside it as `CLAUDE.kit-3.5.md`, and setup prints what changed in the kit's rules (all of it in `.claude/kit-backup/rules-3.2.diff`). To keep the team rules out of `CLAUDE.md`, run setup with `KIT_RULES=.claude/rules/team.md`: `CLAUDE.md` is then not touched.
 5. If no project is recorded yet, it asks for it: name, goal, details file, task list, builder account, reviewer account. What you leave open is owed to the coordinator.
 6. It commits nothing on your development branch, pushes nothing and never touches `main`.
@@ -57,6 +57,18 @@ New rules that can stop work until you act:
 | A record whose text looks like a key or password is refused | Name where the secret is stored, never the value |
 | One full check or heavy run at a time on one computer, two thirds of the processors for it; quick checks have places too, and every project on the computer shares one queue | Nothing, or your own numbers: `checks.parallel`, `checks.workers`, `checks.light`. Numbers you recorded before stay |
 | No check and no heavy run starts under 10 GB of free disk (or a twentieth of the disk, when that is less) | Make room, or set `disk_floor_gb`; 0 turns it off |
+
+## From 3.5 to 3.5.1
+
+Repairs of safety, of speed after a very large merge (nothing to do for that one) and for Codex.
+
+Safety: where the team asks the owner before the main branch, the answer is now recorded with a fixed yes or no: `team.py owner coordinator --answer <id> --text "<the owner's words>" --given yes|no`. Only `--given yes` opens one merge. In 3.5 an answer counted as a yes unless it began with "no", "not", "nein" or "wait", so a no in other words opened the branch.
+
+Codex: print the permission profile of each role again with `codex/permissions.py` and put it in the place of the old one. On Linux the old one did not start any tool. On a Mac the new one closes more: the settings and hooks of Git, the sign-in of Codex and the logs of its chats. Run `git pull` in each code folder yourself after the upgrade: a role in the sandbox cannot change its own instruction files. A role without a registered reasoning effort starts with the product's own: `team.py role coordinator --name <role> --model <model> --effort medium` registers one.
+
+An answer about the main branch that 3.5 recorded opens nothing after the upgrade, also when it was a yes: the coordinator asks the owner once more. Nothing else changes, and no record is changed.
+
+Where `agents.definition` is `must`, as in a new install of 3.5, a role whose rules the upgrade changed takes its exam again before it acts: the coordinator and the merger. `team.py definition <role>` says so, and `team.py exam <role>` is the exam.
 
 ## From 3.4 to 3.5, or from 3.3 to 3.5
 
