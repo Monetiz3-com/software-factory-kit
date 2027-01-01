@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rebuild the 3.5 guide, historical installation checksums, and single-file installer."""
+"""Rebuild the guide, historical installation checksums, and single-file installer."""
 import base64
 import gzip
 import hashlib
@@ -14,7 +14,7 @@ import tarfile
 ROOT = Path(__file__).resolve().parents[1]
 KIT = ROOT / "software-factory-kit"
 BASE = "e0b6af0"
-VERSION = "3.5"
+VERSION = "3.5.1"
 
 
 def git(*args):
@@ -48,9 +48,15 @@ def guide(files):
     for n, part in enumerate(told["parts"], 1):
         if f"| {n} | {part['part']} |" not in definition:
             raise SystemExit(f"docs/AGENT-DEFINITION.md does not hold part {n}, {part['part']}, as the tool has it")
-    head = original[:start].replace("Version: 3.1, 25 December 2026.", "Version: 3.5.")
-    head = head.replace("software-factory-kit-3.3.sh", "software-factory-kit-3.5.sh")
-    head = head.replace("## 0. What is new in 3.3", """## What is new in 3.5
+    head = original[:start].replace("Version: 3.1, 25 December 2026.", f"Version: {VERSION}.")
+    head = head.replace("software-factory-kit-3.3.sh", f"software-factory-kit-{VERSION}.sh")
+    head = head.replace("## 0. What is new in 3.3", """## What is new in 3.5.1
+
+**A repair of safety.** The owner's answer to a question about the main branch is recorded with a fixed yes or no (`--given yes|no`), and only a yes opens one merge. In 3.5 a no in other words than "no", "not", "nein" or "wait" opened the branch. An answer that 3.5 recorded opens nothing: the owner is asked once more.
+
+**A repair of speed.** After a very large merge, the list of duties and each save read the same files again and again. Each is now read once; the answers are the same.
+
+## What is new in 3.5
 
 **One definition of an agent.** Every role has the same twelve parts, and its skill begins with a card of seven lines. `team.py definition <role>` shows them and names what is missing. `team.py expect` writes down what will come out before the work; the hand-over says what happened, how sure the agent is, on which facts, and what it did not see. `team.py exam` asks questions with known answers after each change of model, skill or rule. With the setting `agents.definition` on `must`, as a new install has it, an agent that lacks a part starts no work.
 
@@ -102,7 +108,7 @@ Merge ancestry checks trace commits named in reports and verdicts. When cancelli
     record = "## Proven by a run of 3.3\n"
     if original.count(record) != 1:
         raise SystemExit("the published guide has no single place for the test record")
-    tail = original[end:].replace(record, (ROOT / "tools/tested-3.5.md").read_text() + (ROOT / "tools/tested-3.4.md").read_text() + record)
+    tail = original[end:].replace(record, (ROOT / "tools/tested-3.5.1.md").read_text() + (ROOT / "tools/tested-3.5.md").read_text() + (ROOT / "tools/tested-3.4.md").read_text() + record)
     content += (ROOT / "codex/README.md").read_text() + "\n" + tail
     (KIT / "GUIDE.md").write_text(content)
 
@@ -125,10 +131,11 @@ def installer(files):
             info = archive.gettarinfo(str(file), str(file.relative_to(ROOT)))
             info.uid = info.gid = info.mtime = 0
             info.uname = info.gname = ""
+            info.mode = 0o755 if info.mode & 0o100 else 0o644   # the same file on every computer, whatever its umask
             with file.open("rb") as source:
                 archive.addfile(info, source)
     data = base64.b64encode(gzip.compress(blob.getvalue(), mtime=0)).decode()
-    target = ROOT / "software-factory-kit-3.5.sh"
+    target = ROOT / f"software-factory-kit-{VERSION}.sh"
     target.write_text(template.replace("3.3", VERSION) + "\n__KIT__\n" + "\n".join((data[i:i + 76] for i in range(0, len(data), 76))) + "\n")
     target.chmod(0o755)
 

@@ -139,7 +139,7 @@ def events():
 
 # An except that neither raises nor calls anything says nothing. These are kept on purpose, each named in ARCHITECTURE.md section 5:
 # the function's answer for "cannot be read" is its meaning, and the caller says it.
-KEPT = {("team_fence", "cards_in"), ("team_author", "by_hand"), ("team_core", "read_time"), ("team_access", "invited"), ("team_meter", "entry_of"), ("team_meter", "load_mark"), ("team_trouble", "seen"), ("team_host", "log"), ("team_arch", "violations"), ("team_rules", "check_one"), ("team_settings", "pattern"),
+KEPT = {("team_fence", "cards_in"), ("team_author", "by_hand"), ("team_core", "read_time"), ("team_access", "invited"), ("team_meter", "entry_of"), ("team_meter", "logs_in"), ("team_meter", "load_mark"), ("team_trouble", "seen"), ("team_host", "log"), ("team_arch", "violations"), ("team_rules", "check_one"), ("team_settings", "pattern"),
         ("team_settings", "cmd_setting"), ("team_roles", "git"), ("team_land", "whole"),
         ("team_only", "programs_in"), ("team_only", "not_asked"), ("team_only", "take_away"), ("team_programs", "born"), ("team_programs", "in_group"), ("team_programs", "carries"), ("team_undo", "cut_off")}   # a process that ended or is another user's; a removal that failed is what it returns
 QUIET_TYPES = ("ProcessLookupError", "PermissionError", "BrokenPipeError")   # the program has ended, or belongs to another user; the reader closed

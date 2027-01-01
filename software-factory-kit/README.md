@@ -1,4 +1,4 @@
-# Software Factory Kit 3.5
+# Software Factory Kit 3.5.1
 
 **A software team made of AI agents. You say what you want. They plan it, build it, check each other's work and show you proof. You decide what ships.**
 
@@ -9,7 +9,7 @@ A way to run a software project with several Claude Code or Codex chats that wor
 Put the installer beside your repository, not inside it: a file inside would be saved with your code. Then, from the root of your git repository:
 
 ```bash
-bash ../software-factory-kit-3.5.sh . dev
+bash ../software-factory-kit-3.5.1.sh . dev
 ```
 
 The same command upgrades an older version. For Codex, put `--runtime codex` in front of the folder, or `--runtime both` for both programs. The Codex setup guide is part of `GUIDE.md`.
@@ -21,7 +21,7 @@ If the installer cannot ask you questions (it runs unattended), write the answer
 ```bash
 KIT_NAME="Shop" KIT_GOAL="Orders can be taken and listed" KIT_DONE="The shop owner lists an order taken a minute ago" \
 KIT_DETAILS=docs/PRD.md KIT_PLAN=plan.csv KIT_BUILDER=dev-login KIT_REVIEWER=review-login \
-bash ../software-factory-kit-3.5.sh . dev
+bash ../software-factory-kit-3.5.1.sh . dev
 ```
 
 The task list is a CSV file, a markdown table, JSON or YAML, or a folder with one file for each task.
@@ -29,7 +29,7 @@ The task list is a CSV file, a markdown table, JSON or YAML, or a folder with on
 Each chat works in a folder of its own. After you uploaded the two branches, this makes the folder of one role and prints the first message for its chat:
 
 ```bash
-bash ../software-factory-kit-3.5.sh --role builder-1
+bash ../software-factory-kit-3.5.1.sh --role builder-1
 ```
 
 Open each role folder once in the product and accept the trust question; otherwise the product ignores the kit's allow list and asks at every command. `python3 ../state/team.py doctor` says what an install still lacks.

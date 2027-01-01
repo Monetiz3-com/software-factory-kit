@@ -109,14 +109,14 @@ def speed():
 
 
 def tested():
-    rows = (("Attempts to break the rules", 2236), ("The tool itself", 670), ("The hooks and the guard", 431), ("Installs, upgrades and the way back", 316), ("Commands, speed, audit of the agents", 244))
+    rows = (("Attempts to break the rules", 2236), ("The tool itself", 670), ("The hooks and the guard", 431), ("Installs, upgrades and the way back", 327), ("Commands, speed, audit of the agents", 249))
     total = sum(n for _, n in rows)
-    b = text(40, 52, f"{total:,} test cases for version 3.5, 0 failed", 25, INK, 700) + text(40, 80, "Run on Linux on 31 December 2026. A script played the agents.", 17, MUTED)
+    b = text(40, 52, f"{total:,} test cases for version 3.5.1, 0 failed", 25, INK, 700) + text(40, 80, "Run on Linux on 1 January 2027. A script played the agents.", 17, MUTED)
     for n, (name, count) in enumerate(rows):
         y = 112 + n * 46
         b += text(400, y + 20, name, 17, INK, anchor="end") + f'<rect x="416" y="{y}" width="{count*.29:.0f}" height="28" rx="4" fill="{BLUE}"/>' + text(428 + count * .29, y + 20, f"{count:,}", 17, INK, 600)
-    b += text(40, 374, "Not run with 3.5: a Mac, Windows, a team of real chats, a real project.", 17, AMBER, 600)
-    save("tested.svg", 1200, 402, f"{total:,} test cases for version 3.5 on Linux, 0 failed. Not run: a Mac, Windows, a team of real chats, a real project.", b)
+    b += text(40, 374, "Not run with 3.5.1: a Mac, Windows, a team of real chats, a real project.", 17, AMBER, 600)
+    save("tested.svg", 1200, 402, f"{total:,} test cases for version 3.5.1 on Linux, 0 failed. Not run: a Mac, Windows, a team of real chats, a real project.", b)
 
 
 def parts():

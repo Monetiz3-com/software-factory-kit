@@ -65,12 +65,13 @@ def ci_prefix(cfg):
 
 
 def main_yes(main):
-    """Did the owner answer a question about the main branch after the last merge into it? One word opens one merge."""
+    """Did the owner say yes to a question about the main branch after the last merge into it? One yes opens one merge.
+    Only the fixed field counts: an answer without it, as versions before 3.5.1 wrote it, opens nothing, whatever its words."""
     from team_core import load
     last = max((load(p).get("time", "") for p in (ROOT / "landed").glob(f"*--{main.replace('/', '_')}.json")), default="")
     asked = [load(p) for p in (ROOT / "owner").glob("Q*.json") if "--" not in p.name] if (ROOT / "owner").is_dir() else []
     said = [load(p) for q in asked if q.get("about") == "main" for p in [ROOT / f"owner/{q['id']}--answer.json"] if p.exists()]
-    return any(not s.get("default_stands") and s.get("time", "") >= last and not re.match(r"(?i)\s*(no|not|nein|wait)\b", s.get("text", "")) for s in said)
+    return any(not s.get("default_stands") and s.get("time", "") >= last and s.get("given") == "yes" for s in said)
 
 
 def hook_facts(role):

@@ -50,22 +50,68 @@ class AdapterTest(unittest.TestCase):
         self.assertIn("../state/run.sh", start)
         self.assertNotIn("--model sonnet", start)
 
-    def test_local_origin_default_branch_lock(self):
+    def role(self, name, **settings):
+        """A role's folder on a local bare origin whose HEAD is the development branch."""
+        base = Path(self.temp.name).resolve()
+        folder, origin = base / name, base / "origin.git"
+        git = lambda *words: subprocess.run(["git", *words], check=True, capture_output=True)
+        git("init", "--bare", "-q", "-b", "dev", origin)
+        git("init", "-q", "-b", "dev", folder / "code")
+        here = ["-C", folder / "code", "-c", "user.name=F", "-c", "user.email=noreply@example.com", "-c", "commit.gpgsign=false"]
+        git(*here, "commit", "-q", "--allow-empty", "-m", "first")
+        git(*here, "remote", "add", "origin", origin)
+        git(*here, "push", "-q", "origin", "dev", "dev:main")
+        git(*here, "worktree", "add", "-q", "-b", "team-state", "../state")
+        (folder / "state/.role").write_text(name)
+        (folder / "state/config.json").write_text(json.dumps(settings))
+        return folder, origin
+
+    def rules(self, folder, *private):
         from permissions import profile
-        folder = self.root / "merger"
-        state = folder / "state"
-        state.mkdir(parents=True)
-        (state / ".role").write_text("merger")
-        (state / "config.json").write_text("{}")
-        code = folder / "code"
-        origin = self.root / "origin.git"
-        subprocess.run(["git", "init", "-q", "-b", "dev", code], check=True)
-        subprocess.run(["git", "init", "--bare", "-q", "-b", "dev", origin], check=True)
-        subprocess.run(["git", "-C", code, "remote", "add", "origin", origin], check=True)
-        result = profile(folder)
-        self.assertIn(f'{json.dumps(str(origin / "HEAD.lock"))} = "write"', result)
-        self.assertNotIn(f'{json.dumps(str(origin / "HEAD"))} = "write"', result)
-        self.assertIn(f'{json.dumps(str(origin / "refs/heads/main.lock"))} = "deny"', result)
+        with patch.dict("os.environ", KIT_GATE_DIR=str(folder.parent / "gate"), CODEX_HOME=str(folder.parent / "home")):
+            text = profile(folder, private)
+        return dict(line.split(" = ") for line in text.splitlines() if line.startswith('"'))
+
+    def test_profile_opens_folders_and_closes_files(self):
+        folder, origin = self.role("builder-1", roles={"builder-1": {}, "merger": {}}, private=["/secret/place"])
+        rules = self.rules(folder, "/other/place")
+        at = lambda *path: rules.get(json.dumps(str(Path(*path))))
+        for open_one in (folder / "state", folder / "copies", folder / "tmp", folder / "code/.git", folder / "code/.git/worktrees/state", origin / "objects", origin / "refs/heads"):
+            self.assertEqual(at(open_one), '"write"')
+            self.assertTrue(open_one.is_dir(), f"{open_one}: the sandbox of Linux opens only a folder that exists")
+        for closed in (folder / "code/.git/config", folder / "code/.git/hooks", folder / "code/.claude/hooks", origin / "refs/heads/main"):
+            self.assertEqual(at(closed), '"read"')
+        for private in ("/secret/place", "/other/place", folder.parent / "home/auth.json", folder.parent / "home/sessions"):
+            self.assertEqual(at(private), '"deny"')
+        self.assertIsNone(at(origin))
+
+    def test_profile_of_who_joins(self):
+        """Git locks HEAD beside the branch it points at: the one role that moves the development branch gets the folder, and not its settings or hooks."""
+        for name, roles in (("merger", {"merger": {}}), ("coordinator", {"builder-1": {}})):
+            folder, origin = self.role(name, roles=roles)
+            rules = self.rules(folder)
+            self.assertEqual(rules[json.dumps(str(origin))], '"write"')
+            for closed in ("config", "HEAD", "hooks", "refs/heads/main"):
+                self.assertEqual(rules[json.dumps(str(origin / closed))], '"read"')
+            shutil.rmtree(origin)
+
+    def test_profile_reads_the_shared_settings(self):
+        """The folder of a role may be behind: who joins is read from the origin."""
+        folder, origin = self.role("coordinator", roles={"merger": {}})
+        here = ["git", "-C", folder / "state", "-c", "user.name=F", "-c", "user.email=noreply@example.com", "-c", "commit.gpgsign=false"]
+        for words in (["add", "config.json"], ["commit", "-qm", "roles"], ["push", "-q", "origin", "team-state"]):
+            subprocess.run([*here, *words], check=True, capture_output=True)
+        (folder / "state/config.json").write_text("{}")
+        self.assertNotIn(json.dumps(str(origin)), self.rules(folder))
+
+    def test_packed_main_gets_its_own_file(self):
+        folder, origin = self.role("builder-1")
+        was = subprocess.check_output(["git", "-C", origin, "rev-parse", "main"], text=True)
+        subprocess.run(["git", "-C", origin, "pack-refs", "--all"], check=True)
+        self.assertFalse((origin / "refs/heads/main").exists())
+        self.rules(folder)
+        self.assertEqual((origin / "refs/heads/main").read_text(), was)
+        self.assertEqual(subprocess.check_output(["git", "-C", origin, "rev-parse", "main"], text=True), was)
 
     def test_skill_collision_preserves_project(self):
         (self.root / ".agents/skills/builder").mkdir(parents=True)

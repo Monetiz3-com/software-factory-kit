@@ -85,7 +85,8 @@ def launch(folder, expected_model=None, due=False, turn=None):
             return False
         subprocess.run(["git", "pull", "--ff-only", "origin", "team-state"], cwd=state, check=True)
         cfg = json.loads((state / "config.json").read_text())
-        model = cfg.get("roles", {}).get(role, {}).get("model")
+        registered = cfg.get("roles", {}).get(role, {})
+        model, effort = registered.get("model"), registered.get("effort")
         if not model or expected_model and expected_model != model:
             raise ValueError(f"{role}: registered model is {model!r}. Check team.py role.")
         env = os.environ.copy()
@@ -99,7 +100,8 @@ def launch(folder, expected_model=None, due=False, turn=None):
         for name in (skill, "task-loop"):
             if not (code / ".agents/skills" / name / "SKILL.md").is_file():
                 raise ValueError(f"Missing installed skill {name} in {code}")
-        prompt = (f"You are {role}. Read AGENTS.md, .agents/skills/{skill}/SKILL.md and "
+        # These words tell the tool that no person wrote this turn: nothing in it counts as typed by the owner (team_author.py).
+        prompt = (f"You are {role}. Nobody typed this: the launcher began this turn. Read AGENTS.md, .agents/skills/{skill}/SKILL.md and "
                   ".agents/skills/task-loop/SKILL.md. Use ../state/team.py and ../state/sync.sh.")
         cmd = ["codex"]
         stamp = folder / ".codex-last-due"
@@ -142,10 +144,19 @@ def launch(folder, expected_model=None, due=False, turn=None):
         scratch.mkdir(mode=0o700, exist_ok=True)
         env["TMPDIR"] = str(scratch)
         cmd.extend(["-c", "shell_environment_policy.set.TMPDIR=" + json.dumps(str(scratch))])
+        if effort:
+            cmd.extend(["-c", "model_reasoning_effort=" + json.dumps(effort)])
         cmd.extend(["--cd", str(code),
                     "--model", model, prompt])
-        subprocess.run(cmd, cwd=code, env=env, check=True, pass_fds=(lock.fileno(),),
-                       stdin=subprocess.DEVNULL if due or turn else None)
+        print(f"{role}: model {model}, reasoning effort "
+              f"{effort or 'not registered, so Codex takes its own (team.py role coordinator --name ' + role + ' --model ' + model + ' --effort medium)'}", flush=True)
+        try:
+            subprocess.run(cmd, cwd=code, env=env, check=True, pass_fds=(lock.fileno(),),
+                           stdin=subprocess.DEVNULL if due or turn else None)
+        finally:   # the tools of the role may not open the logs of its chats: they are counted here, outside its sandbox
+            counted = subprocess.run([*team, "usage", "--read", role], cwd=code, env=env, text=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+            if counted.returncode:
+                print(f"{role}: the use of this turn is not counted: {(counted.stderr.strip().splitlines() or ['no reason given'])[-1]}")
         if fingerprint:
             stamp.write_text(fingerprint)
         return True

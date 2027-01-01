@@ -147,7 +147,7 @@ No target values are given, because no measured values exist for this version.
 ## 8. Limits
 
 - Tested on Linux by scripts. Windows: nothing was run. What ran on a Mac: see [Safety and limits](wiki/Safety-and-limits.md).
-- No team of real Claude Code chats has run version 3.4 or 3.5. Two teams ran version 3.1 in projects that existed before, and one of these projects was upgraded to 3.2.1. What was reported is repaired in the versions since.
+- No team of real Claude Code chats has run version 3.4, 3.5 or 3.5.1. Two teams ran version 3.1 in projects that existed before, and one of these projects was upgraded to 3.2.1. What was reported is repaired in the versions since.
 - With Codex, one real task went through all eight steps, on an earlier build of 3.4 and without a code host.
 - A sum of money as the limit of a run works with Claude Code only. With Codex the limit is a number of turns.
 - Whether agents follow the written rules, where no tool checks them, was not measured.

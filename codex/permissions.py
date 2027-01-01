@@ -8,7 +8,28 @@ import subprocess
 import sys
 
 
+# What another account of this computer, or another role, must not read through a tool of this role.
+PRIVATE = ("auth.json", "history.jsonl", "sessions", "archived_sessions")
+
+
+def own_file(origin, branch):
+    """A branch that Git packed away has no file of its own, and only a file can be closed. Write it, as Git itself
+    would, with the value the branch has. Nothing moves."""
+    ref = origin / "refs/heads" / branch
+    found = subprocess.run(["git", "-C", origin, "rev-parse", "-q", "--verify", f"refs/heads/{branch}"],
+                           capture_output=True, text=True).stdout.strip()
+    if not found or ref.exists():
+        return
+    ref.parent.mkdir(parents=True, exist_ok=True)
+    lock = ref.with_name(ref.name + ".lock")
+    with lock.open("x") as file:
+        file.write(found + "\n")
+    lock.rename(ref)
+
+
 def profile(folder, private=()):
+    """Folders are writable and single files in them are closed. The sandbox of Linux mounts each path by itself: it
+    cannot open a file that does not exist yet, such as a lock of Git, and Git cannot replace a file that is mounted alone."""
     folder = folder.resolve()
     state, code = folder / "state", folder / "code"
     role = (state / ".role").read_text().strip()
@@ -16,27 +37,38 @@ def profile(folder, private=()):
         raise ValueError("Select the installed role's folder")
     git = lambda *words: subprocess.check_output(["git", "-C", code, *words], text=True).strip()
     common = (code / git("rev-parse", "--git-common-dir")).resolve()
+    if common != code / ".git":
+        raise ValueError(f"The code folder shares its Git data with {common}. Give each role a copy of its own: setup --role")
+    # Codex closes the Git data of each writable folder unless a rule names that place itself: the records are a linked worktree.
+    records = Path(subprocess.check_output(["git", "-C", state, "rev-parse", "--absolute-git-dir"], text=True).strip()).resolve()
+    if common not in records.parents:
+        raise ValueError(f"The state folder is no worktree of {code}")
     origin = Path(git("remote", "get-url", "origin"))
     if not origin.is_absolute() or not (origin / "objects").is_dir():
         raise ValueError("This profile is for a local bare origin. Configure hosted access with your operator.")
-    config = json.loads((state / "config.json").read_text())
+    origin = origin.resolve()
+    shared = subprocess.run(["git", "-C", origin, "show", "team-state:config.json"], capture_output=True, text=True)
+    config = json.loads(shared.stdout if shared.returncode == 0 else (state / "config.json").read_text())   # this folder may be behind
     main = (config.get("merge") or {}).get("main") or "main"
     queue = Path(os.environ.get("KIT_GATE_DIR", f"/tmp/kit-gate-{os.getuid()}")).resolve()
-    roots = [state, folder / "copies", folder / "tmp", queue, origin / "objects", origin / "refs/heads"]
-    # receive-pack locks HEAD too when updating the branch HEAD points at.
-    roots.append(origin / "HEAD.lock")
-    roots += [common / n for n in ["objects", "worktrees", "refs/heads", "refs/remotes", "logs/refs/heads",
-                                   "logs/refs/remotes", "logs/HEAD", "index", "HEAD", "config", "FETCH_HEAD",
-                                   "ORIG_HEAD", "COMMIT_EDITMSG", "MERGE_HEAD", "MERGE_MSG", "MERGE_MODE", "AUTO_MERGE"]]
-    roots += [common / (n + ".lock") for n in ["index", "HEAD", "config", "packed-refs", "FETCH_HEAD",
-                                               "ORIG_HEAD", "AUTO_MERGE", "shallow"]]
+    for path in (folder / "copies", folder / "tmp", queue):   # only a folder that exists can be opened
+        path.mkdir(mode=0o700, parents=True, exist_ok=True)
+    own_file(origin, main)
+    rules = {path: "write" for path in (state, folder / "copies", folder / "tmp", queue, common, records, origin / "objects", origin / "refs/heads")}
+    joins = "merger" if "merger" in (config.get("roles") or {}) else "coordinator"
+    if role == joins:
+        # Git locks HEAD beside the branch it points at, so who moves the development branch needs the folder itself.
+        rules[origin] = "write"
+        rules.update({origin / name: "read" for name in ("config", "HEAD", "hooks", "info")})
+    # Settings and hooks of Git start programs, also outside this sandbox. The merged branch belongs to the owner.
+    rules.update({common / "config": "read", common / "hooks": "read", code / ".claude/hooks": "read",
+                  origin / "refs/heads" / main.split("/")[0]: "read"})
+    home = Path(os.environ.get("CODEX_HOME") or Path.home() / ".codex").resolve()
+    closed = [home / name for name in PRIVATE] + [Path(p).expanduser().resolve() for p in [*(config.get("private") or []), *private]]
+    rules.update(dict.fromkeys(closed, "deny"))
     name = "factory-" + role
     lines = [f"[permissions.{name}.filesystem]", '":root" = "read"', '":workspace_roots" = "write"']
-    for path in roots:
-        lines.append(f'{json.dumps(str(path))} = "write"')
-    deny = [origin / "refs/heads" / main, origin / "refs/heads" / (main + ".lock")]
-    deny.extend(Path(p).resolve() for p in [*(config.get("private") or []), *private])
-    lines.extend(f'{json.dumps(str(path))} = "deny"' for path in dict.fromkeys(deny))
+    lines += [f"{json.dumps(str(path))} = {json.dumps(right)}" for path, right in rules.items()]
     return "\n".join([*lines, f"[permissions.{name}.network]", "enabled = false"])
 
 

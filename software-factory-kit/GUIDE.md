@@ -2,13 +2,19 @@
 
 This guide explains how the team works (Part 1) and then lists every file of the kit (Parts 2 and 3). You only need Part 1: the installer puts the files in place for you. All state and all messages between agents are structured records that a small tool checks and that every agent can search.
 
-Version: 3.5.
+Version: 3.5.1.
 
-**Install or upgrade with one command.** From the root of your repository: `bash ../software-factory-kit-3.5.sh` (the one-file installer, kept beside the repository, not inside it), or `./setup.sh` from the unpacked kit. It installs into a new project, or upgrades an earlier version and keeps every record. It lists the blanks you still have to fill, pushes nothing and never touches your main branch. Without those files, create the files of Parts 2 and 3 by hand, then run `selftest.sh`, `test_tools.sh`, `e2e.sh` in the state folder and `.claude/hooks/test-hooks.sh ../state` in the code folder.
+**Install or upgrade with one command.** From the root of your repository: `bash ../software-factory-kit-3.5.1.sh` (the one-file installer, kept beside the repository, not inside it), or `./setup.sh` from the unpacked kit. It installs into a new project, or upgrades an earlier version and keeps every record. It lists the blanks you still have to fill, pushes nothing and never touches your main branch. Without those files, create the files of Parts 2 and 3 by hand, then run `selftest.sh`, `test_tools.sh`, `e2e.sh` in the state folder and `.claude/hooks/test-hooks.sh ../state` in the code folder.
 
 ---
 
 # Part 1: how the team works
+
+## What is new in 3.5.1
+
+**A repair of safety.** The owner's answer to a question about the main branch is recorded with a fixed yes or no (`--given yes|no`), and only a yes opens one merge. In 3.5 a no in other words than "no", "not", "nein" or "wait" opened the branch. An answer that 3.5 recorded opens nothing: the owner is asked once more.
+
+**A repair of speed.** After a very large merge, the list of duties and each save read the same files again and again. Each is now read once; the answers are the same.
 
 ## What is new in 3.5
 
@@ -3077,7 +3083,7 @@ exit 0
 ## `.claude/kit-version`
 
 ```
-3.5
+3.5.1
 ```
 
 ## `.claude/settings.json`
@@ -3382,7 +3388,7 @@ Load `task-loop`. You act in steps 1, 7 and 8, you route hand-overs, and only yo
 5. **Give a builder its next card in the same turn it hands one over.** Never hold ready work behind another card: when the lane's reviewer is busy, a free reviewer of the other lane takes it. "A builder is free while a task is ready" must be false when your turn ends.
 6. Record your own status. Save.
 
-`OWED route` and `OWED main` print their command; closing a card sends each document owner its `assign`. Before `OWED main`, if the project has `qa`, send it an `assign` and wait for its pass. The owner's yes to a merge into the main branch is a recorded question with `--about main` and its answer: one yes opens one merge, and the guard asks for it.
+`OWED route` and `OWED main` print their command; closing a card sends each document owner its `assign`. Before `OWED main`, if the project has `qa`, send it an `assign` and wait for its pass. The owner's yes to a merge into the main branch is a recorded question with `--about main` and its answer with `--given yes|no`: one yes opens one merge, and the guard asks for it.
 
 **Other owed lines.** `approach`: two failed rounds on a card that started under an earlier version. Do not send it back for more patches: change the design, the split or the builder, and record it with `team.py decide`. On every other card the tool asks its builder for a new design; a decision of yours on the task stands in its place. `upgrade`: a rule that was missed again after it was written: make it a part of the tool (see `LESSONS.md`) or retire it. `urgent`: nobody began an urgent card and no other role is free. `publish`: the health page did not go out: send it with the command it prints. `join`: a task is recorded as merged and the development branch does not hold it (the branch was set back): the merge role puts it there again, or you record why it stays off, with the command the line prints. `main` may name a test that ran nowhere, or a place without a run: get that run, or record the decision it prints. `PLACES` names the runs that are still missing before the main branch. `plan`: correct the card, or send it to the product manager as an `assign` with `--ref for=plan`; a follow-up card (`NN-f1`, written by a reviewer's `--follow-up`) is planned like any task, and small ones are batched into one. `unblock`: clear it from the records and wake that chat. `STALLED`: stop repeating; change the approach, or put one question to the owner. `WAITS FOR A PERSON` lines are shown, not owed: do not answer them yourself; put the first one to the owner first, it holds the most tasks. `HOLDS BACK` names the cards with the most tasks behind them: clear them before anything else. `ROWS` counts what waits at each step for each role: read it before you assign. `DRY` names who runs out of work: get the next lists final. `THE BRANCH <name> MOVED` says that the main branch gained or lost tasks without a word of the owner on record: when nobody on the team knows of it, ask the owner; then run the command it prints (`team.py landed coordinator --seen <tip>`).
 
@@ -3495,7 +3501,7 @@ Nothing is handed to another role until the goal is agreed; the tool refuses an 
 2. Read all of it: the whole details file and every line of the task list. Note what is unclear, what contradicts, what is missing, what looks too large.
 3. Discuss with the owner until you can say the goal back in your own words, with the merge policy that `team.py read` prints. Record it: `--understanding "goal; what is in; what is out; who uses it; open risks"`. Show it to the owner and record the answer in the owner's words: `--agreed "..."`.
 4. Send the product manager one `assign` with `--ref for=plan`: the vision, components, requirements and a task plan. A plan the owner keeps is imported first as it is, one or more files or a folder with one file for each task: `python3 ../state/import_plan.py coordinator <file or folder> --dry-run`, then without. Fields the tool does not know stay on the card under `extra`; `--update` changes the named fields of cards that exist. The product manager corrects the plan and reports it with an `info` message.
-5. Detail only the next five tasks or so; later tasks stay one line each. Every task gets an id, a goal true only for that task, its needs, the files it holds, its requirement, what it provides, and what it uses (`--uses none` when nothing): the shared scheduler checks `--uses` and the configured dependency rule. By default a need must be Done. When earlier starts are enabled, follow the base commit printed by the engine. If the project has `infra` or `qa`, send each one `assign`: `infra` names what the runtime must provide; `qa` writes the test plan.
+5. Detail only the next five tasks or so; later tasks stay one line each. Every task gets an id, a goal true only for that task, its needs, the files it holds, its requirement, what it provides, and what it uses (`--uses none` when nothing): the shared scheduler checks `--uses` and the configured dependency rule. By default a need must be Done. When earlier starts are enabled, follow the base commit printed by the engine. If the project has `infra` or `qa`, send each one `assign`: `infra` names what the runtime must provide; `qa` writes the test plan. Where faults are reported, or several roles ask the same questions about the code, propose an `investigator` to the owner: it finds the cause with a test that fails, and repairs nothing (`team.py role coordinator --name investigator --model opus`; for Codex an available model ID).
 6. Run `team.py plan` (`--all` names every task) and `team.py arch coordinator --root .` until no blocker is left. Scope changes go to the owner as one question. `team.py doctor` names what the install lacks.
    The checks are settings that you record: the commands of the short and the full check (`checks.quick`, `checks.full`), and the ways of a user through the product (`checks.journeys`), each with the files that can break it and the command that walks it. Ask `qa` for the ways, or the product manager; take a new one in when a task adds it. Without them no join asks for a walk. `team.py setting coordinator --key checks.journeys --value '{"<name>": {"paths": ["<files>"], "run": "<command>"}}'`.
 7. Show the owner the plan in a few lines: the tasks, the order, what `SHAPE` says about a second builder, what needs the owner. Record the answer: `--plan-agreed "..."`. Only now can a task start.
@@ -3734,7 +3740,7 @@ If any check fails, do not merge. Send the coordinator a `blocker` that names th
    When the run fails for several tasks together, record it (`--result fail`) and run `team.py candidate <role>` again: it takes one task at a time, the smallest change first, and each one that is green alone moves `<DEV>` before the next. A task that fails alone goes back to its builder by your record: `team.py checked <role> NN --commit <candidate> --result fail --command full --minutes N --run "<facts>" --body "<the last lines of the run>"`. A run that was `NOT A RESULT` (`--result void`) returns nothing: run it again.
 <!-- unless local -->   When the code host takes no push to `<DEV>` (a protected branch, a merge queue of its own), merge each pull request there. The host's own check of the merged result counts: record it with `--run "commit=<merge commit>|host=<the code host>"`, then record the merge: `team.py landed <role> NN --branch <DEV> --pr N --commit <merge commit>`.
 <!-- /unless local -->3. Hand the card back while you still hold it (with the scheduler on, the record of the merge closed it and this step falls away): `team.py finish merger --task NN --result done --subject "merged pull request N" --ref pr=N --ref commit=<head of the pull request> --well "..."`. `--ref commit=` is always the head of the pull request; the merge commit goes in `team.py landed`.
-4. Into the main branch: without a code host the owner moves it by hand (`team.py cycle` prints the command), and the next save of the coordinator records it. <!-- unless local -->With a code host, when the coordinator's `assign` asks for it, open the pull request from the development branch (ready, not draft). When `main_after` is `task`, merge it and record: `team.py landed merger NN --branch <main branch> --pr N --commit <merge commit>`. Otherwise, or when the code host asks for the owner's approval, send the coordinator an `escalation` with `--need "the owner's approval of pull request N into the main branch"`; only the coordinator asks the owner, and records the question with `--about main` and the answer; the guard lets the merge through when that yes stands in the records. Then merge, then record it with the owner's words: `team.py landed merger NN --branch <main branch> --pr N --commit <merge commit> --owner-said "<the owner's words, or the approval on the host>"`. You hold no card then: report with `team.py send merger --to coordinator --type info --task NN --subject "task NN is on the main branch" --ref pr=N --ref commit=<head of the pull request>`.<!-- /unless local -->
+4. Into the main branch: without a code host the owner moves it by hand (`team.py cycle` prints the command), and the next save of the coordinator records it. <!-- unless local -->With a code host, when the coordinator's `assign` asks for it, open the pull request from the development branch (ready, not draft). When `main_after` is `task`, merge it and record: `team.py landed merger NN --branch <main branch> --pr N --commit <merge commit>`. Otherwise, or when the code host asks for the owner's approval, send the coordinator an `escalation` with `--need "the owner's approval of pull request N into the main branch"`; only the coordinator asks the owner, and records the question with `--about main` and the answer with `--given yes|no`; the guard lets the merge through when that yes stands in the records. Then merge, then record it with the owner's words: `team.py landed merger NN --branch <main branch> --pr N --commit <merge commit> --owner-said "<the owner's words, or the approval on the host>"`. You hold no card then: report with `team.py send merger --to coordinator --type info --task NN --subject "task NN is on the main branch" --ref pr=N --ref commit=<head of the pull request>`.<!-- /unless local -->
    <!-- unless local -->When the main branch was moved without you, your next save reads it from git and writes the missing records itself (`READ FROM GIT ...`), also after a squash or a rebase, and it takes out what was reverted there. Where git cannot tell, it says `DELIVERY NOT KNOWN NN` with the command: look at the main branch, and when it holds the task, record it with the owner's words.<!-- /unless local -->
 5. If the merge is refused by the host or by a permission check, do not retry and do not ask another role to do it: send the coordinator a `blocker` with the exact message.
 
@@ -9341,7 +9347,7 @@ def events():
 
 # An except that neither raises nor calls anything says nothing. These are kept on purpose, each named in ARCHITECTURE.md section 5:
 # the function's answer for "cannot be read" is its meaning, and the caller says it.
-KEPT = {("team_fence", "cards_in"), ("team_author", "by_hand"), ("team_core", "read_time"), ("team_access", "invited"), ("team_meter", "entry_of"), ("team_meter", "load_mark"), ("team_trouble", "seen"), ("team_host", "log"), ("team_arch", "violations"), ("team_rules", "check_one"), ("team_settings", "pattern"),
+KEPT = {("team_fence", "cards_in"), ("team_author", "by_hand"), ("team_core", "read_time"), ("team_access", "invited"), ("team_meter", "entry_of"), ("team_meter", "logs_in"), ("team_meter", "load_mark"), ("team_trouble", "seen"), ("team_host", "log"), ("team_arch", "violations"), ("team_rules", "check_one"), ("team_settings", "pattern"),
         ("team_settings", "cmd_setting"), ("team_roles", "git"), ("team_land", "whole"),
         ("team_only", "programs_in"), ("team_only", "not_asked"), ("team_only", "take_away"), ("team_programs", "born"), ("team_programs", "in_group"), ("team_programs", "carries"), ("team_undo", "cut_off")}   # a process that ended or is another user's; a removal that failed is what it returns
 QUIET_TYPES = ("ProcessLookupError", "PermissionError", "BrokenPipeError")   # the program has ended, or belongs to another user; the reader closed
@@ -13538,6 +13544,7 @@ unlocked() {
   done
 }
 commit_all() { unlocked add -A; git diff --cached --quiet || unlocked commit -q -m "$1" 2>/dev/null || git diff --cached --quiet || unlocked commit -q -m "$1"; }   # another save of this folder may have made the commit a moment ago
+keep_set() { [ "$(git config --get "$1" || true)" = "$2" ] || git config "$1" "$2"; }   # written only when it differs: a closed place of work lets nobody write the settings of git
 save_log() { if [ -f .unsaved ]; then wc -l < .unsaved | tr -d ' '; else echo 0; fi; }   # how many commands are not shared yet
 stay() { echo "NOT SHARED: $1 Your records are saved on this computer only. ${2:-Run this again.}"; exit 1; }
 cannot_reach() {   # the server is asked once more, only to say what is wrong
@@ -13636,9 +13643,9 @@ main() {
   trap gate_leave EXIT; trap 'exit 130' INT TERM HUP
   OWED="$(git rev-parse --git-path kit-wakes)"; HALF="$(git rev-parse --git-path kit-run-again)"
   gate_folder "$(git rev-parse --git-path kit-saving)"   # before the first look at the records: two saves of one folder go one after the other from here on
-  git config merge.ours.driver true     # the page is built again, so a conflict in it is never kept
+  keep_set merge.ours.driver true     # the page is built again, so a conflict in it is never kept
   unlocked rm -q --cached --ignore-unmatch BOARD.md board.json 2>/dev/null || true   # a copy from before 3.1 still tracks them
-  git config merge.teamdocs.driver "python3 team_merge.py %O %A %B %P"   # two roles write one record file at once: the entries of both are kept
+  keep_set merge.teamdocs.driver "python3 team_merge.py %O %A %B %P"   # two roles write one record file at once: the entries of both are kept
   if [ "$MSG" = --remake ]; then
     MSG="records made again"; git fetch -q origin "$REMOTE" 2>/dev/null || cannot_reach
     replay "The shared copy is taken, and your commands that are not shared yet run again on it."
@@ -13866,7 +13873,7 @@ def parser():
     add("runway", cmd_runway, role=False)
     add("ready", cmd_ready, ("--topic", {"help": "one row of the list; without it the whole list is shown"}), ("--field", {"action": "append", "default": [], "metavar": "NAME=VALUE", "help": "one field of the answer; may be given many times"}),
         ("--name", {"help": "which one, for a topic with many entries"}), ("--not-needed", {"metavar": "WHY", "help": "why this project does without it"}), ("--owner-said", {"help": "the owner's words"}))
-    add("usage", cmd_usage, role=False)
+    add("usage", cmd_usage, ("--read", {"metavar": "ROLE"}), role=False)
     add("interface", cmd_interface, "task", ("--commit", {"required": True}), ("--files", {"required": True, "help": "the files that hold names, types, tables and test doubles: <path>,<path>"}))
     add("interface-read", cmd_interface_read, "task", ("--result", {"required": True, "choices": ["pass", "gaps"]}), ("--text", {"required": True}))
     add("part", cmd_part, "task", ("--done", {"help": "what is done"}), ("--left", {"help": "what is left"}), ("--give", {"help": "the part that another pair of hands can take"}), ("--files", {"help": "the files of that part alone: <path>,<path>"}),
@@ -16038,7 +16045,7 @@ def write_card(role, old, new, given=None, owner_said=None, by=None, entries=Non
         for told in emit("starts", new):   # what the start holds up, said by the part that knows the order of work
             print(told, end="")
     if any(entry.get("move") == "pickup" for entry, _ in entries) and role == new["held_by"]:
-        new["begun"] = {"by": role, "at": now()}
+        new["begun"] = begins(role)
     elif old and new["held_by"] != old["held_by"]:   # whoever makes the change: the next holder has not begun
         new["begun"] = {}
     new["updated"] = now()
@@ -16048,6 +16055,12 @@ def write_card(role, old, new, given=None, owner_said=None, by=None, entries=Non
     return entries[-1][0]
 
 
+def begins(role):
+    """Who began, and when: to the minute for a reader, to the second for a comparison with the clock of git."""
+    from datetime import datetime, timezone
+    return {"by": role, "at": now(), "second": int(datetime.now(timezone.utc).timestamp())}
+
+
 def begin(role, task):
     """The role that holds a card has started the work of its present step. Written by team.py start, and by every record that
     proves work anyway (a status on the task, a verified point, a check run)."""
@@ -16055,7 +16068,7 @@ def begin(role, task):
     card = load(path) if path.exists() else {}
     if card.get("held_by") != role or role == HUB or card.get("begun") or card["status"] == "Specified" or over(card):
         return False
-    write_card(role, card, {**card, "begun": {"by": role, "at": now()}}, line=False)
+    write_card(role, card, {**card, "begun": begins(role)}, line=False)
     journal(role, "begin", task=task, step=card["step"])
     return True
 
@@ -17677,6 +17690,7 @@ if __name__ == "__main__":   # asked by checks.sh: where <kind> | run <kind> <co
 compared with the branch as it is now. A later accepted task may change the same lines, and so may any commit made by hand: a line that was
 changed still stands. Only a line that was taken out with nothing like it in its place is gone. The work is taken back when nothing of it
 is left; when a part that counts (from a QUARTER on, a whole file, or a test) is gone, nobody can tell, and a person looks."""
+import functools
 import re
 import subprocess
 from collections import Counter
@@ -17719,11 +17733,14 @@ def lines_of(text):
     return out
 
 
+READ = {}   # {the name git gives a content: its Lines}, for this run: a name stands for one content for ever, and nobody changes these Lines
+
+
 def contents(root, blobs):
     """{the mode and number of a file: its Lines}, read in one call, or None when git did not give them all. A file that is no text counts as one line."""
-    names, out = sorted({b[6:] for b in blobs if set(b[6:]) != {"0"} and not b.startswith("160000")}), {}
+    names, out = sorted({b[6:] for b in blobs if set(b[6:]) != {"0"} and not b.startswith("160000")} - READ.keys()), {}
     data = subprocess.run(["git", "-C", root, "cat-file", "--batch"], input="".join(f"{n}\n" for n in names).encode(), stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout if names else b""
-    at, texts = 0, {}
+    at, texts = 0, READ
     for name in names:
         end = data.find(b"\n", at)
         head = data[at:end].split()
@@ -17786,9 +17803,15 @@ def added(counters):
     return total
 
 
+@functools.lru_cache(maxsize=None)
+def asserting(line):
+    """Does this line assert something? A comment asserts nothing. Asked once for each line: the same lines come back for every open task."""
+    return bool(ASSERTS.search(line)) and not COMMENT.match(line)
+
+
 def says(lines):
-    """How many of these lines assert something; a comment asserts nothing."""
-    return sum(n for line, n in lines.items() if ASSERTS.search(line) and not silent(Counter([line])))
+    """How many of these lines assert something."""
+    return sum(n for line, n in lines.items() if asserting(line))
 
 
 def taken_out(gone, came):
@@ -17883,7 +17906,7 @@ def fates(root, tip, merged, own):
         group = [c for c in after if c not in known]   # what the group did, before a later merge brought it in
         known.update({one[0]: one for one in (changes(whole(root, "log", "--no-walk=unsorted", *RAW, FORM, *group)) if group else [])})
         since = [known[c] for c in after if c in known]
-        later = [(c, whose(c, parents), {p: v for p, v in f.items() if p in files}, f) for c, parents, f in since if any(p in files for p in f)]
+        later = [(c, whose(c, parents), {p: v for p, v in f.items() if p in files}, f) for c, parents, f in since if not files.keys().isdisjoint(f)]
         owner = next((w for _, w, _, _ in later), "")
         if owner and all(held(p, v[0]) for p, v in files.items()):
             out[task] = (REPLACED, f"task {owner}, which was accepted later, put its files back as they were before it")
@@ -18265,7 +18288,7 @@ PROTOCOL = {
 }
 TYPES, RESULTS = list(PROTOCOL), ["done", "PASS", "NOT PASS"]
 HUB = "coordinator"
-HUB_FILES = {"team_access.py", "team_ready.py", "team_needs.py", "team_meter.py", "team_links.py", "team_release.py", "team_face.py", "team_interface.py", "team_help.py", "team_early.py", "team_weight.py", "team_author.py", "team_define.py", "team_sure.py", "team_exam.py", "team_cases.py", "team_limits.py", "team_fence.py", "team_qa.py", "team_repeat.py", "team_except.py", "team_impact.py", "team_input.py", "team_bug.py", "team_known.py", "team_proven.py", "team_trouble.py", "test_borrowed.py", "test_agents.py", "team_deadline.py", "test_finish.py", "test_ready.py", "test_waits.py", "test_dependencies.py", "test_role_access.py", "check_arch.py", "check_safe.py", "team_checks.py", "team_local.py", "team_copies.py", "team_only.py", "team_shell.py", "project.md", "VERSION", "team_intake.py", "lessons.jsonl", "lessons-refused.jsonl", "decisions.jsonl", "config.json", "team.py", "team_core.py", "team_rules.py", "team_cards.py", "team_life.py", "team_sched.py", "team_land.py", "team_proof.py", "team_inbox.py", "team_depth.py", "team_speed.py", "team_chart.py", "team_plan.py", "team_flow.py", "team_loop.py", "team_view.py", "team_hist.py", "team_load.py", "team_queue.py", "team_rest.py", "team_start.py", "team_undo.py", "team_programs.py", "team_prove.py", "team_probes.py", "team_stand.py", "team_design.py", "team_place.py", "team_journey.py", "team_batch.py", "team_owed.py", "team_content.py", "test_outside.py", "test_busy.sh", "team_joined.py", "team_carry.py", "team_main.py", "team_ran.py", "team_retract.py", "team_ci.py", "team_pace.py", "team_lists.py", "team_slots.py", "team_host.py", "team_fresh.py", "team_papers.py", "team_short.py", "team_tests.py", "team_still.py", "team_effect.py", "team_permit.py", "team_top.py", "test_top.py", "test_size.py", "test_prove.py", "team_train.py", "team_route.py", "team_even.py", "team_due.py", "team_awake.py", "team_stack.py", "team_shared.py", "team_runway.py", "test_saves.py", "team_brief.py", "team_send.py", "team_arch.py", "team_owner.py", "team_gate.py", "team_dash.py", "team_facts.py", "team_page.py", "team_check.py", "team_merge.py", "team_bulk.py", "team_doctor.py", "speed.sh", "CHECKSUMS", "import_plan.py", "import_read.py", "checks.sh", "gate.sh", "limits.sh", "test_tools.sh", "e2e.sh", "selftest.sh", "attack.sh", "states.py", "sync.sh", "run.sh", ".gitattributes", ".gitignore", "README.md", "team_agent.py", "team_board.py", "team_docs.py", "team_evid.py", "team_gap.py", "team_kept.py", "team_earlier.py", "team_ahead.py", "team_reach.py", "team_room.py", "team_project.py", "team_roles.py", "team_settings.py"}
+HUB_FILES = {"test_mainword.py", "team_access.py", "team_ready.py", "team_needs.py", "team_meter.py", "team_links.py", "team_release.py", "team_face.py", "team_interface.py", "team_help.py", "team_early.py", "team_weight.py", "team_author.py", "team_define.py", "team_sure.py", "team_exam.py", "team_cases.py", "team_limits.py", "team_fence.py", "team_qa.py", "team_repeat.py", "team_except.py", "team_impact.py", "team_input.py", "team_bug.py", "team_known.py", "team_proven.py", "team_trouble.py", "test_borrowed.py", "test_agents.py", "team_deadline.py", "test_finish.py", "test_ready.py", "test_waits.py", "test_dependencies.py", "test_role_access.py", "check_arch.py", "check_safe.py", "team_checks.py", "team_local.py", "team_copies.py", "team_only.py", "team_shell.py", "project.md", "VERSION", "team_intake.py", "lessons.jsonl", "lessons-refused.jsonl", "decisions.jsonl", "config.json", "team.py", "team_core.py", "team_rules.py", "team_cards.py", "team_life.py", "team_sched.py", "team_land.py", "team_proof.py", "team_inbox.py", "team_depth.py", "team_speed.py", "team_chart.py", "team_plan.py", "team_flow.py", "team_loop.py", "team_view.py", "team_hist.py", "team_load.py", "team_queue.py", "team_rest.py", "team_start.py", "team_undo.py", "team_programs.py", "team_prove.py", "team_probes.py", "team_stand.py", "team_design.py", "team_place.py", "team_journey.py", "team_batch.py", "team_owed.py", "team_content.py", "test_outside.py", "test_busy.sh", "team_joined.py", "team_carry.py", "team_main.py", "team_ran.py", "team_retract.py", "team_ci.py", "team_pace.py", "team_lists.py", "team_slots.py", "team_host.py", "team_fresh.py", "team_papers.py", "team_short.py", "team_tests.py", "team_still.py", "team_effect.py", "team_permit.py", "team_top.py", "test_top.py", "test_size.py", "test_prove.py", "team_train.py", "team_route.py", "team_even.py", "team_due.py", "team_awake.py", "team_stack.py", "team_shared.py", "team_runway.py", "test_saves.py", "team_brief.py", "team_send.py", "team_arch.py", "team_owner.py", "team_gate.py", "team_dash.py", "team_facts.py", "team_page.py", "team_check.py", "team_merge.py", "team_bulk.py", "team_doctor.py", "speed.sh", "CHECKSUMS", "import_plan.py", "import_read.py", "checks.sh", "gate.sh", "limits.sh", "test_tools.sh", "e2e.sh", "selftest.sh", "attack.sh", "states.py", "sync.sh", "run.sh", ".gitattributes", ".gitignore", "README.md", "team_agent.py", "team_board.py", "team_docs.py", "team_evid.py", "team_gap.py", "team_kept.py", "team_earlier.py", "team_ahead.py", "team_reach.py", "team_room.py", "team_project.py", "team_roles.py", "team_settings.py"}
 STATUS_KEYS = ["role", "task", "step", "doing", "next", "blocked", "needs_coordinator", "updated"]
 CARD_KEYS = ["task", "title", "status", "step", "held_by", "next", "blocked", "updated"]
 STALE_AFTER = timedelta(hours=24)
@@ -22035,7 +22058,7 @@ def merge_stops(facts, number, state, base_of):
         return "=the guard could not learn from the code host into which branch pull request %s goes, so run the merge again when it answers" % number
     if base == facts["main"] and not facts["main_yes"]:
         return ("=pull request %s goes into %s, and no word of the owner for that stands in the records. The coordinator asks: team.py owner coordinator --ask \"May the finished work go into %s?\" "
-                "--recommend \"...\" --default \"it waits\" --about main") % (number, base, base)
+                "--recommend \"...\" --default \"it waits\" --about main, and records the answer with --given yes|no") % (number, base, base)
     return ""
 
 
@@ -27423,10 +27446,18 @@ def number(value):
     return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else 0
 
 
+def logs_in(place, pattern):
+    """The logs below this folder; none where it does not exist. A folder that this program may not open is an OSError: never taken for an empty one."""
+    try:
+        os.scandir(place).close()
+    except (FileNotFoundError, NotADirectoryError):
+        return []
+    return sorted(place.rglob(pattern))
+
+
 def claude_logs(home, here):
     """The logs of the chats of this folder: the product names their folder after it. A helper's log lies below its chat's."""
-    place = PLACES["claude"](home) / "projects" / re.sub(r"[^A-Za-z0-9]", "-", here)
-    return sorted(place.rglob("*.jsonl")) if place.is_dir() else []
+    return logs_in(PLACES["claude"](home) / "projects" / re.sub(r"[^A-Za-z0-9]", "-", here), "*.jsonl")
 
 
 def claude_line(entry, log):
@@ -27443,8 +27474,7 @@ def claude_line(entry, log):
 
 
 def codex_logs(home, here):
-    place = PLACES["codex"](home) / "sessions"
-    return sorted(place.rglob("rollout-*.jsonl")) if place.is_dir() else []
+    return logs_in(PLACES["codex"](home) / "sessions", "rollout-*.jsonl")
 
 
 def codex_line(entry, log):
@@ -27509,8 +27539,10 @@ def read_on(path, log, reader, belongs, here, left):
     return end
 
 
-def measure(role):
-    """Read what is new in the logs of this folder and record the sums of this role, when they changed."""
+def measure(role, outside=False):
+    """Read what is new in the logs of this folder and record the sums of this role, when they changed. A closed place of work may not open the logs of
+    the chats, and need not: its launcher, which stands outside, reads them after each turn (outside: the sums go to the mark of this computer alone,
+    and no record is touched), and the next save records what stands there."""
     here, name = os.path.realpath(code_folder(None) or ROOT), f"usage/{role}.json"
     marks, place = load_mark(ROOT / MARK), hashlib.sha256(f"{platform.node()} {here}".encode()).hexdigest()[:12]
     old = load(ROOT / name) if (ROOT / name).exists() else {"role": role, "places": {}}
@@ -27520,7 +27552,12 @@ def measure(role):
         marks = {"role": role, "folder": here, "logs": {}, "base": old["places"].get(place, {})}
     left, closed = MOST, []
     for logs, reader, belongs in READERS.values():
-        for file in logs(Path.home(), here):
+        try:
+            files = logs(Path.home(), here)
+        except OSError as exc:
+            closed += [] if marks.get("outside") else [str(exc.filename)]
+            continue
+        for file in files:
             log = marks["logs"].get(str(file)) or {"at": 0, "models": {}}
             try:
                 if late:   # read once to its end, for the point from which on it counts
@@ -27533,7 +27570,10 @@ def measure(role):
                 continue
             marks["logs"][str(file)] = log
     marks["closed"] = len(closed)
-    if json.dumps(marks, sort_keys=True) == before:
+    if outside:
+        marks["outside"] = True
+        return put(MARK, json.dumps(marks))
+    if json.dumps(marks, sort_keys=True) == before and not marks.get("outside"):
         return
     put(MARK, json.dumps(marks))
     sums = {m: list(seen) for m, seen in marks["base"].items()}
@@ -27590,7 +27630,13 @@ def usage_rows():
 
 
 def cmd_usage(a):
-    """The tokens each agent used in this project, by the model that answered, and what they cost at the prices the owner recorded."""
+    """The tokens each agent used in this project, by the model that answered, and what they cost at the prices the owner recorded. --read: the launcher of
+    a role counts its chats from outside their closed place of work; the next save of the role records it."""
+    if a.read:
+        if not (ROOT / ".role").is_file() or (ROOT / ".role").read_text().strip() != a.read:
+            raise Refused(f"This folder does not hold the role {a.read}: its chats are counted from its own folder")
+        measure(a.read, outside=True)
+        return print(f"The chats of {a.read} are counted up to now. Its next save records it")
     rows = used()
     for record in [load(p) for p in sorted((ROOT / "usage").glob("*.json"))]:
         if record.get("closed"):
@@ -27612,7 +27658,9 @@ def cmd_usage(a):
 def line():
     """One line for the first part of the page."""
     rows = used()
-    return f"{sum(sum(s) for _, _, s in rows):,} tokens by {len({r for r, _, _ in rows})} agents; {money(rows)}" if rows else "Nothing is measured yet"
+    shut = [r["role"] for r in (load(p) for p in sorted((ROOT / "usage").glob("*.json"))) if r.get("closed")]
+    lack = f"; not counted in full: {', '.join(shut)}, whose logs may not be read from there" if shut else ""
+    return f"{sum(sum(s) for _, _, s in rows):,} tokens by {len({r for r, _, _ in rows})} agents; {money(rows)}{lack}" if rows or lack else "Nothing is measured yet"
 
 
 def prices_setting(names, value):
@@ -28398,11 +28446,11 @@ def cmd_owner(a):
             raise Refused("Give the id of a recorded question and --text with the owner's own words")
         if (ROOT / f"owner/{a.answer}--answer.json").exists():
             raise Refused(f"Question {a.answer} already has an answer. A new question gets a new record")
-        permit = load(ROOT / f"owner/{a.answer}.json").get("permit")
-        if bool(permit) != bool(a.given):
-            raise Refused(f"Question {a.answer} asks for a permission: say whether the owner gave it, --given yes|no, beside the owner's words" if permit else
-                          f"--given belongs to a question for a permission, and {a.answer} is none")
         asked = load(ROOT / f"owner/{a.answer}.json")
+        permit = asked.get("permit") or asked.get("about") == "main"   # what opens something is a fixed yes or no: the owner's words are kept beside it and never read for it
+        if bool(permit) != bool(a.given):
+            raise Refused(f"Question {a.answer} asks for {'a permission' if asked.get('permit') else 'the main branch'}: say whether the owner gave it, --given yes|no, beside the owner's words" if permit else
+                          f"--given belongs to a question for a permission or about the main branch, and {a.answer} is none")
         what = next(iter(emit("sensitive", asked)), "") if a.given != "no" else ""   # a no needs no proof: it opens nothing
         who = next(iter(emit("typed", HUB, a.text, what, asked.get("time", "")) if what else emit("origin", HUB, a.text, asked.get("time", ""))), None)
         answer = {"id": a.answer, "text": a.text, "time": now(), **({"given": a.given} if permit else {}), **({"origin": who} if who else {})}
@@ -32207,12 +32255,13 @@ def ci_prefix(cfg):
 
 
 def main_yes(main):
-    """Did the owner answer a question about the main branch after the last merge into it? One word opens one merge."""
+    """Did the owner say yes to a question about the main branch after the last merge into it? One yes opens one merge.
+    Only the fixed field counts: an answer without it, as versions before 3.5.1 wrote it, opens nothing, whatever its words."""
     from team_core import load
     last = max((load(p).get("time", "") for p in (ROOT / "landed").glob(f"*--{main.replace('/', '_')}.json")), default="")
     asked = [load(p) for p in (ROOT / "owner").glob("Q*.json") if "--" not in p.name] if (ROOT / "owner").is_dir() else []
     said = [load(p) for q in asked if q.get("about") == "main" for p in [ROOT / f"owner/{q['id']}--answer.json"] if p.exists()]
-    return any(not s.get("default_stands") and s.get("time", "") >= last and not re.match(r"(?i)\s*(no|not|nein|wait)\b", s.get("text", "")) for s in said)
+    return any(not s.get("default_stands") and s.get("time", "") >= last and s.get("given") == "yes" for s in said)
 
 
 def hook_facts(role):
@@ -35308,6 +35357,7 @@ def cmd_still(a):
 """What a role expected, how sure it was, and whether it was right. The expectation is written down before the work; the hand-over says what happened, how sure the role is, on which facts, what it could not look at,
 and which one fact would change its mind. Being sure proves nothing: the verdict of the other role decides. The tool compares the two, and a role that is often sure and wrong gets one task at a time."""
 import re
+from datetime import datetime, timezone
 
 from team_core import HUB, ROOT, Refused, dump, journal, lines_of, load, new_id, now, on, read_time, records
 from team_define import must
@@ -35378,14 +35428,21 @@ def knows(a, card):
     return {**given, "facts": facts, "expected": was["text"] if was else "", **({"expected_id": was["id"]} if was else {})}
 
 
+def second_of(rid):
+    """The second in which a record was made: its id begins with it (new_id)."""
+    return datetime.strptime(rid[:16], "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc).timestamp()
+
+
 def too_late(was, card, commit):
-    """True when the expectation was written after the first commit of this work: the clock of git says so, to the minute."""
-    root, begun = repository(None), read_time((card.get("begun") or {}).get("at") or "")
-    if not was or not root or not commit or not begun or read_time(was["time"]) is None or builder_of(card) != was["role"]:
+    """True when the expectation was written after the first commit of this work, to the second. Of a start that an older version wrote only the minute is known:
+    a commit of that minute may be older than the start, and proves nothing."""
+    root, begun = repository(None), card.get("begun") or {}
+    at = read_time(begun.get("at") or "")
+    if not was or not root or not commit or not at or builder_of(card) != was["role"]:
         return False
-    since = max([begun, *(read_time(m["time"]) for m in thread(card["task"]) if m["type"] == "handover" and m["from"] == was["role"] and read_time(m["time"]))])
-    made = [int(t) for t in (git(root, "log", "--format=%ct", "-n", "50", f"--since={int(since.timestamp()) - 1}", commit) or "").split() if int(t) > since.timestamp()]   # in the same second nobody can tell which came first
-    return bool(made) and read_time(was["time"]).timestamp() > min(made)
+    since = max([begun.get("second") or at.timestamp() + 59, *(second_of(m["id"]) for m in thread(card["task"]) if m["type"] == "handover" and m["from"] == was["role"])])
+    made = [int(t) for t in (git(root, "log", "--format=%ct", "-n", "50", f"--since={int(since) - 1}", commit) or "").split() if int(t) > since]   # in the same second nobody can tell which came first
+    return bool(made) and second_of(was["id"]) > min(made)
 
 
 def outcomes():
@@ -37952,8 +38009,8 @@ class Finish(Team):
             raise SystemExit(f"team.py {' '.join(words)} broke:\n{done.stderr[-2000:]}")
         return done.stdout + done.stderr
 
-    def git(self, *words):
-        return subprocess.run(["git", "-C", str(self.code), "-c", "user.name=t", "-c", "user.email=t@example.com", *words], check=True, capture_output=True, text=True).stdout.strip()
+    def git(self, *words, env=None):
+        return subprocess.run(["git", "-C", str(self.code), "-c", "user.name=t", "-c", "user.email=t@example.com", *words], check=True, capture_output=True, text=True, env={**os.environ, **(env or {})}).stdout.strip()
 
     def commit(self, files, on=None):
         """A commit with these files; `on`: the commit it begins at. Returns its id."""
@@ -38636,7 +38693,32 @@ def sure():
     case("10: the score is there to be read", "certain and right 0 of 3" in out, out)
 
 
-CASES = {"agent": agent, "sure": sure, "exam": exam, "deadline": deadline, "proof": proof, "change": change, "author": author, "train": train, "long": long_task, "silence": silence, "needs": needs, "release": release, "writers": lists, "interface": interface, "faces": faces}
+def late():
+    """Written down before the work, or after it: compared to the second, also where the minute changes in between."""
+    t = whole("late", [("01", "none", "1")])
+    begin(t, "01", "builder-1")
+    card = t.read("tasks/01.json")
+    case("the start of a task holds its second", abs(card["begun"]["second"] - time.time()) < 60 and card["begun"]["at"].endswith("UTC"), card["begun"])
+    minute = int(time.time()) // 60 * 60 - 600
+    stamp = lambda at, form: time.strftime(form, time.gmtime(at))
+
+    def asked(start, commit, wrote, second=True):
+        t.git("commit", "-q", "--allow-empty", "-m", f"work at {commit}", env={"GIT_COMMITTER_DATE": f"{minute + commit} +0000"})
+        now = {**card, "begun": {"by": "builder-1", "at": stamp(minute + start, "%Y-%m-%d %H:%M UTC"), **({"second": minute + start} if second else {})}}
+        was = {"id": stamp(minute + wrote, "%Y%m%dT%H%M%SZ") + "-builder-1-aaaa", "role": "builder-1", "time": stamp(minute + wrote, "%Y-%m-%d %H:%M UTC")}
+        out = subprocess.run([sys.executable, "-B", "-c", f"import sys; sys.path.insert(0, {str(t.at)!r}); import team, team_sure; print(team_sure.too_late({was!r}, {now!r}, {t.git('rev-parse', 'HEAD')!r}))"], cwd=t.code, capture_output=True, text=True)
+        t.git("reset", "-q", "--hard", "HEAD~1")
+        return (out.stdout + out.stderr).strip()
+    for name, want, got in (
+            ("a commit from before the start, and the minute changes before the expectation: not late", "False", asked(40, 30, 61)),
+            ("a commit after the start and the expectation after it, all in one minute: late", "True", asked(10, 20, 30)),
+            ("the expectation before the first commit, in one minute: not late", "False", asked(10, 20, 15)),
+            ("a start that an older version wrote, with a commit of that minute: nobody can tell, so not late", "False", asked(10, 30, 70, second=False)),
+            ("... and with a commit of the next minute before the expectation: late", "True", asked(10, 70, 90, second=False))):
+        case(f"11: {name}", got == want, got)
+
+
+CASES = {"late": late, "agent": agent, "sure": sure, "exam": exam, "deadline": deadline, "proof": proof, "change": change, "author": author, "train": train, "long": long_task, "silence": silence, "needs": needs, "release": release, "writers": lists, "interface": interface, "faces": faces}
 
 if __name__ == "__main__":
     test_outside.block()
@@ -38644,6 +38726,78 @@ if __name__ == "__main__":
         for word, run in CASES.items():
             if len(sys.argv) < 2 or sys.argv[1] in word:
                 run()
+    finally:
+        shutil.rmtree(TMP, ignore_errors=True)
+    print(f"{RUN[0]} cases, {len(FAILED)} failed")
+    sys.exit(bool(FAILED))
+```
+
+## `test_mainword.py`
+
+```python
+#!/usr/bin/env python3
+"""The case of 3.5.1: the owner's yes for the main branch is a fixed field, and no wording of an answer opens the branch.
+Usage: python3 test_mainword.py     The case has a team of its own in a temporary folder and uses the commands of the tool."""
+import json
+import re
+import shutil
+import subprocess
+import sys
+
+from test_finish import Finish
+from test_waits import FAILED, RUN, TMP, case
+
+NO = ("Absolutely not", "Please hold off", "Don't merge yet", "Hold on", "Never", "Stop", "I would rather not", "Nope", "Negative", "Later, after the demo", "Let us discuss first", "Do not",
+      "Under no circumstances", "Nein", "No", "not now", "wait", "Maybe", "I am not sure, so no", "Yes is not my answer")
+
+
+def opens(t):
+    code = "import team, team_roles; print(team_roles.main_yes('main'))"
+    done = subprocess.run([sys.executable, "-B", "-c", code], cwd=t.at, capture_output=True, text=True)
+    return done.stdout.strip() or done.stderr[-300:]
+
+
+def ask(t, *more):
+    out = t.do("owner", "coordinator", "--ask", "May the finished work go into main?", "--recommend", "yes", "--default", "it waits", *more)
+    return (re.search(r"Question (Q\S+) recorded", out) or [out, ""])[1]
+
+
+def main():
+    t = Finish("mainword")
+    t.do("setting", "coordinator", "--key", "owner.typed", "--value", "may")
+    case("no question, no yes", opens(t) == "False")
+    q = ask(t, "--about", "main")
+    out = t.do("owner", "coordinator", "--answer", q, "--text", "yes")
+    case("an answer about the main branch without the fixed field is refused", "REFUSED" in out and "--given yes|no" in out, out)
+    case("... and it opens nothing", opens(t) == "False")
+    wrong = []
+    for text in NO:
+        out = t.do("owner", "coordinator", "--answer", q, "--text", text, "--given", "no")
+        if "REFUSED" in out or opens(t) != "False":
+            wrong.append((text, out))
+        q = ask(t, "--about", "main")
+    case(f"{len(NO)} ways of saying no open nothing", not wrong, str(wrong))
+    (t.at / f"owner/{q}--answer.json").write_text(json.dumps({"id": q, "text": "Absolutely not", "time": "2099-01-01 00:00"}))
+    case("an answer as versions before 3.5.1 wrote it, with a no in other words, opens nothing", opens(t) == "False")
+    (t.at / f"owner/{q}--answer.json").write_text(json.dumps({"id": q, "text": "yes", "time": "2099-01-01 00:00"}))
+    case("... and with a yes it opens nothing either: the owner is asked once more", opens(t) == "False")
+    (t.at / f"owner/{q}--answer.json").unlink()
+    out = t.do("owner", "coordinator", "--answer", q, "--text", "no objection, go ahead", "--given", "yes")
+    case("a yes in the fixed field opens the branch, whatever the first word is", "REFUSED" not in out and opens(t) == "True", out)
+    kept = json.loads((t.at / f"owner/{q}--answer.json").read_text())
+    case("the owner's words are kept beside the field", kept.get("given") == "yes" and kept.get("text") == "no objection, go ahead", str(kept))
+    (t.at / "landed").mkdir(exist_ok=True)
+    (t.at / "landed/01--main.json").write_text(json.dumps({"task": "01", "branch": "main", "pr": None, "commit": "a" * 40, "owner_said": "", "by": "coordinator", "time": "2099-01-02 00:00 UTC"}))
+    case("one yes opens one merge", opens(t) == "False", opens(t))
+    other = ask(t)
+    out = t.do("owner", "coordinator", "--answer", other, "--text", "blue", "--given", "yes")
+    case("the fixed field does not belong to an ordinary question", "REFUSED" in out, out)
+    case("... which is answered in words as before", "REFUSED" not in t.do("owner", "coordinator", "--answer", other, "--text", "blue"))
+
+
+if __name__ == "__main__":
+    try:
+        main()
     finally:
         shutil.rmtree(TMP, ignore_errors=True)
     print(f"{RUN[0]} cases, {len(FAILED)} failed")
@@ -39758,6 +39912,30 @@ def meter():
     os.symlink("/", log)   # what cannot be read, whoever runs this test
     out = t.t("after-join builder-1") + t.t("usage")
     case("... a log that may not be read stops no save, and it is said", "NOT COUNTED builder-1: 1" in out and record()["model-a"] == [11, 20, 30, 50], out)
+    os.remove(log)
+    save()
+    (t.at / ".role").write_text("builder-1\n")
+    shutil.move(str(sessions.parents[2]), str(t.home / "logs"))   # from here on the tools of the role may not open the folder of the logs
+    os.symlink(sessions.parents[2], sessions.parents[2])
+    was = record()
+    with open(t.home / "logs/2026/01/01/rollout-a.jsonl", "a") as f:
+        f.write(json.dumps({"type": "event_msg", "payload": {"type": "token_count", "info": {"total_token_usage": {"input_tokens": 410, "cached_input_tokens": 140, "output_tokens": 46}}}}) + "\n")
+    out = t.t("after-join builder-1") + t.t("usage")
+    case("a folder of logs that may not be opened stops no save and is never taken for an empty one", "FAULT" not in out and "Traceback" not in out and "NOT COUNTED builder-1: 1" in out and record() == was, out)
+    os.remove(sessions.parents[2])
+    shutil.move(str(t.home / "logs"), str(sessions.parents[2]))
+    record_was = (t.at / "usage/builder-1.json").read_text()
+    out = t.t("usage --read builder-1")
+    case("the launcher counts from outside, and touches no record", "are counted up to now" in out and (t.at / "usage/builder-1.json").read_text() == record_was, out)
+    shutil.move(str(sessions.parents[2]), str(t.home / "logs"))
+    os.symlink(sessions.parents[2], sessions.parents[2])
+    save()
+    want = [was["model-c"][0] + 100, 0, was["model-c"][2], was["model-c"][3] + 20]   # what stood there before was used by the other role
+    case("... and the next save, for which the logs are closed, records it", record()["model-c"] == want and record()["model-d"] == was["model-d"] and "NOT COUNTED" not in t.t("usage"), record())
+    save()
+    case("... once", record()["model-c"] == want, record())
+    case("... a role counts its own folder alone", "REFUSED" in t.do("usage", "--read", "builder-2"))
+    os.remove(t.at / ".role")
     t.t("board")
     case("The page shows the use", "What the agents used" in (t.at / "DASHBOARD.html").read_text() and "model-c" in (t.at / "DASHBOARD.html").read_text())
 
@@ -40916,13 +41094,16 @@ OUT=$(KIT_STATES_LATER=1 python3 "$HERE/states.py" 1 40 2>&1); RC=$?; check "a w
 OUT=$(python3 "$HERE/test_prove.py" 2>&1); RC=$?; check "M20: a proof on real small projects: a queue, a time limit, a stop in the middle, a patch that leaves the copy (test_prove.py)" eval 'code 0 && has "^[0-9]+ cases, 0 failed"'
 OUT=$(python3 "$HERE/test_size.py" 2>&1); RC=$?; check "3.3: three times as many finished tasks: no view asks git more often, and none does more than its share of work (test_size.py)" eval 'code 0 && has "^8 cases, 0 failed"'
 FIN="$(made)"; for W in found again exceptions impact outside bug cause known proven trouble; do python3 "$HERE/test_borrowed.py" "$W" > "$FIN/b-$W" 2>&1 || echo "failed" >> "$FIN/b-$W" & done
-for W in train change long silence needs release writers interface faces deadline proof author agent sure exam; do python3 "$HERE/test_finish.py" "$W" > "$FIN/$W" 2>&1 & done; wait   # each case has a team of its own
-for W in train change long silence needs release writers interface faces deadline proof author agent sure exam; do OUT="$(cat "$FIN/$W")"; RC=0; check "3.5: finish by a given time, the case $W (test_finish.py $W)" eval 'has "^[1-9][0-9]* cases, 0 failed"'; done
+for W in train change long silence needs release writers interface faces deadline proof author agent sure late exam; do python3 "$HERE/test_finish.py" "$W" > "$FIN/$W" 2>&1 & done; wait   # each case has a team of its own
+for W in train change long silence needs release writers interface faces deadline proof author agent sure late exam; do OUT="$(cat "$FIN/$W")"; RC=0; check "3.5: finish by a given time, the case $W (test_finish.py $W)" eval 'has "^[1-9][0-9]* cases, 0 failed"'; done
 for W in found again exceptions impact outside bug cause known proven trouble; do OUT="$(cat "$FIN/b-$W")"; RC=0; check "3.5: borrowed ideas, the case $W (test_borrowed.py $W)" eval 'has "^[1-9][0-9]* cases, 0 failed"'; done; clean "$FIN"
 OUT=$(python3 "$HERE/test_agents.py" 2>&1); RC=$?; check "3.5: the audit: a chat that ignores its instructions tries to break each of the twelve parts and the limits of each kind of role (test_agents.py)" eval 'code 0 && has "^[1-9][0-9]* cases, 0 failed"'
 OUT=$(python3 "$HERE/test_waits.py" 2>&1); RC=$?; check "3.4: a stopped chat, the lists ahead and a start on reported code (test_waits.py)" eval 'code 0 && has "^[0-9]+ cases, 0 failed"'
 OUT=$(python3 "$HERE/test_saves.py" 2>&1); RC=$?; check "3.4: many saves at once go one after the other, and none is lost (test_saves.py)" eval 'code 0 && has "^[0-9]+ cases, 0 failed"'
 OUT=$(python3 "$HERE/test_ready.py" 2>&1); RC=$?; check "3.4: what has to be ready, the tokens measured, the looks at the code host (test_ready.py)" eval 'code 0 && has "^[0-9]+ cases, 0 failed"'
+OUT=$(python3 "$HERE/test_mainword.py" 2>&1); RC=$?; check "3.5.1: the owner's yes for the main branch is a fixed field, and no wording of an answer opens the branch (test_mainword.py)" eval 'code 0 && has "^[0-9]+ cases, 0 failed"' 
+for AT in "$HERE/../../codex" "$HERE/../kit31/codex"; do [ -f "$AT/test_dispatch.py" ] || continue   # only beside the source of the kit: a project holds no adapter of its own to test
+  for ONE in test_adapter test_dispatch test_cost; do OUT=$(cd "$AT" && python3 -B "$ONE.py" 2>&1); RC=$?; check "the Codex adapter: $ONE.py" eval 'code 0 && has "^OK"'; done; break; done
 for T34 in test_dependencies test_role_access; do OUT=$(python3 "$HERE/$T34.py" 2>&1); RC=$?; check "3.4: $T34.py" eval 'code 0 && has "^OK"'; done
 OUT=$(python3 "$HERE/test_top.py" 2>&1); RC=$?; check "N5: the head of the page with every number at its edge (test_top.py)" eval 'code 0 && has "^[0-9]+ cases, 0 failed"'
 check "import_plan.py is under 250 lines" test "$(wc -l < "$HERE/import_plan.py")" -lt 250
@@ -41419,7 +41600,7 @@ if __name__ == "__main__":
     sys.exit(bool(FAILED))
 ```
 
-# Set up Software Factory Kit 3.5
+# Set up Software Factory Kit 3.5.1
 
 A new owner can open a local coding session in the project, attach the project brief and give the assistant the kit repository URL. Ask it to rehearse installation in a disposable folder, report prerequisites, and show the exact project and coordinator folders. Use the coordinator chat for product decisions. The product manager prepares the plan, builders implement, reviewers verify, and the owner authorizes release. The coordinator and shared scheduler manage tasks. Infra is a separate role when the project needs it.
 
@@ -41450,18 +41631,18 @@ Repeat role setup with the registered role name, including numbered builders and
 
 ### Keeping project instructions during an upgrade
 
-Keep project-specific role guidance in `.claude/skills/ROLE/PROJECT.md`. Both hosts see the combined instructions. The installer keeps unrelated skills and the project’s own AGENTS.md. If an existing SKILL.md uses a kit role name with different instructions, setup preserves it and puts the proposed version beside it as `SKILL.md.kit-3.5`. A role missing required instructions fails the final skill check. Read both files, preserve the project guidance in PROJECT.md, and merge it under the proposed skill’s Project additions heading. From the project root run `bash .claude/hooks/check-skills.sh` and repeat setup. In the collision rehearsal the skill check found the missing task loop and passed all nine skills after reconciliation.
+Keep project-specific role guidance in `.claude/skills/ROLE/PROJECT.md`. Both hosts see the combined instructions. The installer keeps unrelated skills and the project’s own AGENTS.md. If an existing SKILL.md uses a kit role name with different instructions, setup preserves it and puts the proposed version beside it as `SKILL.md.kit-3.5.1`. A role missing required instructions fails the final skill check. Read both files, preserve the project guidance in PROJECT.md, and merge it under the proposed skill’s Project additions heading. From the project root run `bash .claude/hooks/check-skills.sh` and repeat setup. In the collision rehearsal the skill check found the missing task loop and passed all nine skills after reconciliation.
 
 ## Permissions and unattended operation
 
-The named Codex permission profile belongs to the operator. For a local bare origin, print a role-specific profile with `python3 codex/permissions.py "$TEAM/coordinator"`. Review its paths and add its tables to your Codex configuration. Set the top-level `default_permissions` to a configured profile when defining permission tables. Select `FACTORY_PERMISSION_PROFILE=factory-coordinator` for this role. For a mixed-role team run, set `FACTORY_PERMISSION_PROFILE='factory-{role}'` so each launch selects its own profile. A save needs writes to the sibling state, designated Git worktree metadata, objects, refs, logs, locks and save queue. A local bare origin needs its objects and destination refs writable too. Hosted saves additionally need access to the configured Git host with a project-scoped credential. In each role run its printed preflight and verify a real save. Codex hooks receive shell and patch calls. Native reads, other connectors and child processes also depend on sandbox and operator configuration. Project trust and hook trust are separate. Inspect changed hook code before restarting a role.
+The named Codex permission profile belongs to the operator. For a local bare origin, print a role-specific profile with `python3 codex/permissions.py "$TEAM/coordinator"`. Review its paths and add its tables to your Codex configuration. It opens whole folders and closes single files in them, because the Linux sandbox cannot open a file that does not exist yet. Closed are: the settings and hooks of Git and of the kit, the branch of finished work (`merge.main`), the folders of the other roles, the sign-in of Codex and the logs of its chats. Name further private folders with `--private`. Print the profiles again after an upgrade of the kit, after a change of who merges, and after maintenance in the origin (`git gc`). Set the top-level `default_permissions` to a configured profile when defining permission tables. Select `FACTORY_PERMISSION_PROFILE=factory-coordinator` for this role. For a mixed-role team run, set `FACTORY_PERMISSION_PROFILE='factory-{role}'` so each launch selects its own profile. A save needs writes to the sibling state, designated Git worktree metadata, objects, refs, logs, locks and save queue. A local bare origin needs its objects and destination refs writable too. Hosted saves additionally need access to the configured Git host with a project-scoped credential. In each role run its printed preflight and verify a real save. `python3 codex/test_linux.py` tries all of this with six roles in the real sandbox; it needs no account. New instruction files of the kit are closed to the sandbox too: after an upgrade run `git pull` in each code folder yourself. The launcher itself runs outside the sandbox and uses the state tool in the folder of the role. Codex hooks receive shell and patch calls. Native reads, other connectors and child processes also depend on sandbox and operator configuration. Project trust and hook trust are separate. Inspect changed hook code before restarting a role.
 
 ```bash
 python3 "$TEAM/coordinator/code/.codex/start-role" "$TEAM/coordinator" --doctor
 python3 "$TEAM/coordinator/code/.codex/start-role" "$TEAM" --max-turns 4
 ```
 
-The batch launcher consults the shared due list and stops when no role starts or the turn limit is reached. A dollar ceiling is rejected. Record attributable cost as unknown when the provider supplies no meter. Keep project costs, subscriptions, shared CI allowances and hosting estimates separate.
+The batch launcher consults the shared due list and stops when no role starts or the turn limit is reached. A text given with `--turn` is never the owner's typed word: a yes to money, a permission or the main branch is typed in the coordinator's chat. The launcher prints the registered model and reasoning effort of each turn and hands both to Codex. After the turn it counts the tokens from the logs of Codex, which the tools of the role may not open; the next save records them. A dollar ceiling is rejected. Record attributable cost as unknown when the provider supplies no meter. Keep project costs, subscriptions, shared CI allowances and hosting estimates separate.
 
 For a hosted project, create or select the project repository, select **Only select repositories** in the credential form, and verify the selected repository before granting access. Keep credentials outside the project and chat. Run `python3 ../state/team.py preflight coordinator --host-check` in the coordinator code folder. Repeat with the registered name in each role. An account's organization rights, the credential used by Git, other accessible credentials and host bypass rules can differ. Check reviewer invitation acceptance and seat impact before assigning hosted work. Planning can start before the reviewer account exists. Work for a builder and every task start wait for two different accounts. Verify effective protections for main and development (review, force-push and deletion) and team-state (force-push and deletion, with normal state saves allowed). Record disabled rules or unavailable host inspection as unresolved. Owner decisions about human direct commits and host controls belong in the project records.
 
@@ -41687,6 +41868,28 @@ For a design or architecture choice that needs owner approval, ask a scoped perm
 **Good to know.** A card can be written incomplete while it is Created; the dashboard shows "Created, incomplete: missing ...", and it cannot leave Created until it is complete. A folder holds one role: `TEAM_ROLE` that names another role is refused. A task id is letters, digits, dot and dash, at most 32 characters. With the scheduler on or off there is no separate accept step at Close: the reviewer's PASS with every acceptance point verified on one commit is the acceptance.
 
 # Part 4: what is proven and what is not
+
+## Proven by a run of 3.5.1
+
+Every suite was run on the sources of 3.5.1 on 1 January 2027, on Linux only (4 processors, Python 3.13, git 2.43, bash 5).
+
+| What | Result |
+|---|---|
+| `selftest.sh` | `670 cases, 0 failed.` |
+| `test-hooks.sh` | `431 cases, 0 failed.` |
+| `e2e.sh`, all four forms | passed |
+| `test_tools.sh`, with `speed.sh`, `test_mainword.py` and the three tests of the Codex adapter | `249 cases, 0 failed.` |
+| `test-probes.py`, `test-bound.sh` | `170 cases, 0 failed.`, `13 cases, 0 failed.` |
+| `check_arch.py`, `check_safe.py`, `check-skills.sh --kit` | `23 rules, 0 broken.`, `22 scripts, 0 faults.`, `10 skill files, 0 faults.` |
+| `attack.sh` | `2236 cases, 0 failed.` |
+| `test-install.sh`, with the upgrades from 2.0 to 3.5, and back | `327 cases, 0 failed.` |
+| `codex/test_linux.py`, from the finished installer, in the real sandbox of Codex 0.180.0 | `7 cases, 0 failed` |
+
+**One limit is close.** In the run beside `attack.sh` one of the 249 cases failed: `brief coordinator` took 1.02 seconds with 1,700 tasks, and the limit is 1. Alone, `speed.sh` passed three times (0.99, 0.97 and 0.96; 3.5 needs 0.98), and the whole suite was run again alone.
+
+**The repairs fail without them.** The same trial with the profile of 3.5 failed for all six roles. The case of the expectation failed twice in 20 runs around a change of the minute, and not once in 20 after the repair. The old and the new answers of the speed repair were compared on about 900 invented merged tasks: they are the same.
+
+**Not run with 3.5.1:** a Mac, Windows, a team of real chats with a real model, a real code host with two accounts, a real project.
 
 ## Proven by a run of 3.5
 

@@ -140,7 +140,7 @@ def merge_stops(facts, number, state, base_of):
         return "=the guard could not learn from the code host into which branch pull request %s goes, so run the merge again when it answers" % number
     if base == facts["main"] and not facts["main_yes"]:
         return ("=pull request %s goes into %s, and no word of the owner for that stands in the records. The coordinator asks: team.py owner coordinator --ask \"May the finished work go into %s?\" "
-                "--recommend \"...\" --default \"it waits\" --about main") % (number, base, base)
+                "--recommend \"...\" --default \"it waits\" --about main, and records the answer with --given yes|no") % (number, base, base)
     return ""
 
 

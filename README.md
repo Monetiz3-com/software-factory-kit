@@ -48,10 +48,10 @@ The idea behind it is simple: **do not trust an agent's word, and you do not hav
 
 You need `git`, `bash`, `python3`, Claude Code or Codex, and a git repository with a first commit and a server (`origin`). The server can be a code host or a folder on your computer.
 
-Download the file `software-factory-kit-3.5.sh` from this repository and put it **beside** your project folder. Then, inside your project folder:
+Download the file `software-factory-kit-3.5.1.sh` from this repository and put it **beside** your project folder. Then, inside your project folder:
 
 ```bash
-KIT=../software-factory-kit-3.5.sh
+KIT=../software-factory-kit-3.5.1.sh
 bash "$KIT" . dev
 ```
 
@@ -150,6 +150,15 @@ All situations with their commands: [Usage](docs/USAGE.md).
 
 By default nothing reaches your main branch without your word. Say "stop" and the team stops. Every decision, verdict and merge has a name, a time and a reason, so you can always ask why. [Owner's decisions](docs/wiki/Owner's-decisions.md)
 
+## New in 3.5.1
+
+Repairs only. What changed when you upgrade is in the [changelog](CHANGELOG.md#351).
+
+- **Your answer about the live version is a fixed yes or no.** In 3.5 a no in other words, such as "please hold off", counted as a yes.
+- **Large projects are quick after a very large merge.** The same files are no longer read again for each open task.
+- **Codex works on Linux.** In 3.5 the printed permission profile started no tool there. Six roles now work at once in the real sandbox, and the live version, the other roles and your sign-in stay closed to them.
+- **Tokens and reasoning effort with Codex.** The tokens of each turn are counted outside the sandbox, and the effort you registered reaches the turn.
+
 ## New in 3.5
 
 - **One clear definition of an agent.** Every agent has the same twelve parts: who it is, what it may do, what it remembers, who checks it, how sure it is and how it learns. The tool checks them. [Read the definition](docs/AGENT-DEFINITION.md).
@@ -237,10 +246,10 @@ Every part in detail: [Architecture](docs/ARCHITECTURE.md).
 
 ## What was tested, and what it does not promise
 
-![3,897 test cases for version 3.5 on Linux, 0 failed. Not run: a Mac, Windows, a team of real chats, a real project](docs/images/tested.svg)
+![3,913 test cases for version 3.5.1 on Linux, 0 failed. Not run: a Mac, Windows, a team of real chats, a real project](docs/images/tested.svg)
 
 - **Windows:** nothing was run there. What ran on a Mac is on [Safety and limits](docs/wiki/Safety-and-limits.md).
-- **No real project has done its daily work with 3.2 or later.** Two ran version 3.1, and one of them was upgraded to 3.2.1. The later versions repair what was reported. The repairs were tested by scripts, with real git and with stand-ins for the agents and for the CI machine. With 3.4, one real task went through all eight steps with Codex. No team of real chats has run 3.5. What the projects showed is on [Safety and limits](docs/wiki/Safety-and-limits.md).
+- **No real project has done its daily work with 3.2 or later.** Two ran version 3.1, and one of them was upgraded to 3.2.1. The later versions repair what was reported. The repairs were tested by scripts, with real git and with stand-ins for the agents and for the CI machine. With 3.4, one real task went through all eight steps with Codex. No team of real chats has run 3.5 or 3.5.1. What the projects showed is on [Safety and limits](docs/wiki/Safety-and-limits.md).
 - The kit gives your agents a way of working. It does not promise a good product, less time or less cost. Several chats use more tokens than one.
 - That a team gets more done, or gets done sooner, was not measured.
 - The kit protects against skipped steps and mistakes. It does not stop a person or program that writes to the shared branch directly and goes around the hooks.

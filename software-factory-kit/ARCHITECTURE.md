@@ -1,4 +1,4 @@
-# Software Factory Kit 3.5: architecture
+# Software Factory Kit 3.5.1: architecture
 
 This document is the plan every change of the kit is held against. A change that fits none of the parts named here
 is not built until a part is widened on purpose, in this document first. It is written for any project.

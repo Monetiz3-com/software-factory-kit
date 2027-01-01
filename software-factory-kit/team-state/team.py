@@ -160,7 +160,7 @@ def parser():
     add("runway", cmd_runway, role=False)
     add("ready", cmd_ready, ("--topic", {"help": "one row of the list; without it the whole list is shown"}), ("--field", {"action": "append", "default": [], "metavar": "NAME=VALUE", "help": "one field of the answer; may be given many times"}),
         ("--name", {"help": "which one, for a topic with many entries"}), ("--not-needed", {"metavar": "WHY", "help": "why this project does without it"}), ("--owner-said", {"help": "the owner's words"}))
-    add("usage", cmd_usage, role=False)
+    add("usage", cmd_usage, ("--read", {"metavar": "ROLE"}), role=False)
     add("interface", cmd_interface, "task", ("--commit", {"required": True}), ("--files", {"required": True, "help": "the files that hold names, types, tables and test doubles: <path>,<path>"}))
     add("interface-read", cmd_interface_read, "task", ("--result", {"required": True, "choices": ["pass", "gaps"]}), ("--text", {"required": True}))
     add("part", cmd_part, "task", ("--done", {"help": "what is done"}), ("--left", {"help": "what is left"}), ("--give", {"help": "the part that another pair of hands can take"}), ("--files", {"help": "the files of that part alone: <path>,<path>"}),
